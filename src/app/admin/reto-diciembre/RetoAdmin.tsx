@@ -2,9 +2,10 @@
 import {useState,useRef} from 'react'
 import {useRouter} from 'next/navigation'
 import RetoUpload from './RetoUpload'
-type Member={id:string;nombre:string;estado:string;email:string;confirmada:boolean}
+import RetoRegistroLink from './RetoRegistroLink'
+type Member={id:string;nombre:string;estado:string;email:string;confirmada:boolean|null;encuestaCompleta:boolean|null;cuentaActiva:boolean|null}
 type Class={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;tieneVideo:boolean}
-const btn='inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60'
+const btn='inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38] disabled:opacity-60'
 const input='mt-1 w-full min-w-0 rounded-xl border border-[#E7DDD5] bg-white px-4 py-3 text-base'
 async function api(body:Record<string,unknown>){
  const res=await fetch('/api/admin/reto-diciembre',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -20,16 +21,28 @@ export default function RetoAdmin({miembros,clases}:{miembros:Member[];clases:Cl
   catch(cause){setError(cause instanceof Error?cause.message:'Revisá los cambios.')}finally{lock.current=false;setBusy(false)}
  }
  function editar(c:Class){setEdicion(c);setTitulo(c.titulo);setDescripcion(c.descripcion);setOrden(String(c.orden));setNotice('');setError('')}
+ const estado=(valor:boolean|null,si:string,no:string)=>valor===true?si:valor===false?no:'Sin comprobar'
  return <main className="min-w-0 px-5 py-7 sm:px-8 lg:px-10">
- <p className="text-xs font-semibold uppercase tracking-wider text-[#294A38]">Panel de Flor</p><h1 className="mt-2 font-serif text-4xl">Reto Diciembre.</h1>
+ <p className="text-xs font-semibold uppercase tracking-wider text-[#294A38]">Panel de Flor</p><h1 className="mt-2 font-serif text-4xl">Socias Reto Diciembre.</h1>
  <p className="mt-3 text-sm leading-6 text-[#655B56]">Inscripciones de esta edición y clases independientes de la formación general.</p>
- <label className="mt-6 block text-sm font-medium">Enlace de inscripción<input readOnly className={input} value="https://app.sociasdigitales.com/registro/reto-diciembre" onFocus={e=>e.currentTarget.select()}/></label>
+ <RetoRegistroLink/>
  {error&&<p role="alert" className="mt-4 rounded-xl bg-[#F4CAD8] p-4 text-sm text-[#7C1D2A]">{error}</p>}
  {notice&&<p role="status" className="mt-4 text-sm text-[#294A38]">{notice}</p>}
  <section className="mt-8"><h2 className="font-serif text-2xl">Inscripciones</h2><p className="mt-2 text-sm text-[#655B56]">Aprobar o retirar el acceso afecta únicamente este Reto.</p>
- {!miembros.length?<p className="mt-4 text-sm">No hay solicitudes.</p>:<ul className="mt-4 divide-y divide-[#E7DDD5]">{miembros.map(m=><li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div className="min-w-0"><strong className="break-words text-sm">{m.nombre}</strong><p className="break-all text-sm text-[#655B56]">{m.email}</p><p className="text-sm text-[#655B56]">{m.estado==='pendiente'?'Pendiente':m.estado==='aprobada'?'Aprobada':'Revocada'}</p></div>
- {m.estado==='pendiente'&&<button className={btn} disabled={busy||!m.confirmada} onClick={()=>accion({action:'aprobar',id:m.id})}>Aprobar</button>}
- {m.estado==='aprobada'&&<button className="min-h-11 text-sm text-[#7C1D2A] underline" disabled={busy} onClick={()=>{if(window.confirm('¿Retirar el acceso a esta edición?'))void accion({action:'revocar',id:m.id})}}>Retirar acceso</button>}</li>)}</ul>}
+ {!miembros.length?<p className="mt-4 text-sm">No hay solicitudes.</p>:<ul className="mt-4 space-y-3">{miembros.map(m=>{
+ const lista=m.confirmada===true&&m.encuestaCompleta===true&&m.cuentaActiva===true
+ return <li key={m.id} className="min-w-0 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-4">
+ <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><strong className="break-words text-base">{m.nombre}</strong><p className="break-all text-sm text-[#655B56]">{m.email}</p></div>
+ <span className={`rounded-full px-3 py-1 text-xs font-medium ${m.estado==='aprobada'?'bg-[#294A38] text-white':m.estado==='pendiente'?'bg-[#F4CAD8] text-[#211C19]':'border border-[#E7DDD5] text-[#655B56]'}`}>{m.estado==='pendiente'?'Reto Diciembre pendiente':m.estado==='aprobada'?'Socias Reto Diciembre · Aprobada':m.estado==='revocada'?'Acceso al Reto retirado':'Estado sin comprobar'}</span></div>
+ <dl className="mt-4 grid min-w-0 gap-3 text-sm sm:grid-cols-3">
+ <div><dt className="text-xs text-[#655B56]">Correo</dt><dd className="mt-1 font-medium">{estado(m.confirmada,'Confirmado','Por confirmar')}</dd></div>
+ <div><dt className="text-xs text-[#655B56]">Encuesta</dt><dd className="mt-1 font-medium">{estado(m.encuestaCompleta,'Completa','Pendiente')}</dd></div>
+ <div><dt className="text-xs text-[#655B56]">Cuenta</dt><dd className="mt-1 font-medium">{estado(m.cuentaActiva,'Activa','No elegible')}</dd></div>
+ </dl>
+ {m.estado==='pendiente'&&<div className="mt-4 flex flex-wrap items-center gap-3"><button className={btn} disabled={busy||!lista} onClick={()=>{if(lista)void accion({action:'aprobar',id:m.id})}}>Aprobar</button><p className="min-w-0 text-xs leading-5 text-[#655B56]">{lista?'Lista para aprobar.':'Solo se puede aprobar una cuenta activa con correo confirmado y encuesta completa.'}</p></div>}
+ {m.estado==='aprobada'&&<button className="mt-4 min-h-11 text-sm text-[#7C1D2A] underline" disabled={busy} onClick={()=>{if(window.confirm('¿Retirar el acceso a esta edición?'))void accion({action:'revocar',id:m.id})}}>Retirar acceso</button>}
+ </li>
+ })}</ul>}
  </section>
  <section className="mt-8 border-t border-[#E7DDD5] pt-7"><h2 className="font-serif text-2xl">{edicion?'Editar ficha':'Nueva clase'}</h2>
  <form className="mt-4 grid max-w-xl gap-3" onSubmit={e=>{e.preventDefault();void accion({action:edicion?'editar':'crear',...(edicion?{id:edicion.id}:{}),titulo,descripcion,orden:Number(orden)},true)}}>

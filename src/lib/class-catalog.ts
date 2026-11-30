@@ -1,7 +1,8 @@
 import 'server-only'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { claseParaCatalogo, incluirClaseEnCatalogo, tieneAccesoFarmaci, type PerfilClases } from '@/lib/class-access'
+import { claseParaCatalogo, incluirClaseEnCatalogo, tieneAccesoFarmaci, tieneContextoClasesIndependiente, type PerfilClases } from '@/lib/class-access'
+import { resolverRetoSolo } from '@/lib/class-access-server'
 import { revisionMiniatura } from '@/lib/class-poster'
 
 const CAMPOS = 'id,titulo,descripcion,orden,modulo,activo,acceso_gratuito,solo_farmaci,plan,video_key,vimeo_url' as const
@@ -10,6 +11,12 @@ const CAMPOS = 'id,titulo,descripcion,orden,modulo,activo,acceso_gratuito,solo_f
 // Farmaci se leen con RLS en la sesión de la alumna, nunca con service_role.
 export async function leerCatalogoClases(perfil: PerfilClases) {
   const esAdmin = perfil.rol === 'admin'
+  if (!esAdmin && !tieneContextoClasesIndependiente(perfil)) {
+    const sesion = await createClient()
+    const { data: { user }, error } = await sesion.auth.getUser()
+    if (error || !user) throw new Error('No pudimos verificar tu acceso.')
+    if (await resolverRetoSolo(sesion, user.id, perfil)) return []
+  }
   let consulta = createAdminClient().from('clases').select(CAMPOS).eq('activo', true)
   if (!esAdmin) consulta = consulta.eq('solo_farmaci', false)
   const { data, error } = await consulta.order('orden')

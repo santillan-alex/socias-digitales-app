@@ -68,13 +68,29 @@ export async function POST(request: Request) {
       if (solicitud.error || solicitud.data !== 'pendiente') console.warn('farmasi_registration_pending_unconfirmed')
     } catch { console.warn('farmasi_registration_pending_unconfirmed') }
   }
+  // Enrollment in this specific intake creates only a pending cohort row for
+  // the brand-new account returned by signup. Existing/recovery/resend emails
+  // never identify or tag an account. ignoreDuplicates preserves every prior
+  // state; approval still requires confirmed email, completed survey and Flor.
+  // If the row isn't available yet (e.g. profile trigger/storage), continue the
+  // access email; the authenticated explicit registration page retries after
+  // onboarding using the existing service-only solicitud RPC.
+  if (reto && !reservation.exists && !resend && !recovery && data.user?.id) {
+    try {
+      const solicitud = await admin.from('reto_diciembre_membresias').upsert(
+        { usuaria_id: data.user.id, estado: 'pendiente' },
+        { onConflict: 'usuaria_id', ignoreDuplicates: true },
+      )
+      if (solicitud.error) console.warn('reto_registration_pending_unconfirmed')
+    } catch { console.warn('reto_registration_pending_unconfirmed') }
+  }
   // Fragment keeps the one-time token out of server request/access logs. A human
   // clicks Confirmar before consuming it, so email link scanners cannot burn it.
   const link = `${site}/confirmar#token_hash=${encodeURIComponent(data.properties.hashed_token)}${recovery ? '&flow=recovery' : farmasi ? '&flow=' + FLUJO_FARMASI : reto ? '&flow=' + FLUJO_RETO_DICIEMBRE : ''}`
   const challenge = data.user?.user_metadata?.tipo_usuario === 'desafio'
   const firstName = escapeHtml(normalizarNombre(data.user?.user_metadata?.nombre || nombre || 'Socia').split(' ')[0])
   const heading = recovery ? 'Recuperá tu acceso' : 'Confirmá tu cuenta'
-  const description = reto ? 'Confirmá tu email, completá la encuesta y solicitá acceso al Reto Diciembre. Flor revisará tu inscripción.' : farmasi ? 'Confirmá tu email para completar tu inscripción a Socias Farmasi. Flor revisará tu solicitud y habilitará tus clases.' : recovery ? 'Recibimos un pedido para recuperar tu acceso. Desde este enlace podés elegir una contraseña nueva.' : challenge ? 'Confirmá tu email para completar tu registro al Desafío Socias. Flor revisará tu inscripción y te enviará la bienvenida cuando habilite tu acceso.' : 'Confirmá tu email para entrar a tu cuenta de Socias Digitales.'
+  const description = reto ? 'Confirmá tu email y completá la encuesta habitual. Flor revisará tu inscripción al Reto Diciembre antes de habilitar las clases.' : farmasi ? 'Confirmá tu email para completar tu inscripción a Socias Farmasi. Flor revisará tu solicitud y habilitará tus clases.' : recovery ? 'Recibimos un pedido para recuperar tu acceso. Desde este enlace podés elegir una contraseña nueva.' : challenge ? 'Confirmá tu email para completar tu registro al Desafío Socias. Flor revisará tu inscripción y te enviará la bienvenida cuando habilite tu acceso.' : 'Confirmá tu email para entrar a tu cuenta de Socias Digitales.'
   const html = `<div style="background:#FAF7F3;padding:32px 16px;font-family:Arial,sans-serif;color:#171413"><div style="max-width:560px;margin:auto">${EMAIL_HEADER}<h1 style="font-size:28px;color:#294A38">${heading}</h1><p>Hola, ${firstName}.</p><p>${description}</p><a href="${link}" style="display:block;text-align:center;background:#294A38;color:white;padding:18px;border-radius:12px;text-decoration:none;font-weight:bold;font-size:18px;margin:28px 0">${recovery ? 'RECUPERAR MI ACCESO' : 'CONFIRMAR MI CUENTA'}</a><p style="font-size:13px;color:#655B56">Si no hiciste este pedido, ignorá este correo.</p><p>Un abrazo,<br>Flor</p></div></div>`
   try {
     const sent = await enviarConfirmacion({ from: process.env.RESEND_FROM || 'Flor · Socias Digitales <no-reply@sociasdigitales.com>', to: [email], subject: recovery ? 'Recuperá tu acceso · Socias Digitales' : reto ? 'Confirmá tu inscripción · Reto Diciembre' : farmasi ? 'Confirmá tu inscripción · Socias Farmasi' : challenge ? 'Confirmá tu registro al Desafío Socias' : 'Confirmá tu cuenta · Socias Digitales', html,

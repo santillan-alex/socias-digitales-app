@@ -8,13 +8,13 @@ const realEnv = { ...process.env }
 process.env.NEXT_PUBLIC_SITE_URL = 'https://app.sociasdigitales.com'
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'unit-test-only'
 process.env.RESEND_API_KEY = 'unit-test-only'
-function endpoint(reservation = { allowed: true, exists: false, confirmed: false }, consentError = null, mailOK = true) {
-  let generated, sent, consent
+function endpoint(reservation = { allowed: true, exists: false, confirmed: false }, consentError = null, mailOK = true, retoError = null, retoEnabled = true) {
+  let generated, sent, consent, retoPending, retoPendingBeforeSend
   const exports = {}
   new Function('require', 'exports', ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/app/api/registro/route.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(name => {
     if (name === 'node:crypto') return require(name)
     if (name === '@/lib/farmasi-registration') return { FLUJO_FARMASI: 'farmasi', FLUJO_RETO_DICIEMBRE:'reto-diciembre' }
-    if (name === '@/lib/reto-diciembre-server') return { retoDiciembreHabilitado:()=>true }
+    if (name === '@/lib/reto-diciembre-server') return { retoDiciembreHabilitado:()=>retoEnabled }
     if (name === '@/lib/perfil-preguntas') {
       const mockModule = {exports:{}}
       new Function('module','exports',ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'../src/lib/perfil-preguntas.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mockModule,mockModule.exports)
@@ -22,11 +22,11 @@ function endpoint(reservation = { allowed: true, exists: false, confirmed: false
     }
     if (name === '@/lib/email-brand') return { EMAIL_HEADER: '<img alt="Socias" />' }
     if (name === 'next/server') return { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } }
-    if (name === '@/lib/registration-mail') return { enviarConfirmacion: async mail => { sent = mail; return mailOK ? { ok: true, messageId: 'unit-test', attempts: 1 } : { ok: false, status: 503 } } }
-    if (name === '@/lib/supabase/admin') return { isAdminSupabaseConfigured: () => true, createAdminClient: () => ({ rpc: async () => ({ data: reservation, error: null }), auth: { admin: { generateLink: async input => { generated = input; return { data: { properties: { hashed_token: 'test-token' }, user: { id: 'test-only', user_metadata: input.options.data || {} } }, error: null } } } }, from: () => ({ insert: async input => { consent = input; return { error: consentError } } }) }) }
+    if (name === '@/lib/registration-mail') return { enviarConfirmacion: async mail => { sent = mail; retoPendingBeforeSend = retoPending; return mailOK ? { ok: true, messageId: 'unit-test', attempts: 1 } : { ok: false, status: 503 } } }
+    if (name === '@/lib/supabase/admin') return { isAdminSupabaseConfigured: () => true, createAdminClient: () => ({ rpc: async () => ({ data: reservation, error: null }), auth: { admin: { generateLink: async input => { generated = input; return { data: { properties: { hashed_token: 'test-token' }, user: { id: 'test-only', user_metadata: input.options.data || {} } }, error: null } } } }, from: table => ({ insert: async input => { assert.equal(table,'preferencias_email');consent = input; return { error: consentError } },upsert:async (data,options)=>{assert.equal(table,'reto_diciembre_membresias');retoPending={data,options};return {error:retoError}} }) }) }
     throw new Error(name)
   }, exports)
-  return { ...exports, generated: () => generated, sent: () => sent, consent: () => consent }
+  return { ...exports, generated: () => generated, sent: () => sent, consent: () => consent, retoPending:()=>retoPending,retoPendingBeforeSend:()=>retoPendingBeforeSend }
 }
 const input = { email: 'Prueba@Example.com ', nombre: 'Prueba', password: 'alex1234', tipo_usuario: 'desafio' }
 const req = (body, origin = 'https://app.sociasdigitales.com') => new Request('https://app.sociasdigitales.com/api/registro', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -36,6 +36,7 @@ test('alta Desafío envía confirmación sin conceder rol ni acceso pago', async
   assert.deepEqual(api.generated().options.data, { nombre: 'Prueba', tipo_usuario: 'desafio' })
   assert.deepEqual(api.sent().to, ['prueba@example.com'])
   assert.equal(api.consent().acepta_email, false)
+  assert.equal(api.retoPending(),undefined)
   assert.match(api.sent().html, /confirmar#token_hash=/)
 })
 test('un error de consentimiento opcional no bloquea el email de acceso', async () => {
@@ -68,6 +69,7 @@ test('Farmasi confirma y vuelve al formulario sin crear permisos ni alterar otra
   assert.equal((await nueva.POST(req({ ...input, flujo: 'farmasi', tipo_usuario: 'gratuito', habilitada: true, rol: 'admin' }))).status, 200)
   assert.deepEqual(nueva.generated().options.data, { nombre: 'Prueba', tipo_usuario: 'gratuito' })
   assert.match(nueva.sent().text, /confirmar#token_hash=test-token&flow=farmasi/)
+  assert.equal(nueva.retoPending(),undefined)
   const reenvio = endpoint({ allowed: true, exists: true, confirmed: false })
   assert.equal((await reenvio.POST(req({ email: input.email, resend: true, flujo: 'farmasi' }))).status, 200)
   assert.equal(reenvio.generated().type, 'magiclink')
@@ -78,16 +80,31 @@ test('Farmasi confirma y vuelve al formulario sin crear permisos ni alterar otra
   assert.equal(confirmada.sent(), undefined)
 })
 test.after(() => { process.env = realEnv })
-test('Reto Diciembre creates only the base account and reuses the confirmation flow', async () => {
+test('Reto Diciembre new signup records pending cohort before confirmation email without granting a plan', async () => {
   const api=endpoint()
   assert.equal((await api.POST(req({...input,flujo:'reto-diciembre'}))).status,200)
   assert.deepEqual(api.generated().options.data,{nombre:'Prueba',tipo_usuario:'gratuito'})
   assert.match(api.sent().text,/&flow=reto-diciembre/)
+  const pending={data:{usuaria_id:'test-only',estado:'pendiente'},options:{onConflict:'usuaria_id',ignoreDuplicates:true}}
+  assert.deepEqual(api.retoPending(),pending);assert.deepEqual(api.retoPendingBeforeSend(),pending)
+  assert.doesNotMatch(api.sent().text,/solicitá acceso/i)
   const reenvio=endpoint({allowed:true,exists:true,confirmed:false})
   assert.equal((await reenvio.POST(req({email:input.email,resend:true,flujo:'reto-diciembre'}))).status,200)
   assert.equal(reenvio.generated().type,'magiclink')
   assert.match(reenvio.sent().text,/&flow=reto-diciembre/)
+  assert.equal(reenvio.retoPending(),undefined)
   const existente=endpoint({allowed:true,exists:true,confirmed:true})
   assert.equal((await existente.POST(req({...input,flujo:'reto-diciembre'}))).status,200)
-  assert.equal(existente.generated(),undefined)
+  assert.equal(existente.generated(),undefined);assert.equal(existente.retoPending(),undefined)
+  const existenteSinConfirmar=endpoint({allowed:true,exists:true,confirmed:false})
+  assert.equal((await existenteSinConfirmar.POST(req({...input,flujo:'reto-diciembre'}))).status,200)
+  assert.equal(existenteSinConfirmar.generated().type,'magiclink');assert.equal(existenteSinConfirmar.retoPending(),undefined)
+})
+test('Reto pending write failure preserves confirmation and authenticated retry; disabled gate writes nothing',async()=>{
+  const api=endpoint(undefined,null,true,{code:'fixture'})
+  assert.equal((await api.POST(req({...input,flujo:'reto-diciembre'}))).status,200)
+  assert.ok(api.retoPending());assert.match(api.sent().text,/&flow=reto-diciembre/)
+  const disabled=endpoint(undefined,null,true,null,false)
+  assert.equal((await disabled.POST(req({...input,flujo:'reto-diciembre'}))).status,503)
+  assert.equal(disabled.generated(),undefined);assert.equal(disabled.retoPending(),undefined)
 })

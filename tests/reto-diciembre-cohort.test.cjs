@@ -87,27 +87,33 @@ test('entry pages route normal users back to survey, review or approved classroo
   'next/navigation':{redirect:x=>{throw new Error('redirect:'+x)}},
   '@/lib/farmasi-registration':flow,
   '../page':{default:()=>React.createElement('div',null,'FORMULARIO NORMAL')},
-  './SolicitarReto':{default:({inicial})=>React.createElement('div',null,inicial)}
+  './SolicitarReto':{default:({inicial,autoSolicitar})=>React.createElement('div',{'data-auto':String(autoSolicitar===true)},inicial)}
  }
  for(const [estado,expect] of [['sin_sesion','FORMULARIO NORMAL'],['pendiente','pendiente'],['deshabilitado','deshabilitado']]){
   const page=load('src/app/registro/reto-diciembre/page.tsx',{...common,'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado})}})
   assert.match(renderToStaticMarkup(await page.default()),new RegExp(expect))
+  assert.doesNotMatch(renderToStaticMarkup(await page.default()),/data-auto="true"/)
  }
+ const auto=load('src/app/registro/reto-diciembre/page.tsx',{...common,'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado:'sin_solicitud'})}})
+ assert.match(renderToStaticMarkup(await auto.default()),/data-auto="true"/)
  for(const [estado,destino] of [['encuesta','/bienvenida?despues=reto-diciembre'],['aprobada','/reto-diciembre']]){
   const page=load('src/app/registro/reto-diciembre/page.tsx',{...common,'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado})}})
   await assert.rejects(page.default(),err=>err.message==='redirect:'+destino)
  }
  const state={estado:'pendiente'},tables=[]
- const query={select(){return this},eq(){return this},order(){return this},then(resolve){return resolve({data:[{id,titulo:'Clase de muestra',descripcion:'',orden:0,activo:true}]})},maybeSingle:async()=>({data:{tipo_usuario:'gratuito'}})}
+ const query={select(){return this},eq(){return this},order(){return this},then(resolve){return resolve({data:[{id,titulo:'Clase de muestra',descripcion:'',orden:0,activo:true}]})},maybeSingle:async()=>({data:{rol:'alumna',estado:'activa',tipo_usuario:'gratuito'}})}
  const classroom=load('src/app/reto-diciembre/page.tsx',{
   'next/navigation':common['next/navigation'],'@/lib/farmasi-registration':flow,
   '@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({...state,usuariaId:id})},
   '@/lib/supabase/server':{createClient:async()=>({from:table=>{tables.push(table);return query}})},
+  '@/lib/reto-diciembre-segment':{esPerfilBaseReto:p=>p?.tipo_usuario==='gratuito'},
+  '@/lib/affiliate-access-server':{leerAccesoAfiliadas:async()=>({habilitada:false,error:false})},
   '../registro/reto-diciembre/SolicitarReto':common['./SolicitarReto'],
   './RetoClassroom':{default:({clases})=>React.createElement('div',null,clases[0].titulo)}
  })
  assert.match(renderToStaticMarkup(await classroom.default()),/pendiente/)
  assert.deepEqual(tables,[])
+ state.estado='sin_solicitud';assert.match(renderToStaticMarkup(await classroom.default()),/data-auto="false"/)
  state.estado='aprobada'
  assert.match(renderToStaticMarkup(await classroom.default()),/Clase de muestra/)
  assert.deepEqual(tables,['reto_diciembre_clases','perfiles'])
@@ -130,4 +136,47 @@ test('Flor drafts a class then explicitly publishes, without touching the genera
  assert.deepEqual(changes[1],{activo:true})
  assert.deepEqual(await(await send({action:'retirar',id})).json(),{activo:false})
  assert.ok(tables.every(t=>t==='reto_diciembre_clases'))
+})
+
+function solicitudUi(props,responses=[{estado:'pendiente'}]){
+ const React=require('react'),renderToStaticMarkup=require('react-dom/server').renderToStaticMarkup
+ const slots=[],effects=[],calls=[],redirects=[];let cursor=0
+ const mockReact={
+  useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],next=>{slots[i]=typeof next==='function'?next(slots[i]):next}]},
+  useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i]},
+  useCallback(fn){const i=cursor++;if(!(i in slots))slots[i]=fn;return slots[i]},
+  useEffect(fn){cursor++;effects.push(fn)}
+ }
+ const mod={exports:{}}
+ const code=ts.transpileModule(read('src/app/registro/reto-diciembre/SolicitarReto.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
+ const mocks={react:mockReact,'next/link':{default:props=>React.createElement('a',props)},'next/image':{default:({src,alt})=>React.createElement('img',{src,alt})},'@/lib/farmasi-registration':flow}
+ const fakeFetch=async(url,opts)=>{calls.push({url,method:opts.method,credentials:opts.credentials});const response=responses.shift()||{estado:'pendiente'};return{ok:!response.error,json:async()=>response}}
+ new Function('require','module','exports','fetch','window',code)(name=>mocks[name]??require(name),mod,mod.exports,fakeFetch,{location:{replace:to=>redirects.push(to),reload(){}}})
+ function render(){cursor=0;effects.length=0;return mod.exports.default(props)}
+ const settle=()=>new Promise(resolve=>setImmediate(resolve))
+ function button(tree,label){if(!tree||typeof tree!=='object')return null;if(tree.type==='button'&&tree.props.children===label)return tree;for(const child of React.Children.toArray(tree.props?.children)){const found=button(child,label);if(found)return found}return null}
+ return {calls,redirects,effects,render,settle,html:tree=>renderToStaticMarkup(tree),button}
+}
+test('explicit authenticated intake submits automatically once, including duplicate effect; no second mandatory click',async()=>{
+ const fixture=solicitudUi({inicial:'sin_solicitud',autoSolicitar:true})
+ const first=fixture.render();assert.match(fixture.html(first),/Confirmando tu inscripción/)
+ assert.doesNotMatch(fixture.html(first),/Solicitar acceso|Volver a comprobar mi inscripción/)
+ fixture.effects[0]();fixture.effects[0]();await fixture.settle()
+ assert.deepEqual(fixture.calls,[{url:'/api/reto-diciembre/solicitud',method:'POST',credentials:'same-origin'}])
+ const pending=fixture.render();fixture.effects[0]();await fixture.settle()
+ assert.equal(fixture.calls.length,1);assert.match(fixture.html(pending),/Tu solicitud está pendiente/);assert.match(fixture.html(pending),/href="\/perfil"/);assert.doesNotMatch(fixture.html(pending),/href="\/inicio"/)
+})
+test('classroom status never auto-enrolls, pending/revoked/survey/confirmation never write',async()=>{
+ const aula=solicitudUi({inicial:'sin_solicitud'});const tree=aula.render();aula.effects[0]();await aula.settle()
+ assert.equal(aula.calls.length,0);assert.match(aula.html(tree),/href="\/registro\/reto-diciembre"/);assert.match(aula.html(tree),/Inscribirme al Reto Diciembre/)
+ for(const estado of ['pendiente','revocada','encuesta','sin_confirmar','admin','inactiva','error','deshabilitado']){
+  const f=solicitudUi({inicial:estado,autoSolicitar:true});f.render();f.effects[0]();await f.settle();assert.equal(f.calls.length,0,estado)
+ }
+})
+test('temporary automatic enrollment error retains explicit idempotent retry and displays real state only',async()=>{
+ const f=solicitudUi({inicial:'sin_solicitud',autoSolicitar:true},[{error:'No pudimos comprobar tu solicitud.'},{estado:'pendiente'}])
+ f.render();f.effects[0]();await f.settle()
+ const failed=f.render(),html=f.html(failed);assert.match(html,/role="alert"/);assert.match(html,/Volver a comprobar mi inscripción/);assert.doesNotMatch(html,/Tu solicitud está pendiente/)
+ const retry=f.button(failed,'Volver a comprobar mi inscripción');assert.ok(retry);await retry.props.onClick();await f.settle()
+ assert.equal(f.calls.length,2);assert.match(f.html(f.render()),/Tu solicitud está pendiente/)
 })

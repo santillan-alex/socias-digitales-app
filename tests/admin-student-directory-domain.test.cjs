@@ -49,3 +49,21 @@ test('solicitud Farmasi se valida por separado del derecho y no se cuenta como g
   const filas = [cuenta({tipo_usuario:'gratuito',socias_farmasi_pendiente:true}), cuenta({id:id(2),tipo_usuario:'gratuito',socias_farmaci_habilitada:true}), cuenta({id:id(3),tipo_usuario:'gratuito'})]
   const resumen=d.resumirDirectorioAlumnas(lista({cuentas:filas})); assert.equal(resumen.gratuitas,1); assert.equal(resumen.farmasi,2); assert.equal(resumen.farmasi_habilitadas,1); assert.equal(resumen.farmasi_pendientes,1)
 })
+
+test('Reto tiene estado independiente, filtra la cohorte y no cuenta pendientes o aprobadas como gratuitas', () => {
+  const rows = [
+    cuenta({id:id(1),tipo_usuario:'gratuito',reto_diciembre_estado:'pendiente'}),
+    cuenta({id:id(2),tipo_usuario:'gratuito',reto_diciembre_estado:'aprobada'}),
+    cuenta({id:id(3),tipo_usuario:'socia',socias_farmaci_habilitada:true,afiliadas_habilitada:true,reto_diciembre_estado:'aprobada'}),
+    cuenta({id:id(4),tipo_usuario:'gratuito',reto_diciembre_estado:'revocada'}),
+    cuenta({id:id(5),tipo_usuario:'gratuito',reto_diciembre_estado:'sin_acceso'}),
+  ]
+  assert.ok(rows.every(d.esCuentaDirectorioAlumna))
+  assert.equal(d.esCuentaDirectorioAlumna({...rows[0],reto_diciembre_estado:'falso'}),false)
+  const resumen=d.resumirDirectorioAlumnas(lista({cuentas:rows}))
+  assert.equal(resumen.total,5);assert.equal(resumen.socias,1);assert.equal(resumen.farmasi,1);assert.equal(resumen.afiliadas,1);assert.equal(resumen.gratuitas,2)
+  const base={busqueda:'',tipo:'todas',estado:'todas',afiliadas:'todas',farmasi:'todas'}
+  assert.deepEqual(d.filtrarDirectorioAlumnas(rows,{...base,reto:'todas_reto'}).map(c=>c.id),rows.slice(0,3).map(c=>c.id))
+  assert.deepEqual(d.filtrarDirectorioAlumnas(rows,{...base,tipo:'gratuito'}).map(c=>c.id),rows.slice(3).map(c=>c.id))
+  assert.equal(d.resumirDirectorioAlumnas(lista({cuentas:[{...rows[0],reto_diciembre_estado:null}]})).gratuitas,null)
+})

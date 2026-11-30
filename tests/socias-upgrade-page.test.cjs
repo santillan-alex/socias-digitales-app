@@ -35,7 +35,7 @@ async function page(options = {}) {
     '@/lib/supabase/server': { createClient: async () => client },
     '@/lib/socias-offer-store': { leerOfertaSocias: async () => { offers++; if (options.offerError) throw new Error('private fixture error'); return { oferta: { precioTexto: null, accionUrl: null } } } },
     '@/lib/class-catalog': { leerCatalogoClases: async () => { reads++; if (options.catalogError) throw new Error('private fixture error'); return [sample] } },
-    '@/lib/class-access': access,
+    '@/lib/class-access': access, '@/lib/class-access-server': {resolverRetoSolo: async()=>options.retoSolo===true},
     '@/lib/socias-upgrade': helpers,
     '@/lib/farmasi-registration': { RUTA_AULA_FARMASI: '/classroom?espacio=farmasi' },
     '@/components/SociasUpgradePanel': { default: p => { props = p; return React.createElement('section', null, 'Propuesta de prueba') } },

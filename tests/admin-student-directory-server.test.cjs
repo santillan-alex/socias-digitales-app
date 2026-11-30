@@ -2,7 +2,7 @@
 // Contratos de lectura con Supabase/Auth aislados. No consulta datos reales ni prueba RLS remota.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript')
 const root = path.join(__dirname, '..'), uid = '00000000-0000-4000-8000-999999999999', pruebaId = '06bb7999-997b-49c8-ba80-b8d05bca4a84', id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, stamp = '2026-11-05T12:00:00Z'
-function loader(deps = {}) {
+function loader(deps = {}, env = {}) {
   const cache = new Map()
   function load(file) {
     const full = path.join(root, file); if (cache.has(full)) return cache.get(full).exports
@@ -14,7 +14,7 @@ function loader(deps = {}) {
       if (name.startsWith('.') || name.startsWith('@/')) { const target = name.startsWith('@/') ? path.join(root, 'src', name.slice(2)) : path.resolve(path.dirname(full), name); return load(path.relative(root, target + '.ts')) }
       return require(name)
     }
-    new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(full, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(req, m, m.exports); return m.exports
+    new Function('require', 'module', 'exports', 'process', ts.transpileModule(fs.readFileSync(full, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(req, m, m.exports, {env}); return m.exports
   }
   return load
 }
@@ -33,7 +33,7 @@ function fixture(options = {}) {
         events.push('perfilAdmin')
         return { data: options.adminProfile === null ? null : { id: uid, rol: 'admin', ...options.adminProfile }, error: options.adminProfileError ?? null }
       }
-      assert.ok(['perfiles', 'accesos_afiliadas', 'solicitudes_socias_farmasi'].includes(table), table)
+      assert.ok(['perfiles', 'accesos_afiliadas', 'solicitudes_socias_farmasi', 'reto_diciembre_membresias'].includes(table), table)
       if (table === 'perfiles') {
         events.push('profilesPage'); profilePages++
         if (options.profileErrorAt === profilePages) return { data: null, error: { message: 'detalle-privado-perfiles' }, count: null }
@@ -48,6 +48,11 @@ function fixture(options = {}) {
         if (options.farmasiRequestsError) return { data: null, error: {}, count: null }
         const data = (options.farmasiRequests ?? []).filter(matches)
         return { data, error: null, count: data.length }
+      }
+      if (table === 'reto_diciembre_membresias') {
+        if (options.retoError) return { data: null, error: {}, count: null }
+        const data = (options.retoRequests ?? []).filter(matches)
+        return { data, error: null, count: options.retoCount ?? data.length }
       }
       events.push('grantsBatch'); inFlight++; maxInFlight = Math.max(inFlight, maxInFlight)
       await new Promise(resolve => setImmediate(resolve))
@@ -69,7 +74,7 @@ function fixture(options = {}) {
   }
   const clients = { isAdminSupabaseConfigured: () => options.configured !== false, createAdminClient: () => { events.push('createAdminClient'); assert.ok(events.includes('getUser')); assert.ok(events.includes('perfilAdmin')); return privileged } }
   const deps = { './supabase/server': { createClient: async () => db }, '@/lib/supabase/server': { createClient: async () => db }, './supabase/admin': clients, '@/lib/supabase/admin': clients, './admin-team': canonical, '@/lib/admin-team': canonical }
-  const load = loader(deps), api = load('src/lib/admin-student-directory-server.ts')
+  const load = loader(deps, options.retoFlag ? { RETO_DICIEMBRE_ENABLED: 'true' } : {}), api = load('src/lib/admin-student-directory-server.ts')
   return { ...api, api, load, calls, events, identities, auth: { supabase: db, userId: uid, admin: true }, maxConcurrent: () => maxInFlight }
 }
 test('autorización verifica getUser y perfil propio antes de clientes privilegiados o lecturas del directorio', async () => {
@@ -155,5 +160,22 @@ test('solicitudes Farmasi se leen por ID ya autorizado; fallo no clasifica las a
     const q = s.calls.find(q => q.table === 'solicitudes_socias_farmasi')
     assert.equal(q.fields, 'usuaria_id')
     assert.deepEqual(q.filters, [['in','usuaria_id',[id(1),id(2)]]])
+  }
+})
+
+test('Reto solo lee estados de membresía para IDs del directorio admin, preservando permisos y tipos anteriores', async () => {
+  const profiles = [perfil(1), perfil(2, { tipo_usuario: 'socia', socias_farmaci_habilitada: true }), perfil(3)]
+  const options = { profiles, retoRequests: [{ usuaria_id: id(1), estado: 'pendiente' }, { usuaria_id: id(2), estado: 'aprobada' }, { usuaria_id: id(40), estado: 'pendiente' }] }
+  const off = fixture(options); await off.autorizarDirectorioAlumnas(); const legado = await off.leerDirectorioAlumnas(off.auth)
+  assert.ok(!legado.cuentas.some(c => Object.hasOwn(c, 'reto_diciembre_estado')))
+  assert.ok(!off.calls.some(q => q.table === 'reto_diciembre_membresias'))
+  const on = fixture({ ...options, retoFlag: true }); await on.autorizarDirectorioAlumnas(); const datos = await on.leerDirectorioAlumnas(on.auth)
+  assert.deepEqual(datos.cuentas.map(c => c.reto_diciembre_estado), ['pendiente', 'aprobada', 'sin_acceso'])
+  assert.equal(datos.cuentas[1].tipo_usuario, 'socia'); assert.equal(datos.cuentas[1].socias_farmaci_habilitada, true)
+  const queries = on.calls.filter(q => q.table === 'reto_diciembre_membresias'); assert.equal(queries.length, 1); assert.equal(queries[0].fields, 'usuaria_id,estado'); assert.deepEqual(queries[0].filters, [['in', 'usuaria_id', profiles.map(p => p.id)]])
+  for (const fallo of [{retoError:true}, {retoCount:3}, {retoRequests:[{usuaria_id:id(1),estado:'otro'}]}]) {
+    const error = fixture({...options, ...fallo, retoFlag:true}); await error.autorizarDirectorioAlumnas()
+    const lectura = await error.leerDirectorioAlumnas(error.auth)
+    assert.equal(lectura.estado,'lista'); assert.ok(lectura.cuentas.every(c=>c.reto_diciembre_estado===null)); assert.equal(lectura.cuentas[1].tipo_usuario,'socia')
   }
 })

@@ -4,6 +4,7 @@ import { obtenerRutaInicio } from '@/lib/access'
 import { necesitaBienvenida } from '@/lib/perfil-preguntas'
 import { FLUJO_FARMASI, RUTA_BIENVENIDA_FARMASI, RUTA_FARMASI, RUTA_REGISTRO_RETO_DICIEMBRE, RUTA_RETO_DICIEMBRE, RUTA_BIENVENIDA_RETO_DICIEMBRE, DESTINO_INGRESO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 import { puedeVerClasesPrivadas, type PerfilClases } from '@/lib/class-access'
+import { esPerfilBaseReto, esMembresiaReto } from '@/lib/reto-diciembre-segment'
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -55,7 +56,7 @@ export async function proxy(request: NextRequest) {
 
   let perfil: (PerfilClases & { plan: string | null }) | null = null
   if (userId) {
-    const { data } = await supabase.from('perfiles').select('rol, plan, tipo_usuario, estado, desafio_socias_habilitada').eq('id', userId).maybeSingle()
+    const { data } = await supabase.from('perfiles').select('rol, plan, tipo_usuario, estado, desafio_socias_habilitada, socias_farmaci_habilitada').eq('id', userId).maybeSingle()
     perfil = data
   }
 
@@ -80,7 +81,7 @@ export async function proxy(request: NextRequest) {
     if (error) return new NextResponse('No pudimos cargar tu perfil. Intentá nuevamente.', { status:503 })
     if (necesitaBienvenida(bienvenida,perfil?.rol)) {
       const aulaFarmasi = pathname === '/classroom' && request.nextUrl.searchParams.get('espacio') === FLUJO_FARMASI
-      return redirectConCookies(pathname === RUTA_REGISTRO_RETO_DICIEMBRE || pathname === RUTA_RETO_DICIEMBRE ? RUTA_BIENVENIDA_RETO_DICIEMBRE : aulaFarmasi ? RUTA_BIENVENIDA_FARMASI : '/bienvenida')
+      return redirectConCookies(pathname === RUTA_REGISTRO_RETO_DICIEMBRE ? RUTA_BIENVENIDA_RETO_DICIEMBRE : aulaFarmasi ? RUTA_BIENVENIDA_FARMASI : '/bienvenida')
     }
   }
 
@@ -92,6 +93,19 @@ export async function proxy(request: NextRequest) {
   // Las rutas administrativas quedan limitadas al rol administrador.
   if (userId && pathname.startsWith('/admin') && perfil?.rol !== 'admin') {
     return redirectConCookies('/inicio')
+  }
+
+  // Una cuenta de esta edición no cae en el campus general. No quitar otras
+  // formaciones o permisos independientes, ni convertir un error en acceso.
+  const rutaFormacionGeneral = pathname.startsWith('/classroom') || pathname.startsWith('/clases') || pathname.startsWith('/lanzamiento')
+  if (userId && rutaFormacionGeneral && process.env.RETO_DICIEMBRE_ENABLED === 'true' && esPerfilBaseReto(perfil)) {
+    const reto = await supabase.from('reto_diciembre_membresias').select('estado').eq('usuaria_id',userId).maybeSingle()
+    if (reto.error) return new NextResponse('No pudimos comprobar tu acceso. Intentá nuevamente.', {status:503})
+    if (esMembresiaReto(reto.data?.estado)) {
+      const afiliadas = await supabase.from('accesos_afiliadas').select('habilitada').eq('usuaria_id',userId).maybeSingle()
+      if (afiliadas.error) return new NextResponse('No pudimos comprobar tu acceso. Intentá nuevamente.', {status:503})
+      if (afiliadas.data?.habilitada !== true) return redirectConCookies(RUTA_RETO_DICIEMBRE)
+    }
   }
 
   // Las páginas de módulos pendientes muestran su bloqueo; nunca su contenido.

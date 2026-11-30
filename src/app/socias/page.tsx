@@ -7,7 +7,8 @@ import type { OfertaSocias } from '@/lib/socias-offer'
 import { tieneAccesoFarmaci } from '@/lib/class-access'
 import { leerCatalogoClases } from '@/lib/class-catalog'
 import { seleccionarMuestraSocias, type MuestraSocias } from '@/lib/socias-upgrade'
-import { RUTA_AULA_FARMASI } from '@/lib/farmasi-registration'
+import { RUTA_AULA_FARMASI, RUTA_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
+import { resolverRetoSolo } from '@/lib/class-access-server'
 
 export default async function SociasPage() {
   const supabase = await createClient()
@@ -19,19 +20,20 @@ export default async function SociasPage() {
   const socia = perfil.estado === 'activa' && perfil.tipo_usuario === 'socia'
   const farmasi = !admin && tieneAccesoFarmaci(perfil)
   const pausada = !admin && (perfil.estado === 'pausada' || perfil.estado === 'cancelada')
+  const retoSolo = await resolverRetoSolo(supabase,user.id,perfil).catch(() => true)
   let ofertaSocias: OfertaSocias | undefined
   let muestra: MuestraSocias | null = null
   let errorOferta = false
   let errorMuestra = false
   if (admin || (!socia && !pausada)) {
-    const [propuesta, catalogo] = await Promise.allSettled([leerOfertaSocias(), leerCatalogoClases(perfil)])
+    const [propuesta, catalogo] = await Promise.allSettled([leerOfertaSocias(), retoSolo ? Promise.resolve([]) : leerCatalogoClases(perfil)])
     if (propuesta.status === 'fulfilled') ofertaSocias = propuesta.value.oferta
     else errorOferta = true
     if (catalogo.status === 'fulfilled') muestra = seleccionarMuestraSocias(catalogo.value)
     else errorMuestra = true
   }
   return <main className="min-h-screen bg-[#F4EFEA] text-[#211C19]" data-platform-role={admin ? 'admin' : 'member'}>
-    <header data-student-section-header="true" className="border-b border-[#E7DDD5] bg-[#FAF7F3] px-5 py-4 sm:px-8"><Link href={admin ? '/admin/configuracion' : farmasi ? RUTA_AULA_FARMASI : '/classroom'} className="inline-flex min-h-11 items-center text-sm font-medium text-[#294A38]">← {admin ? 'Configuración' : farmasi ? 'Volver a Farmasi' : 'Volver a mis clases'}</Link></header>
+    <header data-student-section-header="true" className="border-b border-[#E7DDD5] bg-[#FAF7F3] px-5 py-4 sm:px-8"><Link href={admin ? '/admin/configuracion' : farmasi ? RUTA_AULA_FARMASI : retoSolo ? RUTA_RETO_DICIEMBRE : '/classroom'} className="inline-flex min-h-11 items-center text-sm font-medium text-[#294A38]">← {admin ? 'Configuración' : farmasi ? 'Volver a Farmasi' : retoSolo ? 'Volver al Reto Diciembre' : 'Volver a mis clases'}</Link></header>
     <div className="mx-auto max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
       <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#294A38]">Tu espacio para crecer</p>
       <h1 className="mb-7 mt-2 font-serif text-4xl font-semibold tracking-[-.035em] sm:text-5xl">Socias Digitales</h1>

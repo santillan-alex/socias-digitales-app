@@ -113,7 +113,7 @@ function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, e
     './AgendaProvider': { AgendaProvider: wrapper },
     '@/lib/agenda-store': { agendaV2Enabled:()=>true, leerAgendaVisible: async () => { calls.push('agenda'); return { hitos: [] } } },
     '@/lib/agenda-management': { hitosParaAlumna: () => [] },
-    '@/lib/home-access': home, '@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>false},
+    '@/lib/reto-diciembre-segment': load('src/lib/reto-diciembre-segment.ts'), '@/lib/home-access': home, '@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>false},
     '@/lib/community': community,
     './PersonalCalendar': { default: ({ supabase, usuariaId, perfil: protegido, permisoMiDia, hrefClases }) => {
       assert.equal(supabase, db); assert.equal(usuariaId, 'propia'); assert.equal(protegido, perfil)

@@ -5,6 +5,7 @@ import { leerCatalogoClases } from '@/lib/class-catalog'
 import { leerProgresoClases } from '@/lib/class-progress-server'
 import type { ProgresoClase } from '@/lib/class-progress'
 import ClassroomRecovery from './ClassroomRecovery'
+import { resolverRetoSolo } from '@/lib/class-access-server'
 import { tieneAccesoFarmaci } from '@/lib/class-access'
 import { FLUJO_FARMASI, RUTA_FARMASI, soloClasesFarmasi } from '@/lib/farmasi-registration'
 import { esUuid } from '@/lib/class-management'
@@ -28,6 +29,10 @@ export default async function ClassroomPage(props: {
     .single()
 
   if (perfilError || !perfil) return <ClassroomRecovery esAdmin={false} />
+  let retoSolo: boolean
+  try { retoSolo = await resolverRetoSolo(supabase, user.id, perfil) }
+  catch { return <ClassroomRecovery esAdmin={perfil.rol === 'admin'} /> }
+  if (retoSolo) redirect('/reto-diciembre')
   if (espacioFarmasi && !tieneAccesoFarmaci(perfil)) redirect(RUTA_FARMASI)
   let clasesParaVista: Awaited<ReturnType<typeof leerCatalogoClases>>
   let ofertaSocias: OfertaSocias | undefined

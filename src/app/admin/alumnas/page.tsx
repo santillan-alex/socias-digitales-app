@@ -11,5 +11,5 @@ export default async function AlumnasPage() {
     if (auth.error.status === 403) redirect('/inicio')
     return <AlumnasDirectorio inicial={{ estado: 'error', mensaje: auth.error.mensaje }} />
   }
-  return <AlumnasDirectorio inicial={await leerDirectorioAlumnas(auth)} />
+  return <AlumnasDirectorio inicial={await leerDirectorioAlumnas(auth)} {...(process.env.RETO_DICIEMBRE_ENABLED === 'true' ? { mostrarReto: true } : {})} />
 }

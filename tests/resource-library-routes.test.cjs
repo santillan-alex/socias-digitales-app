@@ -245,7 +245,7 @@ test('ruta elegida mantiene muestras bajo proxy sin abrir subrutas privadas de c
     const proxy = load('src/proxy.ts', {
       '@supabase/ssr': { createServerClient: () => db },
       'next/server': { NextResponse: { next: () => response(200), redirect: url => ({ ...response(307), destino: url.pathname }) } },
-      '@/lib/access': { obtenerRutaInicio: () => '/inicio' }, '@/lib/perfil-preguntas': { necesitaBienvenida: () => false }, '@/lib/class-access': classAccess,
+      '@/lib/access': { obtenerRutaInicio: () => '/inicio' }, '@/lib/perfil-preguntas': { necesitaBienvenida: () => false }, '@/lib/class-access': classAccess, '@/lib/reto-diciembre-segment': load('src/lib/reto-diciembre-segment.ts'),
     }).proxy
     const request = pathname => ({ url: 'https://app.example.test' + pathname, nextUrl: new URL('https://app.example.test' + pathname), cookies: { getAll: () => [], set() {} } })
     assert.equal((await proxy(request('/clases/materiales'))).status, 200)

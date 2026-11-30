@@ -151,3 +151,21 @@ test('Farmasi pendiente aparece separada de gratuitas y preserva acceso propio e
   assert.equal(nodes(cards(h)).filter(n=>n.type==='article').length,1)
   assert.ok(renderToStaticMarkup(cards(h)).includes('Libre'))
 })
+
+test('directorio muestra Socias Reto Diciembre en ambas vistas, distingue pendiente y conserva accesos combinados', () => {
+  const h=harness(lista([
+    {...roster[0],reto_diciembre_estado:'aprobada',socias_farmaci_habilitada:true},
+    {...roster[1],reto_diciembre_estado:'revocada'},
+    {...roster[2],reto_diciembre_estado:'pendiente'},
+  ]))
+  const out=html(h)
+  assert.ok(out.includes('Reto Diciembre pendiente'));assert.ok(out.includes('Socias Reto Diciembre'));assert.ok(out.includes('Reto Diciembre retirado'))
+  const mobile=renderToStaticMarkup(cards(h));assert.ok(mobile.includes('Socias Farmasi'));assert.ok(mobile.includes('Socias Digitales'));assert.ok(mobile.includes('Afiliada'));assert.ok(!mobile.includes('>Gratuito<'))
+  assert.equal(tile(h,'Gratuitas').props['aria-label'],'Ver Gratuitas: 0')
+  select(h,4).props.onChange({target:{value:'pendiente'}})
+  assert.equal(nodes(cards(h)).filter(n=>n.type==='article').length,1)
+  assert.ok(renderToStaticMarkup(cards(h)).includes('Celia Libre'))
+  const unknown=harness(lista([{...roster[2],reto_diciembre_estado:null}]))
+  assert.ok(html(unknown).includes('Reto Diciembre sin comprobar'));assert.ok(!renderToStaticMarkup(cards(unknown)).includes('>Gratuito<'))
+  assert.equal(tile(unknown,'Gratuitas').props.disabled,true)
+})

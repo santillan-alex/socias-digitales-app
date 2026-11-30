@@ -40,6 +40,7 @@ test('error de catálogo es recuperación explícita; una biblioteca realmente v
     const page = load('src/app/classroom/page.tsx', {
       '@/lib/socias-offer-store': { leerOfertaSocias: async () => ({ oferta: { precioTexto: null, accionUrl: null } }) },
       '@/lib/class-access': load('src/lib/class-access.ts'),
+      '@/lib/class-access-server': { resolverRetoSolo: async () => false },
       '@/lib/supabase/server': { createClient: async () => client.db },
       'next/navigation': { redirect },
       './ClassroomCliente': { default: catalogo },

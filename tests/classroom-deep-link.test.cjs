@@ -26,13 +26,14 @@ const base = { id: ID, titulo: 'Clase ficticia', descripcion: null, modulo: 'Des
 const catalogo = [base, { ...base, id: NEXT, titulo: 'Siguiente clase', orden: 1 }, { ...base, id: SAMPLE, titulo: 'Muestra', modulo: 'Bienvenida', acceso_gratuito: true }, { ...base, id: HIDDEN, activo: false }, { ...base, id: EMPTY, tiene_video_privado: false }]
 const perfil = { rol: 'alumna', tipo_usuario: 'socia', estado: 'activa' }
 const avance = { clase_id: ID, posicion_seg: 87, duracion_seg: 200, completada: false, actualizado_en: '2026-10-23T12:00:00Z' }
-function servidor({ user = { id: 'cuenta-ficticia' }, profile = perfil, falloPerfil = false, leerGrupos = async () => [] } = {}) {
+function servidor({ user = { id: 'cuenta-ficticia' }, profile = perfil, falloPerfil = false, retoSolo = false, leerGrupos = async () => [] } = {}) {
   const calls = { auth: 0, tablas: [], catalogo: 0, progreso: 0 }
   const Recovery = () => null
   const Classroom = () => null
   const page = load('src/app/classroom/page.tsx', {
       '@/lib/socias-offer-store': { leerOfertaSocias: async () => ({ oferta: { precioTexto: null, accionUrl: null } }) },
       '@/lib/class-access': access,
+      '@/lib/class-access-server': { resolverRetoSolo: async () => retoSolo },
     '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => { calls.auth++; return { data: { user } } } }, from: table => { calls.tablas.push(table); return { select: () => ({ eq: () => ({ single: async () => ({ data: profile, error: falloPerfil ? {} : null }) }) }) } } }) },
     'next/navigation': { redirect: href => { throw new Error('redirect:' + href) } },
     './ClassroomCliente': { default: Classroom }, './ClassroomRecovery': { default: Recovery },
@@ -240,3 +241,10 @@ test('aula Farmasi requiere permiso vigente y no entrega catálogo o progreso de
     catalogo[0] = original
   }
 })
+
+test('Reto-only resolves protected membership before opening any legacy catalogue', async () => {
+  const view = servidor({ retoSolo: true });
+  await assert.rejects(view.page({ searchParams: Promise.resolve({}) }), /redirect:\/reto-diciembre/);
+  assert.equal(view.calls.catalogo, 0);
+  assert.equal(view.calls.progreso, 0);
+});

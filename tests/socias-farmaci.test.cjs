@@ -53,6 +53,7 @@ test('catálogo común no lee Farmaci con credenciales privilegiadas ni serializ
   const catalogo = load('src/lib/class-catalog.ts', {
     'server-only': {}, '@/lib/supabase/admin': { createAdminClient: () => tabla('admin', [normal, muestra, exclusiva], calls) },
     '@/lib/supabase/server': { createClient: async () => tabla('sesion', sesiones, calls) }, '@/lib/class-access': access,
+    '@/lib/class-access-server': { resolverRetoSolo: async () => false },
     '@/lib/class-poster': { revisionMiniatura: () => 'revision-no-secreta' },
   })
   const sin = await catalogo.leerCatalogoClases(socia)

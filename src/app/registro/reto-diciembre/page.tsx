@@ -9,5 +9,5 @@ export default async function RegistroReto(){
  if(estado==='sin_sesion')return <RegistroPage/>
  if(estado==='encuesta')redirect(RUTA_BIENVENIDA_RETO_DICIEMBRE)
  if(estado==='aprobada')redirect(RUTA_RETO_DICIEMBRE)
- return <SolicitarReto inicial={estado}/>
+ return <SolicitarReto inicial={estado} autoSolicitar={estado==='sin_solicitud'}/>
 }

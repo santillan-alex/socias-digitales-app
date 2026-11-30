@@ -6,13 +6,13 @@ import { identidadesDeCuentas, type IdentidadCuenta } from './admin-team'
 import { esIdAfiliadas } from './affiliate-hub'
 import { esCuentaPrueba, FILTRO_CUENTAS_PRUEBA } from './test-accounts'
 import { esCuentaDirectorioAlumna, esDirectorioAlumnas, fechaDirectorioValida, LIMITE_DIRECTORIO_ALUMNAS,
-  type CuentaDirectorioAlumna, type DirectorioAlumnas, type EstadoDesafioDirectorio, type EstadoDirectorioAlumna, type TipoDirectorioAlumna } from './admin-student-directory'
+  type CuentaDirectorioAlumna, type DirectorioAlumnas, type EstadoRetoDirectorio, type EstadoDesafioDirectorio, type EstadoDirectorioAlumna, type TipoDirectorioAlumna } from './admin-student-directory'
 
 export interface SesionDirectorioAlumnas { supabase: Awaited<ReturnType<typeof createClient>>; userId: string; admin: true }
 export const HEADERS_DIRECTORIO_ALUMNAS = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' }
 const CAMPOS = 'id,nombre,whatsapp,pais,estado,tipo_usuario,rol,desafio_socias_habilitada,desafio_socias_estado,socias_farmaci_habilitada,created_at'
 const TAMANO_PAGINA = 500, MAX_PAGINAS = 100, TAMANO_LOTE_ACCESOS = 100
-type PerfilLeido = Omit<CuentaDirectorioAlumna, 'email' | 'email_confirmado' | 'cuenta_encontrada' | 'ultimo_acceso' | 'afiliadas_habilitada' | 'socias_farmasi_pendiente'>
+type PerfilLeido = Omit<CuentaDirectorioAlumna, 'email' | 'email_confirmado' | 'cuenta_encontrada' | 'ultimo_acceso' | 'afiliadas_habilitada' | 'socias_farmasi_pendiente' | 'reto_diciembre_estado'>
 async function aTiempo<T>(promesa: PromiseLike<T>, timeoutMs = 6000): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   return Promise.race([Promise.resolve(promesa), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('directory_timeout')), timeoutMs) })]).finally(() => clearTimeout(timer))
@@ -101,6 +101,22 @@ export async function leerSolicitudesFarmasi(auth: SesionDirectorioAlumnas, ids:
     return pendientes
   } catch (error) { unstable_rethrow(error); return null }
 }
+async function leerSolicitudesReto(auth: SesionDirectorioAlumnas, ids: string[]) {
+  const lotes: string[][] = [], estados = new Map<string, EstadoRetoDirectorio>()
+  for (let i = 0; i < ids.length; i += TAMANO_LOTE_ACCESOS) lotes.push(ids.slice(i, i + TAMANO_LOTE_ACCESOS))
+  try {
+    for (let i = 0; i < lotes.length; i += 4) {
+      const partes = await Promise.all(lotes.slice(i, i + 4).map(async lote => {
+        const result = await aTiempo(auth.supabase.from('reto_diciembre_membresias').select('usuaria_id,estado', { count: 'exact' }).in('usuaria_id', lote).range(0, lote.length - 1))
+        if (result.error || !Array.isArray(result.data) || !Number.isSafeInteger(result.count) || result.count !== result.data.length || result.data.length > lote.length) throw new Error('reto_requests_read_failed')
+        for (const row of result.data) if (!objeto(row) || typeof row.usuaria_id !== 'string' || !lote.includes(row.usuaria_id) || typeof row.estado !== 'string' || !['pendiente','aprobada','revocada'].includes(row.estado)) throw new Error('invalid_reto_request')
+        return result.data as { usuaria_id: string; estado: EstadoRetoDirectorio }[]
+      }))
+      for (const row of partes.flat()) { if (estados.has(row.usuaria_id)) throw new Error('duplicate_reto_request'); estados.set(row.usuaria_id, row.estado) }
+    }
+    return estados
+  } catch (error) { unstable_rethrow(error); return null }
+}
 async function leerIdentidades(ids: string[]) {
   try {
     if (!isAdminSupabaseConfigured()) throw new Error('directory_unconfigured')
@@ -120,7 +136,8 @@ export async function leerDirectorioAlumnas(auth: SesionDirectorioAlumnas): Prom
     if (auth.admin !== true || !esIdAfiliadas(auth.userId)) throw new Error('invalid_admin_session')
     const { perfiles, limitado } = await leerPerfiles(auth), ids = perfiles.map(p => p.id)
     if (!ids.length) return { estado: 'lista', cuentas: [], limitado, errorIdentidades: false, errorAfiliadas: false }
-    const [grants, identidades, solicitudesFarmasi] = await Promise.all([leerHabilitaciones(auth, ids), leerIdentidades(ids), leerSolicitudesFarmasi(auth, ids)])
+    const mostrarReto = process.env.RETO_DICIEMBRE_ENABLED === 'true'
+    const [grants, identidades, solicitudesFarmasi, solicitudesReto] = await Promise.all([leerHabilitaciones(auth, ids), leerIdentidades(ids), leerSolicitudesFarmasi(auth, ids), mostrarReto ? leerSolicitudesReto(auth, ids) : Promise.resolve(null)])
     let conCuentas: CuentaDirectorioAlumna[], errorIdentidades = identidades === null
     try {
       conCuentas = perfiles.map(p => {
@@ -129,7 +146,7 @@ export async function leerDirectorioAlumnas(auth: SesionDirectorioAlumnas): Prom
         return conIdentidad(p, identidad)
       })
     } catch (error) { unstable_rethrow(error); errorIdentidades = true; conCuentas = perfiles.map(p => conIdentidad(p, null)) }
-    const resultado: DirectorioAlumnas = { estado: 'lista', cuentas: conCuentas.map(c => ({ ...c, afiliadas_habilitada: grants ? grants.get(c.id) ?? false : null, socias_farmasi_pendiente: solicitudesFarmasi ? solicitudesFarmasi.has(c.id) : null })), limitado, errorIdentidades, errorAfiliadas: grants === null }
+    const resultado: DirectorioAlumnas = { estado: 'lista', cuentas: conCuentas.map(c => ({ ...c, afiliadas_habilitada: grants ? grants.get(c.id) ?? false : null, socias_farmasi_pendiente: solicitudesFarmasi ? solicitudesFarmasi.has(c.id) : null, ...(mostrarReto ? { reto_diciembre_estado: solicitudesReto ? solicitudesReto.get(c.id) ?? 'sin_acceso' : null } : {}) })), limitado, errorIdentidades, errorAfiliadas: grants === null }
     if (!esDirectorioAlumnas(resultado)) throw new Error('invalid_directory')
     return resultado
   } catch (error) { unstable_rethrow(error); return { estado: 'error', mensaje: 'No pudimos comprobar el listado de alumnas. Volvé a intentar; no se muestran cifras incompletas como definitivas.' } }

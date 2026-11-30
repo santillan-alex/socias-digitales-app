@@ -7,7 +7,7 @@ import ArrowIcon from '@/components/ArrowIcon'
 import StudentShellFrame from '@/components/StudentShellFrame'
 import LockedModules from '@/components/LockedModules'
 import FreeStart from '@/components/FreeStart'
-import { RUTA_AULA_FARMASI, RUTA_FARMASI } from '@/lib/farmasi-registration'
+import { RUTA_AULA_FARMASI, RUTA_FARMASI, RUTA_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 import { tieneAccesoFarmaci } from '@/lib/class-access'
 import { leerCatalogoClases } from '@/lib/class-catalog'
 import { leerAvisosSinLeer } from '@/lib/unread-notices'
@@ -31,6 +31,7 @@ import FarmasiHome from './FarmasiHome'
 import { CompartirCatalogoReto } from '@/components/reto-catalogo/RetoCatalogoCompartido'
 import { obtenerUrlCompartirCatalogoReto, pilotoRetoHabilitado } from '@/lib/reto-catalogo-server'
 import { retoDiciembreHabilitado } from '@/lib/reto-diciembre-server'
+import { esPerfilBaseReto, esMembresiaReto } from '@/lib/reto-diciembre-segment'
 import { FarmasiHomeLoading } from '@/components/FarmasiHomeSummary'
 
 async function leerHoraServidor() {
@@ -52,6 +53,12 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
   if (perfil?.rol === 'admin') redirect('/admin')
   if (errorPerfil || !perfil) return <main className="min-h-screen bg-[#F4EFEA] px-5 py-12"><section className="mx-auto max-w-xl rounded-3xl border border-[#E7DDD5] bg-[#FFFDFA] p-6"><h1 className="font-serif text-3xl">No pudimos comprobar tu acceso.</h1><p role="alert" className="mt-4 text-sm leading-6">Volvé a intentarlo. Tu cuenta y tus avances no se modificaron.</p><a href="/inicio" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Reintentar</a></section></main>
   const [accesoResultados,accesoMetricas,accesoMiDia,accesoAfiliadas] = await Promise.all([permisoResultados(supabase,user.id),permisoMetricas(supabase,user.id),permisoMiDia(supabase,user.id),leerAccesoAfiliadas(supabase,user.id,perfil)])
+  const reto = retoDiciembreHabilitado() && perfil.estado === 'activa'
+    ? await supabase.from('reto_diciembre_membresias').select('estado').eq('usuaria_id',user.id).maybeSingle() : null
+  if (esPerfilBaseReto(perfil) && !accesoAfiliadas.habilitada && !accesoAfiliadas.error) {
+    if (reto?.error) return <main className="min-h-dvh bg-[#F4EFEA] px-5 py-12"><h1 className="font-serif text-3xl">No pudimos comprobar tu acceso.</h1><p role="alert" className="mt-4 text-sm">Volvé a intentarlo.</p><Link href="/inicio" className="mt-4 inline-flex min-h-11 items-center text-[#294A38] underline">Reintentar</Link></main>
+    if (esMembresiaReto(reto?.data?.estado)) redirect(RUTA_RETO_DICIEMBRE)
+  }
   const resumenAvisos = await leerAvisosSinLeer(supabase, user.id)
   const nombre = perfil?.nombre?.trim().split(' ')[0] || user.user_metadata?.nombre || 'Socia'
 
@@ -73,8 +80,6 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
   const solicitudFarmasi = perfil.estado === 'activa' && perfil.socias_farmaci_habilitada !== true
     ? await supabase.from('solicitudes_socias_farmasi').select('usuaria_id').eq('usuaria_id', user.id).maybeSingle()
     : null
-  const reto = retoDiciembreHabilitado() && perfil.estado === 'activa'
-    ? await supabase.from('reto_diciembre_membresias').select('estado').eq('usuaria_id',user.id).maybeSingle() : null
   const farmasiPendiente = solicitudFarmasi?.data?.usuaria_id === user.id
   const farmasiSinComprobar = Boolean(solicitudFarmasi?.error)
   const soloPendienteFarmasi = esGratuito && (farmasiPendiente || farmasiSinComprobar) && !soloAfiliada
