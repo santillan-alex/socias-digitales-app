@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import AdminDashboard from './AdminDashboard'
+import { RankingGeneralFlor } from '@/components/RankingGeneral'
 import AdminRecovery from './AdminRecovery'
 import { FILTRO_CUENTAS_PRUEBA, esCuentaPrueba } from '@/lib/test-accounts'
 import { createAdminClient, isAdminSupabaseConfigured } from '@/lib/supabase/admin'
@@ -79,5 +80,5 @@ export default async function AdminPage() {
     email_confirmado: identidades?.get(alumna.id)?.email_confirmado ?? null,
     cuenta_encontrada: identidades?.get(alumna.id)?.cuenta_encontrada ?? null,
   }))
-  return <AdminDashboard alumnas={alumnasConCuenta} stats={{ ...stats, retencion }} errorDirectorio={errorDirectorio} />
+  return <AdminDashboard rankingGeneral={<RankingGeneralFlor/>} alumnas={alumnasConCuenta} stats={{ ...stats, retencion }} errorDirectorio={errorDirectorio} />
 }

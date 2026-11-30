@@ -111,8 +111,7 @@ function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, e
     '@/lib/affiliate-access-server': { leerAccesoAfiliadas: async (client, id, p) => { assert.equal(client, db); assert.equal(id, 'propia'); assert.equal(p, perfil); calls.push('permiso-afiliadas'); return afiliadas } },
     '@/lib/achievements': { puedeVerLogros: p => p?.estado === 'activa' && (p.tipo_usuario === 'socia' || ['afiliada', 'afiliada_lanzamiento'].includes(p.rol)) },
     './AgendaProvider': { AgendaProvider: wrapper },
-    '@/lib/agenda-store': { agendaV2Enabled:()=>true, leerAgendaVisible: async () => { calls.push('agenda'); return { hitos: [] } } },
-    '@/lib/agenda-management': { hitosParaAlumna: () => [] },
+    '@/lib/agenda-access-server': { leerAgendaParaPerfil: async (_db,_u,p) => {const habilitada=Boolean(p.estado==='activa'&&(p.tipo_usuario==='socia'||p.desafio_socias_habilitada===true||p.socias_farmaci_habilitada===true));if(habilitada)calls.push('agenda');return {habilitada,hitos:[]} } },
     '@/lib/reto-diciembre-segment': load('src/lib/reto-diciembre-segment.ts'), '@/lib/home-access': home, '@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>false},
     '@/lib/community': community,
     './PersonalCalendar': { default: ({ supabase, usuariaId, perfil: protegido, permisoMiDia, hrefClases }) => {
@@ -129,6 +128,7 @@ function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, e
       calls.push('farmasi-home')
       return React.createElement('section', { 'data-inicio-farmasi': true }, 'Tu formación Farmasi', React.createElement('a', { href: '/classroom?espacio=farmasi' }, 'Ir a mis clases'))
     } },
+    '@/components/RankingGeneral': { RankingGeneralAlumna: () => null },
     '@/components/FarmasiHomeSummary': { FarmasiHomeLoading: () => React.createElement('p', { role: 'status' }, 'Reuniendo tu espacio Farmasi…') },
     './CampusFormation': { default: ({ supabase, usuariaId, perfil: protegido }) => {
       assert.equal(supabase, db); assert.equal(usuariaId, 'propia'); assert.equal(protegido, perfil)

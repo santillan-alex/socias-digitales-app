@@ -77,6 +77,7 @@ function pageFixture({ user = { id: 'actor' }, role = 'admin', configured = true
     '@/lib/admin-student-directory-server': { leerSolicitudesFarmasi: async (_auth, ids) => { assert.deepEqual(ids, ['socia']); return new Set(farmasiPending ? ids : []) } },
     '@/lib/test-accounts': { FILTRO_CUENTAS_PRUEBA: '(prueba)', esCuentaPrueba: id => id === 'prueba' },
     'next/navigation': { redirect: destination => { throw new Error('redirect:' + destination) } },
+    '@/components/RankingGeneral': { RankingGeneralFlor: () => null },
     './AdminDashboard': { default: () => null }, './AdminRecovery': { default: () => null },
   }).default
   return { Page, calls, writes }

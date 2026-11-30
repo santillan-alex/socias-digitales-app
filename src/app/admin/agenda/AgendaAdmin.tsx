@@ -6,7 +6,7 @@ import { AUDIENCIAS_AGENDA, validarColeccionAgenda, validarHito, type HitoEditab
 
 type Formulario = { id: string; titulo: string; dia: string; hora: string; enlace: string; audiencias: AudienciaAgenda[] }
 const formulario = (h: HitoEditable): Formulario => ({ id: h.id, titulo: h.titulo, dia: h.fecha.slice(0,10), hora: h.fecha.slice(11,16), enlace: h.enlace || '', audiencias: h.audiencias })
-const etiquetas: Record<AudienciaAgenda,string> = { desafio: 'Desafío Socias habilitadas', socia: 'Socias activas', farmasi: 'Farmasi habilitadas' }
+const etiquetas: Record<AudienciaAgenda,string> = { desafio: 'Desafío Socias habilitadas', socia: 'Socias activas', farmasi: 'Farmasi habilitadas', reto_diciembre: 'Reto Diciembre aprobadas', gratuito: 'Gratis (sin otros accesos)' }
 export default function AgendaAdmin() {
   const [form, setForm] = useState<Formulario>({ id: '', titulo: '', dia: '', hora: '', enlace: '', audiencias: [] })
   const [revision, setRevision] = useState<string | null>(null)

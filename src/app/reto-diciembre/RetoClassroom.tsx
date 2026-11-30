@@ -1,12 +1,15 @@
 import Link from 'next/link'
 import RetoVideo from './RetoVideo'
+import { RankingGeneralAlumna } from '@/components/RankingGeneral'
 export type ClaseRetoPublica={id:string;titulo:string;descripcion:string;orden:number;activo:boolean}
-export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false}:{clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean}){
+export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario}:{clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:React.ReactNode}){
  return <main data-platform-role="member" className="min-h-dvh bg-[#F4EFEA] px-5 pb-28 pt-7 text-[#211C19] sm:px-8">
  <div className="mx-auto max-w-4xl"><div className="flex flex-wrap items-center justify-between gap-3"><Link href={exclusivo?"/perfil":"/inicio"} className="inline-flex min-h-11 items-center text-sm text-[#294A38]">← {exclusivo?"Mi perfil":"Mi inicio"}</Link><Link href="/catalogo" className="inline-flex min-h-11 items-center text-sm font-medium text-[#294A38] underline underline-offset-4">Catálogo de diciembre</Link></div>
  <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-[#294A38]">Socias Reto Diciembre</p>
  <h1 className="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">Reto Diciembre.</h1>
  <p className="mt-3 max-w-xl text-sm leading-6 text-[#655B56]">Tu espacio de clases exclusivas de esta edición. Flor va a publicar las clases acá.</p>
+ <RankingGeneralAlumna/>
+ {calendario}
  {error?<p role="alert" className="mt-7 rounded-2xl bg-white p-5 text-sm">No pudimos cargar las clases. <Link href="/reto-diciembre" className="font-medium underline">Reintentar</Link></p>:
  !clases?.length?<p className="mt-7 rounded-2xl bg-white p-6 text-sm">Todavía no hay clases publicadas para esta edición.</p>:
  <div className="mt-7 grid gap-4 sm:grid-cols-2">{clases.map((clase,index)=><article className="min-w-0 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5" key={clase.id}>

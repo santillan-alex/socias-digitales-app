@@ -106,6 +106,8 @@ test('entry pages route normal users back to survey, review or approved classroo
   'next/navigation':common['next/navigation'],'@/lib/farmasi-registration':flow,
   '@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({...state,usuariaId:id})},
   '@/lib/supabase/server':{createClient:async()=>({from:table=>{tables.push(table);return query}})},
+  '@/lib/agenda-access-server':{leerAgendaParaPerfil:async()=>({habilitada:false,hitos:[]})},
+  '@/components/AgendaSegmento':{default:()=>null},
   '@/lib/reto-diciembre-segment':{esPerfilBaseReto:p=>p?.tipo_usuario==='gratuito'},
   '@/lib/affiliate-access-server':{leerAccesoAfiliadas:async()=>({habilitada:false,error:false})},
   '../registro/reto-diciembre/SolicitarReto':common['./SolicitarReto'],

@@ -142,7 +142,7 @@ test('API alumna requiere sesión y perfil; no devuelve borradores ni metadatos 
     [{id:'u'},{rol,estado:'activa',tipo_usuario:'gratuito',desafio_socias_habilitada:false},soloSocias,200,0],
     [{id:'u'},{rol,estado:'activa',tipo_usuario:'socia',desafio_socias_habilitada:false},soloSocias,200,1],
   ])]) {
-    const api=load('src/app/api/agenda/route.ts',{'next/server':json,'@/lib/agenda-management':logic,'@/lib/agenda-store':{agendaV2Enabled:()=>true,leerAgendaVisible:async()=>({hitos:[hito],revision:'privada',administradora:'privada'})},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:perfil})})})})})}})
+    const api=load('src/app/api/agenda/route.ts',{'next/server':json,'@/lib/agenda-access-server':{leerAgendaParaPerfil:async(_db,_u,p)=>({habilitada:true,hitos:logic.hitosParaAlumna([hito],p)})},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:perfil})})})})})}})
     const r=await api.GET(); assert.equal(r.status,status); assert.equal(r.headers['Cache-Control'],'private, no-store')
     if(length!==null)assert.equal(r.body.hitos.length,length)
     assert.ok(!JSON.stringify(r.body).includes('privada'))
@@ -155,7 +155,7 @@ test('UI mobile y actualización compartida: una consulta, sin broadcast ni sobr
   assert.ok(!ui.includes('/api/push/send'));assert.ok(!ui.includes('/api/admin/avisos'))
   assert.equal((provider.match(/fetch\('/g)||[]).length,1);assert.ok(provider.includes('60_000'));assert.ok(provider.includes('document.hidden'))
   assert.ok(provider.includes('controller.abort()'))
-  assert.ok(read('src/app/inicio/page.tsx').includes('hitosParaAlumna'))
+  assert.ok(read('src/app/inicio/page.tsx').includes('leerAgendaParaPerfil'))
 })
 
 test('v2 valida hasta 50 IDs y fechas, conserva orden cronológico y mantiene audiencia Farmasi explícita', () => {

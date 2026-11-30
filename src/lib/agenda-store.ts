@@ -36,6 +36,7 @@ export async function leerAgenda(): Promise<AgendaGuardada> {
   const h = x.hito
   if (typeof h.fecha !== 'string' || !/^20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:00-03:00$/.test(h.fecha)) throw new Error('La agenda requiere revisión técnica.')
   const hito = validarHito({ titulo: h.titulo, dia: h.fecha.slice(0, 10), hora: h.fecha.slice(11, 16), enlace: h.enlace ?? '', publicado: h.publicado, audiencias: h.audiencias })
+  if(hito.audiencias.some(a=>a!=='desafio'&&a!=='socia'))throw new Error('La agenda requiere revisión técnica.')
   const etag = response.headers.get('etag')
   if (!etag) throw new Error('No pudimos verificar la versión de la agenda.')
   let revision = condicionRevisionAgenda(etag)
@@ -51,6 +52,7 @@ export async function leerAgenda(): Promise<AgendaGuardada> {
 }
 
 export async function guardarAgenda(hito: HitoEditable, revision: string | null, administradora: string) {
+  if(hito.audiencias.some(a=>a!=='desafio'&&a!=='socia'))throw new Error('Esa audiencia requiere agenda v2.')
   const condicion = condicionRevisionAgenda(revision)
   if (condicion?.startsWith('W/')) throw new ConflictoAgenda('Recargá la última versión de la agenda antes de guardar.')
   const actualizado = new Date().toISOString()

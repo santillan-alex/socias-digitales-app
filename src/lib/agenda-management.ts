@@ -1,6 +1,6 @@
 import type { HitoAgenda } from './agenda'
 
-export const AUDIENCIAS_AGENDA = ['desafio', 'socia', 'farmasi'] as const
+export const AUDIENCIAS_AGENDA = ['desafio', 'socia', 'farmasi', 'reto_diciembre', 'gratuito'] as const
 export type AudienciaAgenda = typeof AUDIENCIAS_AGENDA[number]
 export interface HitoEditable extends HitoAgenda {
   publicado: boolean
@@ -83,4 +83,11 @@ export function validarColeccionAgenda(valor: unknown): HitoEditable[] {
 
 export function hitosParaAlumna(hitos: readonly HitoEditable[], perfil: Parameters<typeof hitoParaAlumna>[1]) {
   return hitos.flatMap(hito => hitoParaAlumna(hito, perfil)).sort((a,b) => Date.parse(a.fecha) - Date.parse(b.fecha) || a.id.localeCompare(b.id))
+}
+
+// For server-protected audience sets. New segments require an explicit event
+// audience as well as a separately verified account/module permission.
+export function hitosParaAudiencias(hitos: readonly HitoEditable[], audiencias: readonly AudienciaAgenda[]): HitoAgenda[] {
+  const permitidas=new Set(audiencias)
+  return hitos.filter(h=>h.publicado&&h.audiencias.some(a=>permitidas.has(a))).map(h=>({id:h.id,titulo:h.titulo,fecha:h.fecha,enlace:h.enlace,accion:h.accion})).sort((a,b)=>Date.parse(a.fecha)-Date.parse(b.fecha)||a.id.localeCompare(b.id))
 }

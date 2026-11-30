@@ -52,6 +52,7 @@ interface Props {
   alumnas: Alumna[]
   stats: Stats
   errorDirectorio?: boolean
+  rankingGeneral?: React.ReactNode
 }
 
 function diasSinIngresar(ultimoAcceso: string | null, fechaReferencia: number) {
@@ -93,7 +94,7 @@ function EmailCuenta({ alumna, errorDirectorio }: { alumna: Alumna; errorDirecto
   </div>
 }
 
-export default function AdminDashboard({ alumnas, stats, errorDirectorio = false }: Props) {
+export default function AdminDashboard({ alumnas, stats, errorDirectorio = false, rankingGeneral }: Props) {
   const router = useRouter()
   const [busqueda, setBusqueda] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('todas')
@@ -211,6 +212,7 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
             })}
           </section>
 
+          {rankingGeneral}
           <section aria-label="Alumnas por tipo de acceso" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {TIPOS_ACCESO_PANEL.map(tipo => <button key={tipo.id} type="button" onClick={() => filtrarDesdeResumen(tipo.id)} aria-label={`Ver ${tipo.etiqueta}: ${cantidadesTipo[tipo.id] ?? 'sin comprobar'}`} className="flex items-center justify-between gap-4 rounded-[20px] border border-[#EC9BB6]/55 bg-[#F4EFEA] px-5 py-4 text-left transition-colors hover:bg-[#F4CAD8]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">
               <span className="text-sm font-medium">{tipo.etiqueta}</span>

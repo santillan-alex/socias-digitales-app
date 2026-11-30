@@ -24,7 +24,7 @@ export async function PUT(request: Request) {
       if (!x || Object.keys(x).some(k => !['hito', 'revision'].includes(k)) ||
           (x.revision !== null && typeof x.revision !== 'string')) throw new Error('Recargá y revisá el encuentro.')
       hito = validarHito(x.hito)
-      if(hito.audiencias.includes("farmasi"))throw new Error("Esa audiencia requiere agenda v2.")
+      if(hito.audiencias.some(a=>a!=="desafio"&&a!=="socia"))throw new Error("Esa audiencia requiere agenda v2.")
     } catch (error) {
       return NextResponse.json({ error: error instanceof Error ? error.message : 'Revisá el encuentro.' }, { status: 400 })
     }

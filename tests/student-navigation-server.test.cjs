@@ -63,7 +63,7 @@ function reader({ perfil = profile, user = { id: 'propia' }, authError = null, p
     './affiliate-access-server': { leerAccesoAfiliadas: async (client, id, p) => { assert.equal(client, db); assert.equal(id, 'propia'); assert.equal(p, perfil); return call('afiliadas', afiliadas) } },
     './unread-notices': { leerAvisosSinLeer: permission('avisos', avisos) },
     './agenda-store': { agendaV2Enabled:()=>true, leerAgendaVisible: () => call('agenda', { hitos: [{ ...event, publicado: true, audiencias: ['socia'] }] }) },
-    './agenda-management': { hitosParaAlumna: (_hitos, p) => { assert.equal(p, perfil); calls.push('filtrar-agenda'); return hitos } },
+    './agenda-access-server': { leerAgendaParaPerfil: async (client,u,p) => { assert.equal(client,db);assert.equal(u,user);assert.equal(p,perfil);await call('agenda',{});calls.push('filtrar-agenda'); return {habilitada:true,hitos} } },
   })
   return { ...api, calls, selection }
 }

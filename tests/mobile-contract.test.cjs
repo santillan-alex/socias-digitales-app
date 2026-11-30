@@ -53,12 +53,12 @@ test('barra inferior deriva máximo cinco destinos operativos del perfil y no pr
   assert.equal((global.match(/href=/g) || []).length, 4)
   assert.doesNotMatch(global, /checklist|Mi día|Socias Farmasi|\/socias/)
 })
-test('Flor dispone de veinte destinos desde el lateral y el diálogo móvil, sin pestañas horizontales', () => {
+test('Flor dispone de veintiún destinos desde el lateral y el diálogo móvil, sin pestañas horizontales', () => {
   const sections = cargar('src/lib/admin-sections.ts')
   const navigation = cargar('src/lib/admin-navigation.ts', { './admin-sections': sections })
   const Sidebar = cargar('src/components/AdminSidebar.tsx', { 'next/link': link, 'next/navigation': { usePathname: () => '/admin/checklist' }, './NavigationIcon': icon, '@/lib/admin-sections': sections, '@/lib/admin-navigation': navigation }).default
   const html = renderToStaticMarkup(React.createElement(Sidebar, { datos: { nombre: 'Flor', solicitudesPendientes: 2, solicitudesFarmasiPendientes: 0 } }))
-  assert.equal(sections.ADMIN_SECTIONS.length, 20)
+  assert.equal(sections.ADMIN_SECTIONS.length, 21)
   for (const s of sections.ADMIN_SECTIONS) assert.ok(html.includes(`href="${s.href}"`))
   assert.ok(html.includes('href="/admin/alumnas"')); assert.ok(html.includes('Todas las alumnas'))
   assert.ok(html.includes('href="/admin/checklist" aria-current="page"'))
