@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { registrarPush } from '@/lib/push-client'
 
 const POSPONER_NOTIFICACIONES = 'notificaciones-pospuestas-hasta'
-const RUTAS_SIN_AVISO = ['/preview', '/propuesta/afiliadas-productos', '/login', '/registro', '/auth', '/crear-contrasena']
+const RUTAS_SIN_AVISO = ['/preview', '/propuesta/afiliadas-productos', '/catalogo', '/login', '/registro', '/auth', '/crear-contrasena']
 
 export default function PushNotifications() {
   const pathname = usePathname()

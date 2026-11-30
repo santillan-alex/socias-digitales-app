@@ -1,0 +1,2 @@
+import { ejecutarRetoCatalogo, guardarProductoReto, leerJsonRetoCatalogo, responderRetoCatalogo } from '@/lib/reto-catalogo-server'
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) { const { id } = await params; return ejecutarRetoCatalogo(request, true, async auth => responderRetoCatalogo({ producto: await guardarProductoReto(auth, await leerJsonRetoCatalogo(request), id) })) }
