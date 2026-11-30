@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { obtenerRutaInicio } from '@/lib/access'
 import { necesitaBienvenida } from '@/lib/perfil-preguntas'
-import { FLUJO_FARMASI, RUTA_BIENVENIDA_FARMASI, RUTA_FARMASI } from '@/lib/farmasi-registration'
+import { FLUJO_FARMASI, RUTA_BIENVENIDA_FARMASI, RUTA_FARMASI, RUTA_REGISTRO_RETO_DICIEMBRE, RUTA_RETO_DICIEMBRE, RUTA_BIENVENIDA_RETO_DICIEMBRE, DESTINO_INGRESO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 import { puedeVerClasesPrivadas, type PerfilClases } from '@/lib/class-access'
 
 export async function proxy(request: NextRequest) {
@@ -46,7 +46,8 @@ export async function proxy(request: NextRequest) {
   }
 
   // Rutas que requieren login
-  const rutasProtegidas = ['/bienvenida', '/inicio', '/perfil', '/admin', '/metricas', '/classroom', '/clases', '/socias', '/productos', '/ranking', '/logros', '/comunidad', '/resultados', '/checklist', '/objetivos', '/lanzamiento', '/notificaciones']
+  const rutasProtegidas = ['/bienvenida', '/inicio', '/perfil', '/admin', '/metricas', '/classroom', '/clases', '/socias', '/productos', '/ranking', '/logros', '/comunidad', '/resultados', '/checklist', '/objetivos', '/lanzamiento', '/notificaciones', RUTA_RETO_DICIEMBRE]
+  if (!userId && pathname === RUTA_RETO_DICIEMBRE) return redirectConCookies(DESTINO_INGRESO_RETO_DICIEMBRE)
   if (!userId && rutasProtegidas.some(r => pathname.startsWith(r))) {
     const destino = `${pathname}${request.nextUrl.search}`
     return redirectConCookies(`/login?next=${encodeURIComponent(destino)}`)
@@ -65,18 +66,21 @@ export async function proxy(request: NextRequest) {
     return redirectConCookies('/crear-contrasena')
   }
 
+  if (userId && pathname === '/login' && request.nextUrl.searchParams.get('next') === RUTA_REGISTRO_RETO_DICIEMBRE)
+    return redirectConCookies(RUTA_REGISTRO_RETO_DICIEMBRE)
+
   if (userId && pathname === '/login' && request.nextUrl.searchParams.get('next') === RUTA_FARMASI)
     return redirectConCookies(RUTA_FARMASI)
 
   // Toda alumna completa la encuesta antes del panel; las exenciones antiguas
   // no permiten saltearla. Completarla no habilita clases ni administración.
   if (userId && perfil?.rol !== 'admin' && pathname !== '/bienvenida'
-    && (rutasProtegidas.some(r => pathname.startsWith(r)) || ['/login','/registro','/registro/desafio','/registro/socias'].includes(pathname))) {
+    && (rutasProtegidas.some(r => pathname.startsWith(r)) || ['/login','/registro','/registro/desafio','/registro/socias', RUTA_REGISTRO_RETO_DICIEMBRE].includes(pathname))) {
     const { data: bienvenida, error } = await supabase.from('bienvenida_perfiles').select('exenta,completado_at').eq('usuaria_id',userId).maybeSingle()
     if (error) return new NextResponse('No pudimos cargar tu perfil. Intentá nuevamente.', { status:503 })
     if (necesitaBienvenida(bienvenida,perfil?.rol)) {
       const aulaFarmasi = pathname === '/classroom' && request.nextUrl.searchParams.get('espacio') === FLUJO_FARMASI
-      return redirectConCookies(aulaFarmasi ? RUTA_BIENVENIDA_FARMASI : '/bienvenida')
+      return redirectConCookies(pathname === RUTA_REGISTRO_RETO_DICIEMBRE || pathname === RUTA_RETO_DICIEMBRE ? RUTA_BIENVENIDA_RETO_DICIEMBRE : aulaFarmasi ? RUTA_BIENVENIDA_FARMASI : '/bienvenida')
     }
   }
 
@@ -92,7 +96,7 @@ export async function proxy(request: NextRequest) {
 
   // Las páginas de módulos pendientes muestran su bloqueo; nunca su contenido.
   // La autorización efectiva también se vuelve a comprobar en cada página/consulta.
-  const rutasIniciales = ['/bienvenida', '/inicio', '/perfil', '/notificaciones', '/socias', '/productos', '/resultados', '/comunidad', '/metricas', '/objetivos', '/checklist', '/ranking', '/logros']
+  const rutasIniciales = ['/bienvenida', '/inicio', '/perfil', '/notificaciones', '/socias', '/productos', '/resultados', '/comunidad', '/metricas', '/objetivos', '/checklist', '/ranking', '/logros', RUTA_RETO_DICIEMBRE]
   const rutasDesafio = ['/lanzamiento', '/classroom', '/clases']
   if (userId && perfil?.rol !== 'admin' && rutasProtegidas.some(r => pathname.startsWith(r))) {
     const permitida = [...rutasIniciales, ...rutasDesafio].some(r => pathname.startsWith(r))

@@ -13,6 +13,7 @@ export const ADMIN_SECTIONS = [
   { href: '/admin/equipo', label: 'Equipo', icon: 'solicitudes' },
   { href: '/admin/lanzamiento', label: 'Avances', icon: 'lanzamiento' },
   { href: '/admin/productos', label: 'Productos', icon: 'productos' },
+  { href: '/admin/reto-catalogo', label: 'Catálogo del Reto', icon: 'productos' },
   { href: '/admin/comunidad', label: 'Comunidad', icon: 'comunidad' },
   { href: '/admin/resultados', label: 'Resultados', icon: 'resultados' },
   { href: '/admin/metricas', label: 'Métricas', icon: 'resultados' },

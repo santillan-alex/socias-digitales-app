@@ -7,7 +7,7 @@ import { useState } from 'react'
 
 type Resultado = { email: string; ok: boolean; mensaje: string }
 
-export default function InvitarCliente({ solicitudes }: { solicitudes: SolicitudesFarmasi }) {
+export default function InvitarCliente({ solicitudes, mostrarReto=false }: { solicitudes: SolicitudesFarmasi; mostrarReto?: boolean }) {
   const [texto, setTexto] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [resultados, setResultados] = useState<Resultado[]>([])
@@ -56,6 +56,7 @@ export default function InvitarCliente({ solicitudes }: { solicitudes: Solicitud
           <h1 className="mt-2 font-serif text-4xl font-semibold tracking-[-0.04em]">Invitaciones y Farmasi</h1>
         </header>
         <FarmasiSolicitudes solicitudes={solicitudes} />
+        {mostrarReto&&<a href="/admin/reto-diciembre" className="flex min-h-11 items-center justify-between rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5 text-sm font-semibold text-[#294A38]">Reto Diciembre <span aria-hidden="true">→</span></a>}
         <InvitationLinks />
         <details className="rounded-2xl border border-[#EC9BB6]/50 bg-white p-5 sm:p-6">
           <summary className="cursor-pointer text-sm font-semibold text-[#294A38]">Enviar invitaciones al Desafío por email</summary>

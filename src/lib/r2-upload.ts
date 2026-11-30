@@ -250,3 +250,35 @@ export function leerTokenCarga(
     return null
   }
 }
+
+// The seasonal cohort never accepts the general classroom upload token.
+export function tokenCargaReto(state:CargaVideo){
+ const data=Buffer.from(JSON.stringify(state)).toString('base64url')
+ return data+'.'+createHmac('sha256',process.env.R2_SECRET_ACCESS_KEY!).update('sd-reto-diciembre-upload-v1:'+data).digest('base64url')
+}
+export function leerTokenCargaReto(token:unknown,userId:string):CargaVideo|null{
+ if(typeof token!=='string'||token.length>6000||!process.env.R2_SECRET_ACCESS_KEY)return null
+ const [data,sig,...rest]=token.split('.')
+ if(!data||!sig||rest.length)return null
+ const expected=createHmac('sha256',process.env.R2_SECRET_ACCESS_KEY).update('sd-reto-diciembre-upload-v1:'+data).digest()
+ const actual=Buffer.from(sig,'base64url')
+ if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null
+ try{
+  const s=JSON.parse(Buffer.from(data,'base64url').toString()) as CargaVideo
+  if(s.userId!==userId||!esUuid(s.claseId)||!Number.isSafeInteger(s.bytes)||s.bytes<=0||s.bytes>MAX_VIDEO_BYTES||
+    !Number.isFinite(s.exp)||s.exp<Date.now()||typeof s.uploadId!=='string'||!s.uploadId||
+    typeof s.key!=='string'||!s.key.startsWith(`reto-diciembre/${s.claseId}/`)||
+    !/^reto-diciembre\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.mp4$/.test(s.key))return null
+  return s
+ }catch{return null}
+}
+export function firmarVideoReto(key:string){
+ if(!/^reto-diciembre\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.mp4$/.test(key))throw new Error('Video no válido.')
+ const c=config(key)
+ const query=queryString({'response-content-type':'video/mp4','response-content-disposition':'inline',
+  'X-Amz-Algorithm':'AWS4-HMAC-SHA256','X-Amz-Credential':`${process.env.R2_ACCESS_KEY_ID}/${c.scope}`,
+  'X-Amz-Date':c.date,'X-Amz-Expires':'300','X-Amz-SignedHeaders':'host'})
+ const canonical=['GET',c.uri,query,`host:${c.host}\n`,'host','UNSIGNED-PAYLOAD'].join('\n')
+ const signature=createHmac('sha256',c.signing).update(['AWS4-HMAC-SHA256',c.date,c.scope,hash(canonical)].join('\n')).digest('hex')
+ return `https://${c.host}${c.uri}?${query}&X-Amz-Signature=${signature}`
+}

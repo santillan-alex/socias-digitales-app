@@ -1,0 +1,6 @@
+import type { Metadata } from 'next'
+import { leerCatalogoRetoPublico, obtenerUrlCompartirCatalogoReto } from '@/lib/reto-catalogo-server'
+import RetoCatalogoPublico from './RetoCatalogoPublico'
+export const dynamic = 'force-dynamic'
+export function generateMetadata(): Metadata { const url = obtenerUrlCompartirCatalogoReto(); const title = 'Reto de ventas · Catálogo de diciembre'; const description = 'Maquillaje, carteras, perfumes y lencería. Una selección para regalar o regalarte.'; return { title, description, robots: { index: false, follow: false }, alternates: { canonical: url }, openGraph: { title, description, url, type: 'website', images: [{ url: new URL('/art/reto-diciembre-editorial.webp', url).href, width: 1200, height: 800, alt: 'Composición editorial ilustrativa de la colección' }] } } }
+export default async function RetoCatalogoPublicoPage(){return <RetoCatalogoPublico inicial={await leerCatalogoRetoPublico()} urlCompartir={obtenerUrlCompartirCatalogoReto()}/>}

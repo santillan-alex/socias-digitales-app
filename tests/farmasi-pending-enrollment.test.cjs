@@ -66,7 +66,7 @@ async function signup(input, reservation = {exists:false,confirmed:false}, error
       'next/server':{NextResponse:{json}},
       '@/lib/supabase/admin':{createAdminClient:()=>admin,isAdminSupabaseConfigured:()=>true},
       '@/lib/registration-mail':{enviarConfirmacion:async value=>{mail=value;calls.push(['mail']);return {ok:true,messageId:'fixture',attempts:1}}},
-      '@/lib/email-brand':{EMAIL_HEADER:''},'@/lib/farmasi-registration':{FLUJO_FARMASI:'farmasi'},
+      '@/lib/email-brand':{EMAIL_HEADER:''},'@/lib/farmasi-registration':{FLUJO_FARMASI:'farmasi',FLUJO_RETO_DICIEMBRE:'reto-diciembre'},'@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>false},
       '@/lib/perfil-preguntas':{normalizarNombre:x=>String(x)}
     })
     const response=await route.POST(new Request('https://example.invalid/api/registro',{method:'POST',headers:{origin:'https://example.invalid'},body:JSON.stringify({email:'test@example.invalid',nombre:'Prueba',password:'fixture-only',...input})}))

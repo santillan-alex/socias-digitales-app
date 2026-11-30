@@ -13,7 +13,8 @@ function endpoint(reservation = { allowed: true, exists: false, confirmed: false
   const exports = {}
   new Function('require', 'exports', ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/app/api/registro/route.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(name => {
     if (name === 'node:crypto') return require(name)
-    if (name === '@/lib/farmasi-registration') return { FLUJO_FARMASI: 'farmasi' }
+    if (name === '@/lib/farmasi-registration') return { FLUJO_FARMASI: 'farmasi', FLUJO_RETO_DICIEMBRE:'reto-diciembre' }
+    if (name === '@/lib/reto-diciembre-server') return { retoDiciembreHabilitado:()=>true }
     if (name === '@/lib/perfil-preguntas') {
       const mockModule = {exports:{}}
       new Function('module','exports',ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'../src/lib/perfil-preguntas.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mockModule,mockModule.exports)
@@ -77,3 +78,16 @@ test('Farmasi confirma y vuelve al formulario sin crear permisos ni alterar otra
   assert.equal(confirmada.sent(), undefined)
 })
 test.after(() => { process.env = realEnv })
+test('Reto Diciembre creates only the base account and reuses the confirmation flow', async () => {
+  const api=endpoint()
+  assert.equal((await api.POST(req({...input,flujo:'reto-diciembre'}))).status,200)
+  assert.deepEqual(api.generated().options.data,{nombre:'Prueba',tipo_usuario:'gratuito'})
+  assert.match(api.sent().text,/&flow=reto-diciembre/)
+  const reenvio=endpoint({allowed:true,exists:true,confirmed:false})
+  assert.equal((await reenvio.POST(req({email:input.email,resend:true,flujo:'reto-diciembre'}))).status,200)
+  assert.equal(reenvio.generated().type,'magiclink')
+  assert.match(reenvio.sent().text,/&flow=reto-diciembre/)
+  const existente=endpoint({allowed:true,exists:true,confirmed:true})
+  assert.equal((await existente.POST(req({...input,flujo:'reto-diciembre'}))).status,200)
+  assert.equal(existente.generated(),undefined)
+})

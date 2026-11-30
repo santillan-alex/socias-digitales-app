@@ -3,7 +3,8 @@ import { EMAIL_HEADER } from '@/lib/email-brand'
 import { NextResponse } from 'next/server'
 import { createAdminClient, isAdminSupabaseConfigured } from '@/lib/supabase/admin'
 import { enviarConfirmacion } from '@/lib/registration-mail'
-import { FLUJO_FARMASI } from '@/lib/farmasi-registration'
+import { FLUJO_FARMASI, FLUJO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
+import { retoDiciembreHabilitado } from '@/lib/reto-diciembre-server'
 import { normalizarNombre } from '@/lib/perfil-preguntas'
 
 export const runtime = 'nodejs'
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
   const resend = input.resend === true
   const recovery = input.recovery === true
   const farmasi = !recovery && input.flujo === FLUJO_FARMASI
+  const reto = !recovery && input.flujo === FLUJO_RETO_DICIEMBRE
+  if (reto && !retoDiciembreHabilitado()) return NextResponse.json({ error: 'El Reto Diciembre todavía no está disponible.' }, { status: 503 })
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || (!resend && !recovery && (nombre.length < 2 || nombre.length > 120 || password.length < 6 || password.length > 128))) {
     return NextResponse.json({ error: 'Revisá el nombre, email y contraseña (mínimo 6 caracteres).' }, { status: 400 })
   }
@@ -45,7 +48,7 @@ export async function POST(request: Request) {
     ? { type: 'recovery', email, options: { redirectTo: `${site}/auth/callback?flow=recovery` } }
     : reservation.exists
     ? { type: 'magiclink', email, options: { redirectTo: `${site}/auth/callback` } }
-    : { type: 'signup', email, password, options: { data: { nombre, tipo_usuario: !farmasi && input.tipo_usuario === 'desafio' ? 'desafio' : 'gratuito' }, redirectTo: `${site}/auth/callback` } })
+    : { type: 'signup', email, password, options: { data: { nombre, tipo_usuario: !farmasi && !reto && input.tipo_usuario === 'desafio' ? 'desafio' : 'gratuito' }, redirectTo: `${site}/auth/callback` } })
   if (error || !data.properties?.hashed_token) {
     console.error('registration_failed', { stage: 'create_access', code: error?.code })
     return NextResponse.json({ error: 'No pudimos crear el acceso. Intentá nuevamente.' }, { status: 503 })
@@ -67,14 +70,14 @@ export async function POST(request: Request) {
   }
   // Fragment keeps the one-time token out of server request/access logs. A human
   // clicks Confirmar before consuming it, so email link scanners cannot burn it.
-  const link = `${site}/confirmar#token_hash=${encodeURIComponent(data.properties.hashed_token)}${recovery ? '&flow=recovery' : farmasi ? '&flow=' + FLUJO_FARMASI : ''}`
+  const link = `${site}/confirmar#token_hash=${encodeURIComponent(data.properties.hashed_token)}${recovery ? '&flow=recovery' : farmasi ? '&flow=' + FLUJO_FARMASI : reto ? '&flow=' + FLUJO_RETO_DICIEMBRE : ''}`
   const challenge = data.user?.user_metadata?.tipo_usuario === 'desafio'
   const firstName = escapeHtml(normalizarNombre(data.user?.user_metadata?.nombre || nombre || 'Socia').split(' ')[0])
   const heading = recovery ? 'Recuperá tu acceso' : 'Confirmá tu cuenta'
-  const description = farmasi ? 'Confirmá tu email para completar tu inscripción a Socias Farmasi. Flor revisará tu solicitud y habilitará tus clases.' : recovery ? 'Recibimos un pedido para recuperar tu acceso. Desde este enlace podés elegir una contraseña nueva.' : challenge ? 'Confirmá tu email para completar tu registro al Desafío Socias. Flor revisará tu inscripción y te enviará la bienvenida cuando habilite tu acceso.' : 'Confirmá tu email para entrar a tu cuenta de Socias Digitales.'
+  const description = reto ? 'Confirmá tu email, completá la encuesta y solicitá acceso al Reto Diciembre. Flor revisará tu inscripción.' : farmasi ? 'Confirmá tu email para completar tu inscripción a Socias Farmasi. Flor revisará tu solicitud y habilitará tus clases.' : recovery ? 'Recibimos un pedido para recuperar tu acceso. Desde este enlace podés elegir una contraseña nueva.' : challenge ? 'Confirmá tu email para completar tu registro al Desafío Socias. Flor revisará tu inscripción y te enviará la bienvenida cuando habilite tu acceso.' : 'Confirmá tu email para entrar a tu cuenta de Socias Digitales.'
   const html = `<div style="background:#FAF7F3;padding:32px 16px;font-family:Arial,sans-serif;color:#171413"><div style="max-width:560px;margin:auto">${EMAIL_HEADER}<h1 style="font-size:28px;color:#294A38">${heading}</h1><p>Hola, ${firstName}.</p><p>${description}</p><a href="${link}" style="display:block;text-align:center;background:#294A38;color:white;padding:18px;border-radius:12px;text-decoration:none;font-weight:bold;font-size:18px;margin:28px 0">${recovery ? 'RECUPERAR MI ACCESO' : 'CONFIRMAR MI CUENTA'}</a><p style="font-size:13px;color:#655B56">Si no hiciste este pedido, ignorá este correo.</p><p>Un abrazo,<br>Flor</p></div></div>`
   try {
-    const sent = await enviarConfirmacion({ from: process.env.RESEND_FROM || 'Flor · Socias Digitales <no-reply@sociasdigitales.com>', to: [email], subject: recovery ? 'Recuperá tu acceso · Socias Digitales' : farmasi ? 'Confirmá tu inscripción · Socias Farmasi' : challenge ? 'Confirmá tu registro al Desafío Socias' : 'Confirmá tu cuenta · Socias Digitales', html,
+    const sent = await enviarConfirmacion({ from: process.env.RESEND_FROM || 'Flor · Socias Digitales <no-reply@sociasdigitales.com>', to: [email], subject: recovery ? 'Recuperá tu acceso · Socias Digitales' : reto ? 'Confirmá tu inscripción · Reto Diciembre' : farmasi ? 'Confirmá tu inscripción · Socias Farmasi' : challenge ? 'Confirmá tu registro al Desafío Socias' : 'Confirmá tu cuenta · Socias Digitales', html,
         text: `Hola, ${firstName}. ${heading}: ${link}\n${description}\nUn abrazo, Flor` }, process.env.RESEND_API_KEY!)
     if (!sent.ok) {
       console.error('registration_email_failed', { status: sent.status })

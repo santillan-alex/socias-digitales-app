@@ -61,7 +61,7 @@ test('Farmasi es un acceso adicional y no modifica el permiso de formación ni e
     assert.equal(cerrada.farmasi, false); assert.equal(cerrada.soloFarmasi, false); assert.equal(cerrada.conocerSocias, false)
   }
 })
-function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, estrategia = false, afiliadas = { habilitada: false, error: false }, farmasiPendiente = false, errorFarmasi = null } = {}) {
+function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, estrategia = false, afiliadas = { habilitada: false, error: false }, farmasiPendiente = false, errorFarmasi = null, retoHabilitado = false } = {}) {
   const calls = [], seleccion = []
   const db = { auth: { getUser: async () => ({ data: { user } }) }, from: table => {
     calls.push('tabla:' + table)
@@ -113,7 +113,7 @@ function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, e
     './AgendaProvider': { AgendaProvider: wrapper },
     '@/lib/agenda-store': { leerAgenda: async () => { calls.push('agenda'); return { hito: null } } },
     '@/lib/agenda-management': { hitoParaAlumna: () => [] },
-    '@/lib/home-access': home,
+    '@/lib/home-access': home, '@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>false},
     '@/lib/community': community,
     './PersonalCalendar': { default: ({ supabase, usuariaId, perfil: protegido }) => {
       assert.equal(supabase, db); assert.equal(usuariaId, 'propia'); assert.equal(protegido, perfil)
@@ -135,6 +135,8 @@ function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, e
       calls.push('campus')
       return React.createElement('section', { 'data-campus': true, 'data-acceso': protegido.tipo_usuario }, React.createElement('h2', null, 'Mi formación'), React.createElement('a', { href: '/classroom' }, 'Abrir mi biblioteca'))
     } },
+    '@/components/reto-catalogo/RetoCatalogoCompartido': { CompartirCatalogoReto: ({ url }) => React.createElement('button', { 'data-catalogo-url': url }, 'Copiar link del catálogo') },
+    '@/lib/reto-catalogo-server': { pilotoRetoHabilitado: () => retoHabilitado, obtenerUrlCompartirCatalogoReto: () => 'https://app.sociasdigitales.com/catalogo' },
     '@/components/HomeCampus': { HomeCampusLoading: () => React.createElement('p', { 'data-campus-cargando': true, role: 'status' }, 'Reuniendo tu formación…') },
   }).default
   return { page, calls, seleccion }
@@ -342,4 +344,20 @@ test('SSR Inicio: pendiente Farmasi adicional no oculta el acceso Socias', async
   assert.match(html, /Socias Farmasi: inscripción pendiente/)
   assert.match(html, /data-campus="true"/)
   assert.doesNotMatch(html, /data-inicio-farmasi/)
+})
+
+test('SSR Inicio: compartir catálogo únicamente con Socias activas y piloto habilitado', async () => {
+  const opciones = [
+    [socia, true, true], [socia, false, false],
+    [{...socia, tipo_usuario:'gratuito'}, true, false],
+    [{...socia, tipo_usuario:'desafio', desafio_socias_habilitada:true}, true, false],
+    [{...socia, tipo_usuario:'gratuito', socias_farmaci_habilitada:true}, true, false],
+    [{...socia, estado:'pausada'}, true, false]
+  ]
+  for (const [perfil, retoHabilitado, visible] of opciones) {
+    const p = pagina({perfil, retoHabilitado})
+    const html = renderToStaticMarkup(await p.page())
+    assert.equal(html.includes('Copiar link del catálogo'), visible)
+    assert.equal(html.includes('data-catalogo-url="https://app.sociasdigitales.com/catalogo"'), visible)
+  }
 })

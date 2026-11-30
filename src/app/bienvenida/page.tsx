@@ -1,13 +1,13 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { destinoTrasBienvenida } from '@/lib/farmasi-registration'
+import { destinoTrasBienvenida, RUTA_REGISTRO_RETO_DICIEMBRE, DESTINO_INGRESO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 import BienvenidaCliente from './BienvenidaCliente'
 
 export default async function BienvenidaPage({ searchParams }: { searchParams?: Promise<{ despues?: string | string[] }> }) {
   const destino = destinoTrasBienvenida((await searchParams)?.despues)
   const supabase = await createClient()
   const { data:{user} } = await supabase.auth.getUser()
-  if (!user) redirect('/login?next=%2Fbienvenida')
+  if (!user) redirect(destino===RUTA_REGISTRO_RETO_DICIEMBRE ? DESTINO_INGRESO_RETO_DICIEMBRE : '/login?next=%2Fbienvenida')
   const [{data:perfil,error:perfilError},{data:estado,error:estadoError}] = await Promise.all([
     supabase.from('perfiles').select('nombre,whatsapp,telefono,fecha_nacimiento,ocupacion,titulo_profesional,es_mama,ingresos_actuales,pais,provincia,avatar_url,rol').eq('id',user.id).maybeSingle(),
     supabase.from('bienvenida_perfiles').select('paso,completado_at').eq('usuaria_id',user.id).maybeSingle(),

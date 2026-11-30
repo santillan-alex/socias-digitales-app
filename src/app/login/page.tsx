@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic'
 import Image from 'next/image'
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { FLUJO_FARMASI, RUTA_FARMASI } from '@/lib/farmasi-registration'
+import { FLUJO_FARMASI, RUTA_FARMASI, FLUJO_RETO_DICIEMBRE, RUTA_REGISTRO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 import { continuarAutenticacionFarmasi } from '@/lib/farmasi-request-client'
 import { createClient } from '@/lib/supabase/client'
 
@@ -14,6 +14,7 @@ function LoginForm() {
   const searchParams = useSearchParams()
   const supabase = createClient()
   const esFarmasi = searchParams.get('next') === RUTA_FARMASI
+  const esReto = searchParams.get('next') === RUTA_REGISTRO_RETO_DICIEMBRE
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -55,7 +56,7 @@ function LoginForm() {
     if (!email.trim()) { setError('Escribí tu email para reenviar la confirmación.'); return }
     setReenviando(true); setError(''); setMensaje('')
     try {
-      const response = await fetch('/api/registro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), resend: true, ...(esFarmasi ? { flujo: FLUJO_FARMASI } : {}) }) })
+      const response = await fetch('/api/registro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), resend: true, ...(esReto ? { flujo: FLUJO_RETO_DICIEMBRE } : esFarmasi ? { flujo: FLUJO_FARMASI } : {}) }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'No pudimos enviar el correo.')
       setMensaje('Si tu cuenta está pendiente, enviamos un nuevo correo. Revisá Spam y Promociones. Si ya confirmaste, ingresá con tu contraseña; si no tenés cuenta, registrate primero.')
@@ -109,9 +110,9 @@ function LoginForm() {
           </div>
 
           <div className="mb-8">
-            <p className="mb-3 font-impact text-xs font-semibold uppercase tracking-[0.16em] text-[#294A38]">{esFarmasi ? 'Socias Farmasi' : 'Tu espacio'}</p>
+            <p className="mb-3 font-impact text-xs font-semibold uppercase tracking-[0.16em] text-[#294A38]">{esReto ? 'Reto Diciembre' : esFarmasi ? 'Socias Farmasi' : 'Tu espacio'}</p>
             <h2 className="font-serif text-4xl leading-tight tracking-[-0.035em] text-[#171413]">Qué lindo verte <span className="italic text-[#EC9BB6]">de nuevo.</span></h2>
-            <p className="mt-3 text-sm leading-6 text-[#655B56]">{esFarmasi ? 'Ingresá con tu cuenta para solicitar acceso a Socias Farmasi. Si ya está habilitado, vas directo a tus clases.' : 'Ingresá con el email que usaste al registrarte.'}</p>
+            <p className="mt-3 text-sm leading-6 text-[#655B56]">{esReto ? 'Ingresá para consultar tu inscripción al Reto Diciembre.' : esFarmasi ? 'Ingresá con tu cuenta para solicitar acceso a Socias Farmasi. Si ya está habilitado, vas directo a tus clases.' : 'Ingresá con el email que usaste al registrarte.'}</p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-5">
@@ -128,7 +129,7 @@ function LoginForm() {
             {error && <p role="alert" className="rounded-xl border border-[#B01B30]/20 bg-[#F4CAD8]/35 px-4 py-3 text-sm text-[#7C1D2A]">{error}</p>}
 
             <button type="submit" disabled={loading} className="w-full rounded-xl bg-[#294A38] px-5 py-3.5 font-impact text-sm font-semibold text-white transition-colors hover:bg-[#203B2D] disabled:opacity-60">
-              {loading ? 'Ingresando…' : esFarmasi ? 'Ingresar a Socias Farmasi' : 'Ingresar'}
+              {loading ? 'Ingresando…' : esReto ? 'Ingresar al Reto' : esFarmasi ? 'Ingresar a Socias Farmasi' : 'Ingresar'}
             </button>
           </form>
 
@@ -138,7 +139,7 @@ function LoginForm() {
           </button>
           <button type="button" onClick={reenviarConfirmacion} disabled={reenviando || loading} className="mx-auto mt-3 block text-sm text-[#294A38] underline decoration-[#EC9BB6] underline-offset-4 disabled:opacity-60">{reenviando ? 'Reenviando…' : 'No me llegó el email: reenviar confirmación'}</button>
           <p className="mt-8 text-center text-sm text-[#655B56]">
-            ¿Todavía no tenés cuenta? <a href={esFarmasi ? RUTA_FARMASI : '/registro'} className="font-medium text-[#294A38] underline decoration-[#EC9BB6] underline-offset-4">Crear cuenta</a>
+            ¿Todavía no tenés cuenta? <a href={esReto?RUTA_REGISTRO_RETO_DICIEMBRE:esFarmasi ? RUTA_FARMASI : '/registro'} className="font-medium text-[#294A38] underline decoration-[#EC9BB6] underline-offset-4">Crear cuenta</a>
           </p>
           <p className="mt-3 text-center text-sm text-[#655B56]">¿Venís al Desafío? <a href="/registro/desafio" className="font-medium text-[#294A38] underline decoration-[#EC9BB6] underline-offset-4">Registrate al Desafío Socias</a></p>
           <p className="mt-5 text-center text-xs leading-5 text-[#7B716B]">¿Problemas para ingresar? Contactá a tu administradora.</p>
