@@ -62,8 +62,8 @@ function reader({ perfil = profile, user = { id: 'propia' }, authError = null, p
     './my-day-server': { permisoMiDia: permission('miDia', miDia) },
     './affiliate-access-server': { leerAccesoAfiliadas: async (client, id, p) => { assert.equal(client, db); assert.equal(id, 'propia'); assert.equal(p, perfil); return call('afiliadas', afiliadas) } },
     './unread-notices': { leerAvisosSinLeer: permission('avisos', avisos) },
-    './agenda-store': { leerAgenda: () => call('agenda', { hito: { ...event, publicado: true, audiencias: ['socia'] } }) },
-    './agenda-management': { hitoParaAlumna: (_hito, p) => { assert.equal(p, perfil); calls.push('filtrar-agenda'); return hitos } },
+    './agenda-store': { agendaV2Enabled:()=>true, leerAgendaVisible: () => call('agenda', { hitos: [{ ...event, publicado: true, audiencias: ['socia'] }] }) },
+    './agenda-management': { hitosParaAlumna: (_hitos, p) => { assert.equal(p, perfil); calls.push('filtrar-agenda'); return hitos } },
   })
   return { ...api, calls, selection }
 }
@@ -125,14 +125,14 @@ test('Afiliada gratuita explícita recibe menú propio y avisos sin consultar ag
   assert.equal(navigation.activoSeccionEstudiante('/afiliadas/recursos', afiliadas), true)
   assert.equal(navigation.activoSeccionEstudiante('/afiliadas-otra', afiliadas), false)
 })
-test('Farmasi protegido agrega su menú sin conceder formación, agenda o herramientas privadas', async () => {
-  const view = reader({ perfil: { ...profile, tipo_usuario: 'gratuito', socias_farmaci_habilitada: true }, resultados: { permitido: true }, metricas: { permitido: true }, miDia: { permitido: true } })
+test('Farmasi protegido agrega su menú y agenda explícita sin conceder formación ni herramientas privadas', async () => {
+  const view = reader({ perfil: { ...profile, tipo_usuario: 'gratuito', socias_farmaci_habilitada: true }, resultados: { permitido: true }, metricas: { permitido: true }, miDia: { permitido: true }, hitos: [] })
   const result = await view.leerNavegacionAlumna()
   assert.equal(result.farmasi, true); assert.equal(result.formacion, false); assert.equal(result.conocerSocias, true)
   assert.equal(result.comunidad, false)
   assert.deepEqual(result.herramientas, { resultados: false, metricas: false, miDia: false, logros: false })
   assert.deepEqual(result.hitos, []); assert.equal(result.errorAgenda, false)
-  assert.deepEqual(view.calls, ['cliente', 'auth', 'perfil', 'afiliadas', 'avisos'])
+  assert.deepEqual(view.calls, ['cliente', 'auth', 'perfil', 'afiliadas', 'avisos', 'agenda', 'filtrar-agenda'])
   assert.deepEqual(navigation.seccionesPrincipalesEstudiante(result).map(item => item.href), ['/inicio', '/classroom?espacio=farmasi', '/perfil', '/notificaciones', '/socias'])
 })
 test('Farmasi puede combinarse con Socia, Desafío y Afiliadas sin sustituir sus otros accesos', async () => {

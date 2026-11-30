@@ -1,16 +1,18 @@
 import { NextResponse } from 'next/server'
 import { autorizarAdmin } from '@/lib/admin-auth'
 import { validarHito } from '@/lib/agenda-management'
-import { ConflictoAgenda, guardarAgenda, leerAgenda } from '@/lib/agenda-store'
+import { agendaV2Enabled, ConflictoAgenda, guardarAgenda, leerAgenda } from '@/lib/agenda-store'
 
 const headers = { 'Cache-Control': 'private, no-store' }
 export async function GET() {
+  if(agendaV2Enabled())return NextResponse.json({error:"Actualizá el panel para usar la agenda nueva."},{status:409,headers})
   const auth = await autorizarAdmin()
   if (auth.error) return auth.error
   try { return NextResponse.json(await leerAgenda(), { headers }) }
   catch { return NextResponse.json({ error: 'No pudimos cargar la agenda. Volvé a intentar.' }, { status: 503, headers }) }
 }
 export async function PUT(request: Request) {
+  if(agendaV2Enabled())return NextResponse.json({error:"Actualizá el panel para usar la agenda nueva."},{status:409,headers})
   try {
     const auth = await autorizarAdmin(request)
     if (auth.error) return auth.error
@@ -22,6 +24,7 @@ export async function PUT(request: Request) {
       if (!x || Object.keys(x).some(k => !['hito', 'revision'].includes(k)) ||
           (x.revision !== null && typeof x.revision !== 'string')) throw new Error('Recargá y revisá el encuentro.')
       hito = validarHito(x.hito)
+      if(hito.audiencias.includes("farmasi"))throw new Error("Esa audiencia requiere agenda v2.")
     } catch (error) {
       return NextResponse.json({ error: error instanceof Error ? error.message : 'Revisá el encuentro.' }, { status: 400 })
     }

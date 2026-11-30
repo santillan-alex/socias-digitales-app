@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import ResultadosAdmin from './ResultadosAdmin'
 import { FILTRO_CUENTAS_PRUEBA } from '@/lib/test-accounts'
+import { rankingPreviewEnabled } from '@/lib/ranking-pilot-server'
 
 export default async function ResultadosAdminPage() {
   const supabase = await createClient()
@@ -26,5 +27,5 @@ export default async function ResultadosAdminPage() {
   const lista = (resultados ?? []).map(r => ({ ...r, archivo_url: r.archivo_url ? 'privada' : null }))
   const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit' }).formatToParts(new Date())
   const periodoActual = `${partes.find(p => p.type === 'year')?.value}-${partes.find(p => p.type === 'month')?.value}`
-  return <ResultadosAdmin resultados={lista} socias={cuentas} periodoActual={periodoActual} errorCarga={Boolean(errorResultados || errorSocias || errorAccesos || totalResultados === null || (totalResultados ?? 0) > lista.length)} />
+  return <ResultadosAdmin rankingLive={process.env.SOCIAS_RANKING_SALES_ENABLED === 'true'} rankingPreview={rankingPreviewEnabled(user.id, true)} resultados={lista} socias={cuentas} periodoActual={periodoActual} errorCarga={Boolean(errorResultados || errorSocias || errorAccesos || totalResultados === null || (totalResultados ?? 0) > lista.length)} />
 }

@@ -9,12 +9,12 @@ const HOY = '2026-10-26', range = calendar.resolverMesCalendario(undefined, HOY)
 const tasks = calendar.resumirTareasCalendario([{ alumna_id: 'propia', fecha: '2026-10-29', total: 3, completadas: 1, generales: 1, generales_completadas: 0, negocio: 2, negocio_completadas: 1 }], 'propia', range)
 const events = calendar.proyectarEncuentrosCalendario([{ id: 'encuentro', titulo: 'Clase para Socias', fecha: '2026-10-29T19:30:00-03:00', enlace: 'https://example.com/clase', accion: 'Entrar a la clase' }], range)
 const base = { estado: 'listo', rango: range, hoy: HOY, tareas: tasks, encuentros: events }
-function ui(datos = base, nombre = 'default') {
+function ui(datos = base, nombre = 'default', agenda = null, hrefClases = undefined) {
   const states = []; let cursor = 0
   const hooks = { useState: initial => { const n = cursor++; if (!(n in states)) states[n] = typeof initial === 'function' ? initial() : initial; return [states[n], value => { states[n] = typeof value === 'function' ? value(states[n]) : value }] } }
   const Link = ({ prefetch, children, ...props }) => { void prefetch; return React.createElement('a', props, children) }
-  const Component = load('src/components/HomeCalendar.tsx', { react: hooks, 'next/link': { default: Link }, '@/components/ArrowIcon': { default: () => null }, '@/components/NavigationIcon': { default: () => null }, '@/lib/home-calendar': calendar, '@/lib/my-day': day })[nombre]
-  function render() { cursor = 0; return Component({ datos }) }
+  const Component = load('src/components/HomeCalendar.tsx', { react: hooks, 'next/link': { default: Link }, '@/components/ArrowIcon': { default: () => null }, '@/components/NavigationIcon': { default: () => null }, '@/lib/home-calendar': calendar, '@/lib/my-day': day, '@/app/inicio/AgendaProvider': { useAgenda: () => agenda } })[nombre]
+  function render() { cursor = 0; return Component({ datos, hrefClases }) }
   function text(n) { return typeof n === 'string' || typeof n === 'number' ? String(n) : n && typeof n === 'object' ? [n.props?.children].flat(Infinity).map(text).join('') : '' }
   function all(n, predicate) { if (!n || typeof n !== 'object') return []; return [...(predicate(n) ? [n] : []), ...[n.props?.children].flat(Infinity).flatMap(c => all(c, predicate))] }
   return { render, html: () => renderToStaticMarkup(render()), day: fecha => all(render(), n => n.props?.['data-fecha-calendario'] === fecha)[0], button: label => all(render(), n => n.type === 'button' && text(n) === label)[0], links: () => all(render(), n => n.props?.href), all: predicate => all(render(), predicate) }
@@ -71,4 +71,13 @@ test('contrato móvil usa siete objetivos de44px, superficies sólidas y ninguna
   for (const node of view.all(n => n.props?.['data-fecha-calendario'])) assert.ok(node.props.className.includes('min-w-11'))
   assert.ok(source.includes('bg-[#FFFDFA]')); assert.ok(source.includes('border-[#E7DDD5]')); assert.ok(!source.includes('overflow-x-hidden')); assert.ok(!source.includes('backdrop-blur'))
   const loading = ui(undefined, 'HomeCalendarLoading').html(); assert.match(loading, /aria-busy="true"/); assert.match(loading, /Preparando tu calendario/); assert.ok(!loading.includes('0 tareas'))
+})
+
+test('refresco compartido del provider usa la colección actual y retira enlaces en error', () => {
+ const h={id:'nuevo',titulo:'Clase nueva',fecha:'2026-10-29T19:30:00-03:00',enlace:null,accion:'Entrar a la clase'}
+ const actual=ui(base,'default',{hitos:[h],error:false})
+ actual.day('2026-10-29').props.onClick();assert.match(actual.html(),/Clase nueva/);assert.doesNotMatch(actual.html(),/Clase para Socias/)
+ const fallo=ui(base,'default',{hitos:[],error:true});fallo.day('2026-10-29').props.onClick();assert.match(fallo.html(),/No pudimos comprobar los encuentros/);assert.ok(!fallo.links().some(x=>x.props.href==='https://example.com/clase'))
+ const farmasi=ui({...base,tareas:{estado:'no-habilitado'}},'default',{hitos:[],error:false},'/classroom?espacio=farmasi')
+ assert.ok(farmasi.links().some(x=>x.props.href==='/classroom?espacio=farmasi'));assert.ok(!farmasi.links().some(x=>x.props.href.startsWith('/checklist')))
 })

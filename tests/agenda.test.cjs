@@ -10,7 +10,7 @@ function load(file) {
   new Function('require','module','exports',code)(name => load(path.resolve(path.dirname(file), name + '.ts')),mod,mod.exports)
   return mod.exports
 }
-const { AGENDA_SOCIAS, proximoHito, cuentaRegresiva, fechaHito } = load(path.resolve(__dirname,'../src/lib/agenda.ts'))
+const { AGENDA_SOCIAS, proximoHito, hitosDeHoyConHoraPasada, cuentaRegresiva, fechaHito } = load(path.resolve(__dirname,'../src/lib/agenda.ts'))
 const actual = AGENDA_SOCIAS[0]
 const siguiente = { ...actual, id: 'semanal', titulo: 'Clase semanal', fecha: '2026-10-19T20:05:00-03:00' }
 test('muestra el primer hito futuro, incluso si la agenda está desordenada', () => {
@@ -58,4 +58,16 @@ test('botón y aviso del encuentro centrados; rosa oficial, enlace de clase publ
   assert.ok(componente.includes('type="button" disabled title="Flor todavía no publicó el enlace"'))
   assert.ok(componente.includes('min-h-11'))
   assert.ok(componente.includes('target="_blank" rel="noopener noreferrer"'))
+})
+
+test('A de hoy 19:30 sigue identificable a las 19:31 ART mientras B futuro conserva su contador',()=>{
+ const a={...actual,id:'a',titulo:'Encuentro A',fecha:'2026-12-01T19:30:00-03:00'}
+ const b={...actual,id:'b',titulo:'Encuentro B',fecha:'2026-12-02T19:30:00-03:00'}
+ const c={...actual,id:'c',titulo:'Encuentro C',fecha:'2026-12-01T21:30:00-03:00'}
+ const ahora=Date.parse('2026-12-01T19:31:00-03:00')
+ assert.deepEqual(hitosDeHoyConHoraPasada([b,a,c],ahora).map(x=>x.id),['a'])
+ assert.equal(proximoHito([b,a],ahora).id,'b')
+ assert.equal(proximoHito([b,a,c],ahora).id,'c')
+ assert.deepEqual(hitosDeHoyConHoraPasada([a,b],Date.parse('2026-12-02T00:00:00-03:00')),[])
+ assert.equal(proximoHito([a],ahora).id,'a')
 })

@@ -24,13 +24,23 @@ function diaArgentina(fecha: number) {
   }).format(fecha)
 }
 
+// La hora publicada describe el horario, no si una clase sigue en vivo.
+export function hitosDeHoyConHoraPasada(hitos: readonly HitoAgenda[], ahora: number): HitoAgenda[] {
+  if (!Number.isFinite(ahora)) return []
+  const dia = diaArgentina(ahora)
+  return hitos.filter(hito => {
+    const ms = Date.parse(hito.fecha)
+    return Number.isFinite(ms) && ms <= ahora && diaArgentina(ms) === dia
+  }).sort((a,b) => Date.parse(b.fecha) - Date.parse(a.fecha))
+}
+
 export function proximoHito(hitos: readonly HitoAgenda[], ahora: number): HitoAgenda | null {
+  if (!Number.isFinite(ahora)) return null
   const validos = hitos.filter(hito => Number.isFinite(Date.parse(hito.fecha)))
   const futuros = validos.filter(hito => Date.parse(hito.fecha) >= ahora)
   if (futuros.length) return futuros.reduce((primero, hito) => Date.parse(hito.fecha) < Date.parse(primero.fecha) ? hito : primero)
   // Hoy conserva el acceso; mañana no muestra un contador vencido.
-  const deHoy = validos.filter(hito => diaArgentina(Date.parse(hito.fecha)) === diaArgentina(ahora))
-  return deHoy.length ? deHoy.reduce((ultimo, hito) => Date.parse(hito.fecha) > Date.parse(ultimo.fecha) ? hito : ultimo) : null
+  return hitosDeHoyConHoraPasada(validos, ahora)[0] ?? null
 }
 
 export function cuentaRegresiva(fecha: string, ahora: number) {

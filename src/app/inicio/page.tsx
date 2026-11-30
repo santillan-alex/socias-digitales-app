@@ -16,8 +16,8 @@ import { permisoResultados } from '@/lib/results-server'
 import { permisoMetricas } from '@/lib/metrics-server'
 import { permisoMiDia } from '@/lib/my-day-server'
 import { puedeVerLogros } from '@/lib/achievements'
-import { leerAgenda } from '@/lib/agenda-store'
-import { hitoParaAlumna } from '@/lib/agenda-management'
+import { agendaV2Enabled, leerAgendaVisible } from '@/lib/agenda-store'
+import { hitosParaAlumna } from '@/lib/agenda-management'
 import type { HitoAgenda } from '@/lib/agenda'
 import { accesoInicio } from '@/lib/home-access'
 import CampusFormation from './CampusFormation'
@@ -62,6 +62,7 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
   const soloAfiliada = accesoAfiliadas.habilitada && !habilitada && !acceso.farmasi
   const esDesafio = tipoUsuario === 'desafio'
   const mostrarClase = acceso.formacion
+  const mostrarAgenda = mostrarClase || (agendaV2Enabled() && acceso.farmasi)
   const { data: accesoEstrategia, error: errorEstrategia } = await supabase.from('accesos_estrategia').select('habilitada').eq('usuaria_id', user.id).maybeSingle()
   // El guardado heredado de Estrategia aún exige Desafío en RLS. No anunciar
   // un módulo habilitado para una Socia que todavía no puede persistirlo.
@@ -80,8 +81,8 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
   const clasesGratuitas = esGratuito && !soloAfiliada && !soloFarmasi && !soloPendienteFarmasi && perfil ? await leerCatalogoClases(perfil) : []
   const accesoCerrado = perfil?.desafio_socias_estado === 'rechazada' || perfil?.desafio_socias_estado === 'bloqueada'
   let hitos: HitoAgenda[] = [], errorAgenda = false
-  if (mostrarClase && perfil) {
-    try { hitos = hitoParaAlumna((await leerAgenda()).hito, perfil) }
+  if (mostrarAgenda && perfil) {
+    try { hitos = hitosParaAlumna((await leerAgendaVisible()).hitos, perfil) }
     catch { errorAgenda = true; console.error('agenda_read_failed') }
   }
   return (
@@ -103,7 +104,7 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
           {farmasiPendiente && <section aria-label="Inscripción Farmasi pendiente" className="mt-6 rounded-[24px] border border-[#EC9BB6] bg-[#FFFDFA] p-5"><h2 className="text-xl font-semibold">Socias Farmasi: inscripción pendiente</h2><p className="mt-2 text-sm leading-6 text-[#746A64]">Flor tiene que aceptar tu solicitud. Después podrás entrar directo a las clases de Farmasi.</p><Link href={RUTA_FARMASI} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Comprobar mi acceso <ArrowIcon /></Link></section>}
           {farmasiSinComprobar && <p role="alert" className="mt-5 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-4 text-sm text-[#746A64]">No pudimos comprobar tu inscripción Farmasi. <a href="/inicio" className="font-semibold underline">Actualizar</a></p>}
           {(reto?.data?.estado==='pendiente'||reto?.data?.estado==='aprobada') && <section aria-label="Reto Diciembre" className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5"><div className="min-w-0"><h2 className="font-serif text-2xl">Reto Diciembre.</h2><p className="mt-2 text-sm leading-6 text-[#655B56]">{reto.data.estado==='pendiente'?'Flor está revisando tu inscripción.':'Tus clases exclusivas de esta edición.'}</p></div><Link href="/reto-diciembre" prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">{reto.data.estado==='pendiente'?'Comprobar mi acceso':'Entrar al Reto'}</Link></section>}
-          {mostrarClase && <div className="mt-5"><ProximaClase ahoraInicial={ahoraInicial} variante="banner" /></div>}
+          {mostrarAgenda && <div className="mt-5"><ProximaClase ahoraInicial={ahoraInicial} variante="banner" hrefCalendario="/inicio#mi-calendario" hrefClases={acceso.farmasi && !mostrarClase ? RUTA_AULA_FARMASI : "/clases"} /></div>}
 
           {accesoAfiliadas.habilitada && <section aria-label="Tu espacio de Afiliadas" className="mt-6 flex flex-wrap items-center justify-between gap-5 rounded-[24px] border border-[#EC9BB6] bg-[#F4CAD8] p-6"><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#294A38]">Para acompañar tus ventas</p><h2 className="mt-2 text-2xl font-semibold">Tu espacio de Afiliadas</h2><p className="mt-2 max-w-xl text-sm leading-6 text-[#746A64]">Mensajes de Flor, textos listos para adaptar y materiales de cada campaña.</p></div><Link href="/afiliadas" prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Entrar a Afiliadas <ArrowIcon /></Link></section>}
           {acceso.sociaActiva && pilotoRetoHabilitado() && <section aria-label="Reto de ventas de diciembre" className="mt-7 flex flex-wrap items-center justify-between gap-4 border-y border-[#E7DDD5] py-5"><div className="min-w-0"><p className="text-xs uppercase tracking-[.16em] text-[#746A64]">Reto de ventas · Diciembre</p><h2 className="mt-1 font-serif text-2xl">Tu catálogo, listo para compartir.</h2><p className="mt-1 text-sm text-[#746A64]">Enviá el enlace a tus clientas.</p></div><div className="flex flex-wrap items-center gap-3"><Link href="/catalogo" prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#294A38]">Ver catálogo <ArrowIcon /></Link><CompartirCatalogoReto url={obtenerUrlCompartirCatalogoReto()} /></div></section>}
@@ -134,6 +135,7 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
               </section>
             </>
           )}
+          {mostrarAgenda && acceso.farmasi && !mostrarClase && <Suspense fallback={<HomeCalendarLoading />}><PersonalCalendar supabase={supabase} usuariaId={user.id} perfil={perfil} permisoMiDia={{ permitido: false }} hoy={fechaArgentina(new Date(ahoraInicial))} mes={mesCalendario} hitos={hitos} errorAgenda={errorAgenda} hrefClases={RUTA_AULA_FARMASI} /></Suspense>}
           {!habilitada && <UnreadNoticeLink variante="tarjeta" />}
           {!soloAfiliada && !soloFarmasi && !soloPendienteFarmasi && <LockedModules compacto={habilitada} erroresPermiso={[...(accesoResultados.error ? ['resultados' as const] : []), ...(accesoMetricas.error ? ['metricas' as const] : []), ...(accesoMiDia.error ? ['checklist' as const] : [])]} venta={esGratuito} resultadosHabilitados={accesoResultados.permitido} metricasHabilitadas={accesoMetricas.permitido} miDiaHabilitado={accesoMiDia.permitido} logrosHabilitados={puedeVerLogros(perfil)} comunidadHabilitada={puedeUsarComunidad(perfil)} />}
         </main>

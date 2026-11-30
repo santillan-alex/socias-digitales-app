@@ -111,13 +111,13 @@ function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, e
     '@/lib/affiliate-access-server': { leerAccesoAfiliadas: async (client, id, p) => { assert.equal(client, db); assert.equal(id, 'propia'); assert.equal(p, perfil); calls.push('permiso-afiliadas'); return afiliadas } },
     '@/lib/achievements': { puedeVerLogros: p => p?.estado === 'activa' && (p.tipo_usuario === 'socia' || ['afiliada', 'afiliada_lanzamiento'].includes(p.rol)) },
     './AgendaProvider': { AgendaProvider: wrapper },
-    '@/lib/agenda-store': { leerAgenda: async () => { calls.push('agenda'); return { hito: null } } },
-    '@/lib/agenda-management': { hitoParaAlumna: () => [] },
+    '@/lib/agenda-store': { agendaV2Enabled:()=>true, leerAgendaVisible: async () => { calls.push('agenda'); return { hitos: [] } } },
+    '@/lib/agenda-management': { hitosParaAlumna: () => [] },
     '@/lib/home-access': home, '@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>false},
     '@/lib/community': community,
-    './PersonalCalendar': { default: ({ supabase, usuariaId, perfil: protegido }) => {
+    './PersonalCalendar': { default: ({ supabase, usuariaId, perfil: protegido, permisoMiDia, hrefClases }) => {
       assert.equal(supabase, db); assert.equal(usuariaId, 'propia'); assert.equal(protegido, perfil)
-      return React.createElement('section', { 'data-calendario-personal': true }, 'Tu agenda')
+      return React.createElement('section', { 'data-calendario-personal': true, 'data-permiso-mi-dia': String(permisoMiDia.permitido), 'data-href-clases': hrefClases }, 'Tu agenda')
     } },
     '@/components/HomeCalendar': { HomeCalendarLoading: () => React.createElement('p', { role: 'status' }, 'Reuniendo tu agenda…') },
     '@/lib/metrics': { fechaArgentina: () => '2026-10-23' },
@@ -164,8 +164,9 @@ test('SSR Inicio: Farmasi sola tiene su espacio propio, sin clases cerradas, bie
   assert.match(html, /Socias Farmasi/)
   assert.match(html, /href="\/classroom\?espacio=farmasi"/)
   assert.match(html, /Conocer Socias/)
-  for (const text of ['data-inicio-gratuito', 'Empezar gratis', 'Otros espacios del plan Socias', 'Tu espacio Socias Digitales', 'Quiero ser Socia', 'data-campus', 'data-calendario-personal', 'data-proximo-hito']) assert.ok(!html.includes(text), text)
-  assert.ok(!p.calls.includes('agenda')); assert.ok(!p.calls.includes('catalogo')); assert.ok(!p.calls.includes('campus'))
+  for (const text of ['data-inicio-gratuito', 'Empezar gratis', 'Otros espacios del plan Socias', 'Tu espacio Socias Digitales', 'Quiero ser Socia', 'data-campus']) assert.ok(!html.includes(text), text)
+  assert.ok(p.calls.includes('agenda')); assert.ok(!p.calls.includes('catalogo')); assert.ok(!p.calls.includes('campus'))
+  assert.match(html, /data-calendario-personal="true" data-permiso-mi-dia="false" data-href-clases="\/classroom\?espacio=farmasi"/); assert.match(html,/data-proximo-hito="banner"/)
   assert.equal(p.calls.filter(call => call === 'farmasi-home').length, 1)
 })
 test('SSR Inicio: Socia/Desafío con Farmasi conservan su campus y Afiliadas puede coexistir con Farmasi sola', async () => {
@@ -182,7 +183,7 @@ test('SSR Inicio: Socia/Desafío con Farmasi conservan su campus y Afiliadas pue
   assert.match(html, /data-inicio-farmasi="true"/)
   assert.match(html, /Tu espacio de Afiliadas/)
   assert.match(html, /href="\/afiliadas"/)
-  assert.ok(!p.calls.includes('campus')); assert.ok(!p.calls.includes('agenda'))
+  assert.ok(!p.calls.includes('campus')); assert.ok(p.calls.includes('agenda'))
 })
 test('SSR Inicio: Afiliadas se agrega al acceso Socia y conserva campus, calendario y navegación formativa', async () => {
   const p = pagina({ afiliadas: { habilitada: true, error: false } })

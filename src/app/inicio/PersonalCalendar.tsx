@@ -11,10 +11,11 @@ interface Props {
   mes?: unknown
   hitos: readonly HitoAgenda[]
   errorAgenda: boolean
+  hrefClases?: string
 }
 
-export default async function PersonalCalendar({ supabase, usuariaId, perfil, permisoMiDia, hoy, mes, hitos, errorAgenda }: Props) {
+export default async function PersonalCalendar({ supabase, usuariaId, perfil, permisoMiDia, hoy, mes, hitos, errorAgenda, hrefClases }: Props) {
   if (perfil?.rol === 'admin' || permisoMiDia?.admin === true) return null
   const datos = await leerCalendarioPersonal(supabase, usuariaId, perfil, permisoMiDia, mes, hoy, hitos, errorAgenda)
-  return <HomeCalendar key={datos.estado === 'listo' ? datos.rango.mes : 'error'} datos={datos} />
+  return <HomeCalendar key={datos.estado === 'listo' ? datos.rango.mes : 'error'} datos={datos} {...(hrefClases ? { hrefClases } : {})} />
 }

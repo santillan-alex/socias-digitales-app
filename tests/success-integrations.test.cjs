@@ -62,7 +62,7 @@ test('clase no felicita al desmarcar, con respuesta ajena/incompleta, ante error
 function resultado() {
   return harness('src/app/resultados/ResultadosCliente.tsx', { misResultados: [], productos: [], periodoInicial: '2026-10' }, {
     'next/link': { default: () => null }, 'next/navigation': { useRouter: () => ({ refresh() {} }) },
-    '@/components/ArrowIcon': { default: () => null }, '@/components/NavigationIcon': { default: () => null }, '@/components/ResultsDashboard': { default: () => null }, '@/lib/results': load('src/lib/results.ts'),
+    '@/components/ArrowIcon': { default: () => null }, '@/components/NavigationIcon': { default: () => null }, '@/components/ResultsDashboard': { default: () => null }, '@/components/RankingPilotPreview': { default: () => null }, '@/components/RankingDecember': { default: () => null }, '@/lib/results': load('src/lib/results.ts'),
   })
 }
 function prepararResultado(view) {

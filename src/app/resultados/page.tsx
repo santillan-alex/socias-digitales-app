@@ -4,6 +4,7 @@ import { permisoResultados } from '@/lib/results-server'
 import { createAdminClient, isAdminSupabaseConfigured } from '@/lib/supabase/admin'
 import { redirect } from 'next/navigation'
 import ResultadosCliente from './ResultadosCliente'
+import { rankingPreviewEnabled, rankingPreviewProofs } from '@/lib/ranking-pilot-server'
 
 export default async function ResultadosPage() {
   const supabase = await createClient()
@@ -32,5 +33,7 @@ export default async function ResultadosPage() {
   const resultados = (misResultados ?? []).map(r => ({ ...r, archivo_url: r.archivo_url ? 'privada' : null }))
   const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit' }).formatToParts(new Date())
   const periodoInicial = `${partes.find(p => p.type === 'year')?.value}-${partes.find(p => p.type === 'month')?.value}`
-  return <ResultadosCliente misResultados={resultados} productos={productos ?? []} periodoInicial={periodoInicial} errorCarga={Boolean(errorResultados || errorProductos || totalResultados === null || (totalResultados ?? 0) > resultados.length)} />
+  const rankingPreview = rankingPreviewEnabled(user.id, false)
+  const rankingProofs = rankingPreview && !errorResultados && totalResultados !== null && totalResultados <= resultados.length ? rankingPreviewProofs(misResultados ?? [], user.id, process.env.NEXT_PUBLIC_SUPABASE_URL) : []
+  return <ResultadosCliente rankingLive={process.env.SOCIAS_RANKING_SALES_ENABLED === 'true'} rankingPreview={rankingPreview} rankingProofs={rankingProofs} misResultados={resultados} productos={productos ?? []} periodoInicial={periodoInicial} errorCarga={Boolean(errorResultados || errorProductos || totalResultados === null || (totalResultados ?? 0) > resultados.length)} />
 }

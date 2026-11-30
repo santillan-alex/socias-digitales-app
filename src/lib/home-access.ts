@@ -7,7 +7,7 @@ export function accesoInicio(perfil: PerfilClases | null) {
   const nivel = perfil?.rol !== 'admin' && (tipo === 'gratuito' || tipo === 'desafio' || tipo === 'socia') ? tipo : obtenerNivelAcceso(perfil?.rol, tipo)
   const formacion = perfil?.rol !== 'admin' && puedeVerClasesPrivadas(perfil)
   const sociaActiva = nivel === 'socia' && formacion
-  // Farmasi es un acceso adicional: no habilita Estrategia, comunidad o agenda.
+  // Farmasi es un acceso adicional: no habilita Estrategia, comunidad ni tareas Mi día; solo agenda explícita Farmasi.
   const farmasi = perfil?.rol !== 'admin' && tieneAccesoFarmaci(perfil)
   const soloFarmasi = farmasi && !formacion && tipo !== 'socia' && tipo !== 'desafio'
   const conocerSocias = perfil?.rol !== 'admin' && perfil?.estado === 'activa' && tipo !== 'socia' &&

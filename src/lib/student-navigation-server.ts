@@ -8,8 +8,8 @@ import { permisoResultados } from './results-server'
 import { permisoMetricas } from './metrics-server'
 import { permisoMiDia } from './my-day-server'
 import { leerAvisosSinLeer, type ResumenAvisos } from './unread-notices'
-import { leerAgenda } from './agenda-store'
-import { hitoParaAlumna } from './agenda-management'
+import { agendaV2Enabled, leerAgendaVisible } from './agenda-store'
+import { hitosParaAlumna } from './agenda-management'
 import type { StudentNavigationData } from './student-navigation'
 import { leerAccesoAfiliadas } from './affiliate-access-server'
 
@@ -38,12 +38,12 @@ export async function leerNavegacionAlumna(): Promise<StudentNavigationData | nu
       catch (cause) { unstable_rethrow(cause); return { cantidad: 0, ultimoTitulo: null, errorCarga: true } }
     }
     const agenda = async () => {
-      try { return { hitos: hitoParaAlumna((await leerAgenda()).hito, perfil), errorAgenda: false } }
+      try { return { hitos: hitosParaAlumna((await leerAgendaVisible()).hitos, perfil), errorAgenda: false } }
       catch (cause) { unstable_rethrow(cause); return { hitos: [], errorAgenda: true } }
     }
     const [resultados, metricas, miDia, resumen, encuentro] = await Promise.all([
       formacion ? permiso(() => permisoResultados(supabase, user.id)) : false, formacion ? permiso(() => permisoMetricas(supabase, user.id)) : false,
-      formacion ? permiso(() => permisoMiDia(supabase, user.id)) : false, avisos(), formacion ? agenda() : { hitos: [], errorAgenda: false },
+      formacion ? permiso(() => permisoMiDia(supabase, user.id)) : false, avisos(), (formacion || (agendaV2Enabled() && farmasi)) ? agenda() : { hitos: [], errorAgenda: false },
     ])
     return {
       nombre: typeof perfil.nombre === 'string' && perfil.nombre.trim() ? perfil.nombre.trim().split(/\s+/)[0] : 'Socia',

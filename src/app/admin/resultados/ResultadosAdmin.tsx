@@ -6,11 +6,13 @@ import { useRouter } from 'next/navigation'
 import AdminSectionMenu from '@/components/AdminSectionMenu'
 import NavigationIcon from '@/components/NavigationIcon'
 import ResultsDashboard from '@/components/ResultsDashboard'
+import RankingPilotPreview from '@/components/RankingPilotPreview'
+import RankingDecember from '@/components/RankingDecember'
 import { Estado, Captura } from '@/app/resultados/ResultadosCliente'
 import { ESTADO_RESULTADO, resumenResultados, dineroResultado, type Resultado, type EstadoResultado } from '@/lib/results'
 
 export interface AccesoResultados { id: string; nombre: string | null; habilitada: boolean; estado: string | null }
-export default function ResultadosAdmin({ resultados, socias, periodoActual, errorCarga = false }: { resultados: Resultado[]; socias: AccesoResultados[]; periodoActual:string; errorCarga?: boolean }) {
+export default function ResultadosAdmin({ resultados, socias, periodoActual, errorCarga = false, rankingPreview = false, rankingLive = false }: { resultados: Resultado[]; socias: AccesoResultados[]; periodoActual:string; errorCarga?: boolean; rankingPreview?: boolean; rankingLive?: boolean }) {
   const router = useRouter()
   const [estado, setEstado] = useState('todos')
   const [tipo, setTipo] = useState('todos')
@@ -66,6 +68,7 @@ export default function ResultadosAdmin({ resultados, socias, periodoActual, err
       {mensaje && <p role="status" className="mt-5 rounded-xl border border-[#294A38]/30 bg-white p-4 text-sm">{mensaje}</p>}
       <section aria-label="Resumen de resultados" className="mt-6 grid gap-3 sm:grid-cols-3">{[{ nombre: 'En revisión', valor: resumen.pendientes, fondo: 'bg-[#EC9BB6] border-[#EC9BB6]' }, { nombre: 'Resultados aprobados', valor: resumen.aprobados, fondo: 'bg-white border-[#e7ddd5]' }, { nombre: 'Comisiones reportadas aprobadas', valor: dineroResultado(resumen.monto), fondo: 'bg-[#F4CAD8] border-[#EC9BB6]/50' }].map(s => <article key={s.nombre} className={`rounded-[22px] border p-5 ${s.fondo}`}><p className="text-[10px] uppercase tracking-[.15em] text-[#655B56]">{s.nombre}</p><p className="mt-3 font-impact text-3xl font-semibold tabular-nums">{errorCarga ? '—' : s.valor}</p></article>)}</section>
       <div className="mt-7 rounded-[22px] border border-[#e7ddd5] bg-[#FAF7F3] p-5"><label className="block text-sm font-medium">Tablero de<select value={alumnaTablero} onChange={e=>setAlumnaTablero(e.target.value)} className="mt-2 block min-h-11 w-full min-w-0 rounded-xl border border-[#e7ddd5] bg-white px-3 py-3 text-base sm:max-w-sm"><option value="todas">Comunidad · Total de las cuentas</option>{alumnasTablero.map(([id,nombre])=><option key={id} value={id}>{nombre}</option>)}</select></label><p className="mt-2 text-xs leading-6 text-[#746a64]">El total de la comunidad no representa los ingresos personales de Flor. Elegí una cuenta para ver sus resultados. La cuenta de prueba sigue excluida.</p></div>
+      {rankingLive ? <RankingDecember admin names={Object.fromEntries(socias.map(x=>[x.id,x.nombre||'Cuenta registrada']))} /> : rankingPreview && <RankingPilotPreview admin />}
       <ResultsDashboard key={alumnaTablero} resultados={alumnaTablero==='todas'?actuales:actuales.filter(r=>r.alumna_id===alumnaTablero)} periodoActual={periodoActual} errorCarga={errorCarga} comunidad={alumnaTablero==='todas'} />
       <h2 className="mt-10 text-xl font-semibold">Revisión de comprobantes</h2>
       <div className="mt-6 flex flex-wrap items-center gap-3">

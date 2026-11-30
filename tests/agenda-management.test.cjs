@@ -125,16 +125,16 @@ test('firma R2 incluye condición en encabezados firmados, sin alterar cargas mu
 test('API admin: rechaza sesión/alumna y cuerpo manipulado antes de escribir; conflicto responde 409', async () => {
   let writes=0
   class Conflict extends Error {}
-  const deps = {'next/server':json,'@/lib/agenda-management':logic,'@/lib/agenda-store':{ConflictoAgenda:Conflict,guardarAgenda:async()=>{writes++;throw new Conflict('Recargá')},leerAgenda:async()=>({})}}
+  const deps = {'next/server':json,'@/lib/agenda-management':logic,'@/lib/agenda-store':{agendaV2Enabled:()=>true,ConflictoAgenda:Conflict,guardarAgendaV2:async()=>{writes++;throw new Conflict('Recargá')},leerAgendaV2:async()=>({})}}
   for(const status of [401,403]) {
-    const api=load('src/app/api/admin/agenda/route.ts',{...deps,'@/lib/admin-auth':{autorizarAdmin:async()=>({error:{status}})}})
+    const api=load('src/app/api/admin/agenda-v2/route.ts',{...deps,'@/lib/admin-auth':{autorizarAdmin:async()=>({error:{status}})}})
     assert.equal((await api.PUT(new Request('https://app.test',{method:'PUT',body:'{}'}))).status,status)
     assert.equal((await api.GET()).status,status)
   }
-  const api=load('src/app/api/admin/agenda/route.ts',{...deps,'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:'admin'}})}})
-  assert.equal((await api.PUT(new Request('https://app.test',{method:'PUT',body:JSON.stringify({revision:null,hito:{...input,audiencias:['admin']}})}))).status,400)
+  const api=load('src/app/api/admin/agenda-v2/route.ts',{...deps,'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:'admin'}})}})
+  assert.equal((await api.PUT(new Request('https://app.test',{method:'PUT',body:JSON.stringify({revision:'v1:-',hitos:[{...input,id:'proximo-encuentro',audiencias:['admin']}]})}))).status,400)
   assert.equal(writes,0)
-  assert.equal((await api.PUT(new Request('https://app.test',{method:'PUT',body:JSON.stringify({revision:null,hito:input})}))).status,409)
+  assert.equal((await api.PUT(new Request('https://app.test',{method:'PUT',body:JSON.stringify({revision:'v1:-',hitos:[{...input,id:'proximo-encuentro'}]})}))).status,409)
 })
 test('API alumna requiere sesión y perfil; no devuelve borradores ni metadatos administrativos', async () => {
   const soloSocias = { ...logic.HITO_INICIAL, audiencias: ['socia'] }
@@ -142,7 +142,7 @@ test('API alumna requiere sesión y perfil; no devuelve borradores ni metadatos 
     [{id:'u'},{rol,estado:'activa',tipo_usuario:'gratuito',desafio_socias_habilitada:false},soloSocias,200,0],
     [{id:'u'},{rol,estado:'activa',tipo_usuario:'socia',desafio_socias_habilitada:false},soloSocias,200,1],
   ])]) {
-    const api=load('src/app/api/agenda/route.ts',{'next/server':json,'@/lib/agenda-management':logic,'@/lib/agenda-store':{leerAgenda:async()=>({hito,revision:'privada',administradora:'privada'})},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:perfil})})})})})}})
+    const api=load('src/app/api/agenda/route.ts',{'next/server':json,'@/lib/agenda-management':logic,'@/lib/agenda-store':{agendaV2Enabled:()=>true,leerAgendaVisible:async()=>({hitos:[hito],revision:'privada',administradora:'privada'})},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user}})},from:()=>({select:()=>({eq:()=>({maybeSingle:async()=>({data:perfil})})})})})}})
     const r=await api.GET(); assert.equal(r.status,status); assert.equal(r.headers['Cache-Control'],'private, no-store')
     if(length!==null)assert.equal(r.body.hitos.length,length)
     assert.ok(!JSON.stringify(r.body).includes('privada'))
@@ -155,5 +155,57 @@ test('UI mobile y actualización compartida: una consulta, sin broadcast ni sobr
   assert.ok(!ui.includes('/api/push/send'));assert.ok(!ui.includes('/api/admin/avisos'))
   assert.equal((provider.match(/fetch\('/g)||[]).length,1);assert.ok(provider.includes('60_000'));assert.ok(provider.includes('document.hidden'))
   assert.ok(provider.includes('controller.abort()'))
-  assert.ok(read('src/app/inicio/page.tsx').includes('hitoParaAlumna'))
+  assert.ok(read('src/app/inicio/page.tsx').includes('hitosParaAlumna'))
+})
+
+test('v2 valida hasta 50 IDs y fechas, conserva orden cronológico y mantiene audiencia Farmasi explícita', () => {
+  const a={...input,id:'proximo-encuentro'}, b={...input,id:'00000000-0000-4000-8000-000000000001',dia:'2026-10-14',audiencias:['farmasi','socia']}, c={...input,id:'00000000-0000-4000-8000-000000000002',publicado:false,audiencias:['farmasi']}
+  const eventos=logic.validarColeccionAgenda([a,b,c])
+  assert.equal(eventos[0].id,b.id)
+  assert.throws(()=>logic.validarColeccionAgenda([a,a]))
+  assert.throws(()=>logic.validarColeccionAgenda(Array.from({length:51},(_,i)=>({...a,id:'00000000-0000-4000-8000-'+String(i).padStart(12,'0')}))))
+  const perfil={rol:'alumna',tipo_usuario:'gratuito',estado:'activa',socias_farmaci_habilitada:true}
+  assert.deepEqual(logic.hitosParaAlumna(eventos,perfil).map(h=>h.id),[b.id])
+  assert.deepEqual(logic.hitosParaAlumna(eventos,{...perfil,tipo_usuario:'socia'}).map(h=>h.id),[b.id,a.id])
+  assert.deepEqual(logic.hitosParaAlumna(eventos,{...perfil,estado:'pausada'}),[])
+  assert.deepEqual(logic.hitosParaAlumna(eventos,{...perfil,socias_farmaci_habilitada:false}),[])
+})
+test('v2 usa v1 solo al faltar colección; primera escritura explícita conserva legado y usa condición de creación',async()=>{
+  let v2=null; const calls=[]
+  const store=load('src/lib/agenda-store.ts',{'./agenda-management':logic,'./r2-upload':{pedirR2:async(...args)=>{
+    calls.push(args)
+    if(args[1]==='plataforma/agenda-v1.json') return new Response(JSON.stringify({version:1,hito:logic.HITO_INICIAL,actualizado:'hoy'}),{headers:{etag:'"legacy"'}})
+    if(args[0]==='GET') return v2?new Response(v2,{headers:{etag:'"nuevo"'}}):new Response(null,{status:404})
+    if(args[0]==='PUT') {v2=args[3];return new Response(null)}
+    throw Error('unexpected fixture call')
+  }} })
+  const legacy=await store.leerAgendaV2();assert.equal(legacy.origen,'v1');assert.equal(legacy.revision,'v1:"legacy"');assert.deepEqual(legacy.hitos,[logic.HITO_INICIAL]);assert.equal(calls.filter(c=>c[0]==='PUT').length,0)
+  const nuevos=logic.validarColeccionAgenda([{...input,id:'proximo-encuentro'},{...input,id:'00000000-0000-4000-8000-000000000002',dia:'2026-10-16',audiencias:['farmasi']}])
+  const guardada=await store.guardarAgendaV2(nuevos,legacy.revision,'actor')
+  assert.equal(guardada.revision,'v2:"nuevo"');assert.deepEqual(guardada.hitos,nuevos)
+  const put=calls.find(c=>c[0]==='PUT');assert.equal(put[1],'plataforma/agenda-v2.json');assert.deepEqual(put[5],{'If-None-Match':'*'})
+  await assert.rejects(()=>store.guardarAgendaV2(nuevos,legacy.revision,'actor'),store.ConflictoAgenda)
+  await assert.rejects(()=>store.guardarAgendaV2(nuevos.slice(1),guardada.revision,'actor'),store.ConflictoAgenda)
+  const ocultos=nuevos.map(h=>({...h,publicado:false}))
+  await store.guardarAgendaV2(ocultos,guardada.revision,'actor')
+  assert.deepEqual(calls.filter(c=>c[0]==='PUT').at(-1)[5],{'If-Match':'"nuevo"'})
+  assert.ok(calls.every(c=>c[0]!=='PUT'||c[1]==='plataforma/agenda-v2.json'))
+})
+test('v2 no recurre al legado ante fallos de lectura o documento inválido',async()=>{
+ for(const response of [new Response(null,{status:503}), new Response('not-json'), new Response(JSON.stringify({version:2,hitos:[],actualizado:'hoy'}))]){
+  const calls=[];const s=load('src/lib/agenda-store.ts',{'./agenda-management':logic,'./r2-upload':{pedirR2:async(...args)=>{calls.push(args);return response}}})
+  await assert.rejects(()=>s.leerAgendaV2());assert.equal(calls.length,1);assert.equal(calls[0][1],'plataforma/agenda-v2.json')
+ }
+})
+test('agenda default off reads legacy only without probing v2 or writing; v2 gate explicit',async()=>{
+ const calls=[]
+ const store=load('src/lib/agenda-store.ts',{'./agenda-management':logic,'./r2-upload':{pedirR2:async(...args)=>{calls.push(args);return new Response(null,{status:404})}}},{process:{env:{}}})
+ assert.equal(store.agendaV2Enabled(),false)
+ assert.deepEqual(await store.leerAgendaVisible(),{hitos:[logic.HITO_INICIAL]})
+ assert.deepEqual(calls.map(c=>[c[0],c[1]]),[['GET','plataforma/agenda-v1.json']])
+ const deps={'next/server':json,'@/lib/agenda-management':logic,'@/lib/admin-auth':{autorizarAdmin:async()=>{throw Error('gate before read')}}}
+ const v2=load('src/app/api/admin/agenda-v2/route.ts',{...deps,'@/lib/agenda-store':{agendaV2Enabled:()=>false}})
+ assert.equal((await v2.GET()).status,404);assert.equal((await v2.PUT({})).status,404)
+ const legacy=load('src/app/api/admin/agenda/route.ts',{...deps,'@/lib/agenda-store':{agendaV2Enabled:()=>true}})
+ assert.equal((await legacy.GET()).status,409);assert.equal((await legacy.PUT({})).status,409)
 })

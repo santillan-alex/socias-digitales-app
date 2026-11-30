@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation'
 import ArrowIcon from '@/components/ArrowIcon'
 import NavigationIcon from '@/components/NavigationIcon'
 import ResultsDashboard from '@/components/ResultsDashboard'
+import RankingPilotPreview from '@/components/RankingPilotPreview'
+import RankingDecember from '@/components/RankingDecember'
+import type { RankingPreviewProof } from '@/lib/ranking-pilot-server'
 import SuccessCelebration, { useSuccessCelebration } from '@/components/SuccessCelebration'
 import { ESTADO_RESULTADO, MAX_CAPTURA, dineroResultado, type Resultado, type EstadoResultado } from '@/lib/results'
 
@@ -20,8 +23,8 @@ export function Captura({ id, onReady }: { id: string; onReady?:(lista:boolean)=
   return fallo ? <p className="rounded-xl border border-[#e7ddd5] p-4 text-sm text-[#746a64]">No pudimos abrir la captura. <button type="button" className="underline" onClick={() => setFallo(false)}>Reintentar</button></p> :
     <a href={`/api/resultados/${id}/archivo`} target="_blank" rel="noopener noreferrer" aria-label="Abrir captura"><img src={`/api/resultados/${id}/archivo`} alt="Captura del resultado" onLoad={()=>onReady?.(true)} onError={() => {setFallo(true);onReady?.(false)}} className="max-h-80 w-full rounded-xl border border-[#e7ddd5] bg-[#FAF7F3] object-contain" /></a>
 }
-export default function ResultadosCliente({ misResultados, productos, periodoInicial, errorCarga = false }: {
-  misResultados: Resultado[]; productos: { id: string; nombre: string; tipo: string }[]; periodoInicial: string; errorCarga?: boolean
+export default function ResultadosCliente({ misResultados, productos, periodoInicial, errorCarga = false, rankingPreview = false, rankingProofs = [], rankingLive = false }: {
+  misResultados: Resultado[]; productos: { id: string; nombre: string; tipo: string }[]; periodoInicial: string; errorCarga?: boolean; rankingPreview?: boolean; rankingProofs?: RankingPreviewProof[]; rankingLive?: boolean
 }) {
   const router = useRouter()
   const [mostrarForm, setMostrarForm] = useState(false)
@@ -94,6 +97,7 @@ export default function ResultadosCliente({ misResultados, productos, periodoIni
         </fieldset>{error && <p role="alert" className="mt-4 rounded-xl border border-[#EC9BB6] bg-[#F4CAD8] p-4 text-sm">{error}</p>}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-[#746a64]">Flor revisará tu carga antes de aprobarla.</p><button type="submit" disabled={enviando || errorCarga} className={boton}>{enviando ? 'Enviando…' : 'Enviar a revisión'}<ArrowIcon /></button></div></form>
       </section>}
+      {rankingLive ? <RankingDecember /> : rankingPreview && <RankingPilotPreview proofs={rankingProofs} incomplete={errorCarga} />}
       <ResultsDashboard resultados={misResultados} periodoActual={periodoInicial} errorCarga={errorCarga} />
       <section className="mt-8" aria-labelledby="historial-resultados">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="historial-resultados" className="text-xl font-semibold">Tu historial</h2><label className="text-xs text-[#746a64]">Estado <select value={filtro} onChange={e => setFiltro(e.target.value)} className="ml-2 rounded-full border border-[#e7ddd5] bg-white px-3 py-2 text-sm"><option value="todos">Todos</option>{Object.entries(ESTADO_RESULTADO).map(([id,s]) => <option key={id} value={id}>{s.nombre}</option>)}</select></label></div>
