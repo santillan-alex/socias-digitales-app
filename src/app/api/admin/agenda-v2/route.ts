@@ -9,7 +9,7 @@ export async function GET() {
   const auth = await autorizarAdmin()
   if (auth.error) return auth.error
   try { return NextResponse.json(await leerAgendaV2(), { headers }) }
-  catch { return NextResponse.json({ error: 'No pudimos cargar la agenda. Volvé a intentar.' }, { status: 503, headers }) }
+  catch(error) { return NextResponse.json({ error:error instanceof ConflictoAgenda?error.message:'No pudimos cargar la agenda. Volvé a intentar.' }, { status:error instanceof ConflictoAgenda?409:503,headers }) }
 }
 export async function PUT(request: Request) {
   if(!agendaV2Enabled())return NextResponse.json({error:"Agenda v2 no habilitada."},{status:404,headers})

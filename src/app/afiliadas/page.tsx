@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { autorizarAfiliadas, leerRecursosAfiliadas } from '@/lib/affiliate-hub-server'
 import AfiliadasCliente from './AfiliadasCliente'
+import MiCatalogoPersonalLink from '@/components/MiCatalogoPersonalLink'
 import { RankingGeneralAlumna } from '@/components/RankingGeneral'
 
 export default async function AfiliadasPage(props: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -15,5 +16,5 @@ export default async function AfiliadasPage(props: { searchParams: Promise<Recor
   const [inicial, parametros] = await Promise.all([leerRecursosAfiliadas(auth), searchParams])
   const descarga = parametros?.descarga
   const avisoDescarga = descarga === 'reintentar' || descarga === 'no-disponible' ? descarga : undefined
-  return <AfiliadasCliente rankingGeneral={<RankingGeneralAlumna compacto/>} inicial={inicial} avisoDescarga={avisoDescarga} />
+  return <AfiliadasCliente rankingGeneral={<RankingGeneralAlumna compacto/>} catalogoPersonal={<MiCatalogoPersonalLink/>} inicial={inicial} avisoDescarga={avisoDescarga} />
 }

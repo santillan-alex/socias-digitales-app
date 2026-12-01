@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import RetoVideo from './RetoVideo'
+import MiCatalogoPersonalLink from '@/components/MiCatalogoPersonalLink'
 import { RankingGeneralAlumna } from '@/components/RankingGeneral'
 export type ClaseRetoPublica={id:string;titulo:string;descripcion:string;orden:number;activo:boolean}
 export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario}:{clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:React.ReactNode}){
@@ -9,6 +10,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  <h1 className="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">¡Bienvenida al Reto Diciembre!</h1>
  <p className="mt-3 max-w-xl text-sm leading-6 text-[#655B56]">Este es tu espacio para aprender, crecer y avanzar junto a la comunidad. Acá vas a encontrar las clases que Flor publique para esta edición.</p>
  <RankingGeneralAlumna/>
+ <MiCatalogoPersonalLink/>
  {calendario}
  {error?<p role="alert" className="mt-7 rounded-2xl bg-white p-5 text-sm">No pudimos cargar las clases. <Link href="/reto-diciembre" className="font-medium underline">Reintentar</Link></p>:
  !clases?.length?<p className="mt-7 rounded-2xl bg-white p-6 text-sm">Todavía no hay clases publicadas para esta edición.</p>:

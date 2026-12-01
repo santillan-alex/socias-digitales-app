@@ -129,6 +129,7 @@ function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, e
       return React.createElement('section', { 'data-inicio-farmasi': true }, 'Tu formación Farmasi', React.createElement('a', { href: '/classroom?espacio=farmasi' }, 'Ir a mis clases'))
     } },
     '@/components/RankingGeneral': { RankingGeneralAlumna: () => null },
+    '@/components/MiCatalogoPersonalLink': { default: () => null },
     '@/components/FarmasiHomeSummary': { FarmasiHomeLoading: () => React.createElement('p', { role: 'status' }, 'Reuniendo tu espacio Farmasi…') },
     './CampusFormation': { default: ({ supabase, usuariaId, perfil: protegido }) => {
       assert.equal(supabase, db); assert.equal(usuariaId, 'propia'); assert.equal(protegido, perfil)

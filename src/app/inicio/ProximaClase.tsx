@@ -5,7 +5,7 @@ import { AGENDA_SOCIAS, cuentaRegresiva, fechaHito, hitosDeHoyConHoraPasada, pro
 import ArrowIcon from '@/components/ArrowIcon'
 import { useAgenda } from './AgendaProvider'
 
-export default function ProximaClase({ ahoraInicial, hitos = AGENDA_SOCIAS, variante = 'banner', hrefClases = '/clases', hrefCalendario }: { ahoraInicial: number; hitos?: readonly HitoAgenda[]; variante?: 'banner' | 'contador'; hrefClases?: string; hrefCalendario?: string }) {
+export default function ProximaClase({ ahoraInicial, hitos = AGENDA_SOCIAS, variante = 'banner', hrefClases = '/clases', hrefCalendario }: { ahoraInicial: number; hitos?: readonly HitoAgenda[]; variante?: 'banner' | 'contador'; hrefClases?: string|null; hrefCalendario?: string }) {
   const agenda = useAgenda()
   const [ahora, setAhora] = useState(ahoraInicial)
   useEffect(() => {
@@ -24,7 +24,7 @@ export default function ProximaClase({ ahoraInicial, hitos = AGENDA_SOCIAS, vari
   if (!hito) return <section aria-label="Próximo hito" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#EC9BB6]/50 bg-white px-5 py-3">
     <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#294A38]">Próximo hito</p>
     <p className="mt-2 text-sm text-[#655B56]">Flor publicará el próximo encuentro.</p>
-    <a href={hrefClases} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#294A38]">Ver clases grabadas <ArrowIcon /></a>
+    {hrefClases && <a href={hrefClases} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-[#294A38]">Ver clases grabadas <ArrowIcon /></a>}
     {hrefCalendario && <a href={hrefCalendario} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[#294A38] underline underline-offset-4">Ver agenda completa <ArrowIcon /></a>}
   </section>
 

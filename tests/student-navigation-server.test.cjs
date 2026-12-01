@@ -24,7 +24,7 @@ const achievements = load('src/lib/achievements.ts', { './class-management': loa
 const profile = { id: 'propia', nombre: '  Socia   Apellido ', rol: 'alumna', tipo_usuario: 'socia', estado: 'activa', desafio_socias_habilitada: false }
 const notices = { cantidad: 3, ultimoTitulo: 'Próximo encuentro', errorCarga: false }
 const event = { id: 'proximo-encuentro', titulo: 'Clase publicada', fecha: '2026-10-28T19:30:00-03:00', enlace: null, accion: 'Entrar a la clase' }
-function reader({ perfil = profile, user = { id: 'propia' }, authError = null, profileError = null, failure = '', resultados = { permitido: true }, metricas = { permitido: false }, miDia = { permitido: true }, hitos = [event], avisos = notices, dynamicFailure = null, afiliadas = { habilitada: false, error: false }, agendaGratis = false, agendaGratisHabilitada = false } = {}) {
+function reader({ perfil = profile, user = { id: 'propia' }, authError = null, profileError = null, failure = '', resultados = { permitido: true }, metricas = { permitido: false }, miDia = { permitido: true }, hitos = [event], avisos = notices, dynamicFailure = null, afiliadas = { habilitada: false, error: false }, agendaGratis = false, agendaGratisHabilitada = false, agendaAfiliadas = false } = {}) {
   const calls = [], selection = []
   const call = async (name, value) => {
     calls.push(name)
@@ -62,6 +62,7 @@ function reader({ perfil = profile, user = { id: 'propia' }, authError = null, p
     './my-day-server': { permisoMiDia: permission('miDia', miDia) },
     './affiliate-access-server': { leerAccesoAfiliadas: async (client, id, p) => { assert.equal(client, db); assert.equal(id, 'propia'); assert.equal(p, perfil); return call('afiliadas', afiliadas) } },
     './unread-notices': { leerAvisosSinLeer: permission('avisos', avisos) },
+    './module-access-settings-server':{agendaAfiliadasHabilitada:()=>agendaAfiliadas},
     './agenda-store': { agendaV2Enabled:()=>true, leerAgendaVisible: () => call('agenda', { hitos: [{ ...event, publicado: true, audiencias: ['socia'] }] }) },
     './agenda-access-server': { puedeEvaluarAgendaGratis:()=>agendaGratis, leerAgendaParaPerfil: async (client,u,p,soloGratis) => { assert.equal(client,db);assert.equal(u,user);assert.equal(p,perfil);await call('agenda',{});calls.push('filtrar-agenda'); return {habilitada:soloGratis?agendaGratisHabilitada:true,hitos} } },
   })
@@ -265,4 +266,9 @@ test('ineligible or uncertain Gratis preserves original layout and avoids new sh
     assert.equal(await view.leerNavegacionAlumna(),null);
     assert.ok(!view.calls.includes('avisos'));assert.ok(!view.calls.includes('resultados'));
   }
+});
+
+test('Afiliada con permiso de calendario usa lector protegido sin habilitar formación',async()=>{
+ const f=reader({perfil:{...profile,tipo_usuario:'gratuito'},afiliadas:{habilitada:true,error:false},agendaAfiliadas:true});
+ const v=await f.leerNavegacionAlumna();assert.equal(v.afiliadas,true);assert.equal(v.formacion,false);assert.deepEqual(v.hitos,[event]);assert.ok(f.calls.includes('agenda'));assert.ok(!f.calls.includes('miDia'));
 });

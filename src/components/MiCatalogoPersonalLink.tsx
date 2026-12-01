@@ -1,0 +1,9 @@
+import Link from 'next/link'
+import { leerMiCatalogoPersonal,catalogoPersonalHabilitado } from '@/lib/catalogo-personal-server'
+import { RUTA_MI_CATALOGO } from '@/lib/catalogo-personal'
+export default async function MiCatalogoPersonalLink(){
+ if(!catalogoPersonalHabilitado())return null
+ const info=await leerMiCatalogoPersonal()
+ if(info.estado!=='lista'||!info.elegible&&!info.alias)return null
+ return <section className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5"><div><h2 className="font-serif text-2xl">Mi catálogo personal</h2><p className="mt-2 text-sm text-[#655B56]">Reservá tu alias. La muestra pública necesita tu autorización independiente; compras y comisiones todavía no están habilitadas.</p></div><Link href={RUTA_MI_CATALOGO} prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Preparar catálogo</Link></section>
+}

@@ -7,20 +7,25 @@ const logic=load('src/lib/agenda-management.ts')
 const initial=logic.HITO_INICIAL, id='00000000-0000-4000-8000-000000000002'
 const settle=()=>new Promise(resolve=>setImmediate(resolve))
 test('gestión lista legado, crea Farmasi, cambia de clase, oculta sin destruir y conserva formulario en conflicto',async()=>{
- let states=[],cursor=0,effect=false,conflict=false,stored=[initial],revision='v1:-';const requests=[]
+ let states=[],cursor=0,effect=false,conflict=false,corteDisponible=false,stored=[initial],revision='v1:-';const requests=[]
  const hooks={useState:init=>{const i=cursor++;if(!(i in states))states[i]=typeof init==='function'?init():init;return [states[i],next=>states[i]=typeof next==='function'?next(states[i]):next]},useCallback:fn=>fn,useEffect:fn=>{if(!effect){effect=true;fn()}}}
  const fakeFetch=async(url,opts)=>{requests.push({url,opts});if(opts?.method==='PUT'){
    if(conflict)return {ok:false,json:async()=>({error:'Recargá, tus cambios siguen en el formulario.'})}
    const body=JSON.parse(opts.body);assert.equal(body.revision,revision);stored=logic.validarColeccionAgenda(body.hitos);revision='v2:"fixture-'+requests.length+'"'
  }return {ok:true,json:async()=>({hitos:stored,revision})}}
  const Component=load('src/app/admin/agenda/AgendaAdmin.tsx',{react:hooks,'@/lib/agenda-management':logic,'@/components/AdminSectionMenu':{default:()=>null},'@/app/inicio/ProximaClase':{default:()=>null}},{fetch:fakeFetch,window:{confirm:()=>true},crypto:{randomUUID:()=>id}}).default
- const render=()=>{cursor=0;return Component()}
+ const render=()=>{cursor=0;return Component({corteDisponible})}
  const walk=(n,p)=>n&&typeof n==='object'?[...(p(n)?[n]:[]),...[n.props?.children].flat(Infinity).flatMap(x=>walk(x,p))]:[]
  const text=n=>typeof n==='string'||typeof n==='number'?String(n):n&&typeof n==='object'?[n.props?.children].flat(Infinity).map(text).join(''):''
  const button=label=>walk(render(),n=>n.type==='button'&&text(n)===label)[0]
  const input=pred=>walk(render(),n=>n.type==='input'&&pred(n.props))[0]
  const labelInput=label=>walk(render(),n=>n.type==='label'&&text(n).includes(label)).flatMap(n=>walk(n,k=>k.type==='input'))[0]
  render();await settle();assert.equal(stored.length,1)
+ assert.equal(button('Nuevo encuentro').props.disabled,true)
+ walk(render(),n=>n.type==='form')[0].props.onSubmit({preventDefault(){}});await settle()
+ assert.equal(requests.filter(r=>r.opts?.method==='PUT').length,0)
+ corteDisponible=true
+ assert.equal(button('Nuevo encuentro').props.disabled,false)
  button('Nuevo encuentro').props.onClick()
  labelInput('Título').props.onChange({target:{value:'Encuentro Farmasi'}})
  input(p=>p.type==='date').props.onChange({target:{value:'2026-12-04'}})

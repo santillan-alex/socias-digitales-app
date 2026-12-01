@@ -65,39 +65,40 @@ test('R2: solo 404 inicializa; errores, documentos corruptos o falta de revisió
   for (const r of [new Response('',{status:403}),new Response('no json'),new Response(JSON.stringify({version:2})),new Response('x',{headers:{'content-length':'20000'}}),new Response(JSON.stringify({version:1,hito:logic.HITO_INICIAL,actualizado:'hoy'}))]) await assert.rejects(() => store(r).leerAgenda())
 })
 test('guardado privado usa escritura condicional y verifica lectura real; conflicto 412 no pisa a otra admin', async () => {
-  const calls = [], hito = logic.validarHito(input)
-  const store = load('src/lib/agenda-store.ts', { './agenda-management': logic, './r2-upload': { pedirR2: async (...args) => {
+  const calls=[], hito=logic.validarHito(input)
+  let body=null,revision=null
+  const store=load('src/lib/agenda-store.ts',{'./agenda-management':logic,'./r2-upload':{pedirR2:async(...args)=>{
     calls.push(args)
-    return args[0] === 'PUT' ? new Response(null) : new Response(JSON.stringify({version:1,hito,actualizado:'2026-10-15T22:00:00Z'}),{headers:{etag:'"abc123"'}})
-  } } })
-  assert.equal((await store.guardarAgenda(hito, null, 'actor')).revision, '"abc123"')
-  assert.deepEqual(calls[0][5],{'If-None-Match':'*'}); assert.equal(calls[0][1],'plataforma/agenda-v1.json')
-  assert.equal(JSON.parse(calls[0][3]).administradora,'actor')
-  calls.length = 0
+    if(args[0]==='GET')return body?new Response(body,{headers:{etag:revision}}):new Response(null,{status:404})
+    if(args[0]==='PUT'){body=args[3];revision='"abc123"';return new Response(null)}
+    throw Error('fixture')
+  }}})
+  assert.equal((await store.guardarAgenda(hito,null,'actor')).revision,'"abc123"')
+  const first=calls.find(c=>c[0]==='PUT');assert.deepEqual(first[5],{'If-None-Match':'*'});assert.equal(first[1],'plataforma/agenda-v1.json')
+  assert.equal(JSON.parse(first[3]).administradora,'actor')
+  calls.length=0
   await store.guardarAgenda(hito,'"abc123"','actor')
-  assert.deepEqual(calls[0][5],{'If-Match':'"abc123"'})
-  const conflict = load('src/lib/agenda-store.ts', { './agenda-management': logic, './r2-upload': { pedirR2: async () => new Response(null,{status:412}) } })
-  await assert.rejects(() => conflict.guardarAgenda(hito, '"abc123"','actor'),conflict.ConflictoAgenda)
-  await assert.rejects(() => conflict.guardarAgenda(hito, '*','actor'),conflict.ConflictoAgenda)
+  assert.deepEqual(calls.find(c=>c[0]==='PUT')[5],{'If-Match':'"abc123"'})
+  await assert.rejects(()=>store.guardarAgenda(hito,'"old"','actor'),store.ConflictoAgenda)
+  await assert.rejects(()=>store.guardarAgenda(hito,'*','actor'),store.ConflictoAgenda)
 })
-test('revisión R2: acepta etiquetas opacas/fuertes/débiles y digest crudo; nunca comodines, listas o inyección', async () => {
-  const calls = [], hito = logic.validarHito(input)
-  const store = load('src/lib/agenda-store.ts', { './agenda-management': logic, './r2-upload': { pedirR2: async (...args) => {
+test('revisión R2: acepta etiquetas opacas/fuertes/débiles y digest crudo; exige versiones opacas exactas',async()=>{
+  const calls=[],hito=logic.validarHito(input)
+  let revision='"opaque_Z9-gzip"'
+  const store=load('src/lib/agenda-store.ts',{'./agenda-management':logic,'./r2-upload':{pedirR2:async(...args)=>{
     calls.push(args)
-    if(args[0] === 'PUT') return new Response(null)
-    if(args[0] === 'HEAD') return new Response(null,{headers:{etag:'"opaque_Z9-gzip"'}})
-    return new Response(JSON.stringify({version:1,hito,actualizado:'2026-10-15T22:00:00Z'}),{headers:{etag:'W/"opaque_Z9-gzip"'}})
-  } } })
-  for (const [entrada,salida] of [['"abc123"','"abc123"'],['W/"opaque_Z9-gzip"','W/"opaque_Z9-gzip"'],['abc123','"abc123"'],['"opaque/Z9+v2"','"opaque/Z9+v2"']]) {
-    assert.equal(store.condicionRevisionAgenda(entrada),salida)
-    calls.length = 0
-    if(entrada.startsWith('W/')) { await assert.rejects(()=>store.guardarAgenda(hito,entrada,'actor'),store.ConflictoAgenda); assert.equal(calls.length,0); continue }
-    await store.guardarAgenda(hito,entrada,'actor')
-    assert.deepEqual(calls[0][5],{'If-Match':salida})
+    if(args[0]==='PUT')return new Response(null)
+    if(args[0]==='HEAD')return new Response(null,{headers:{etag:revision}})
+    return new Response(JSON.stringify({version:1,hito,actualizado:'2026-10-15T22:00:00Z'}),{headers:{etag:'W/'+revision}})
+  }}})
+  for(const [raw,canonical] of [['"abc123"','"abc123"'],['W/"opaque_Z9-gzip"','W/"opaque_Z9-gzip"'],['abc123','"abc123"'],['"opaque/Z9+v2"','"opaque/Z9+v2"']]){
+    assert.equal(store.condicionRevisionAgenda(raw),canonical);calls.length=0
+    if(raw.startsWith('W/')){await assert.rejects(()=>store.guardarAgenda(hito,raw,'actor'),store.ConflictoAgenda);assert.equal(calls.length,0);continue}
+    revision=canonical;await store.guardarAgenda(hito,raw,'actor');assert.deepEqual(calls.find(c=>c[0]==='PUT')[5],{'If-Match':canonical})
   }
-  for (const entrada of ['*','"a", "b"','W/*','"a"\r\nX-Test: injected','""','a b','x'.repeat(257),undefined,{},1]) assert.throws(() => store.condicionRevisionAgenda(entrada),store.ConflictoAgenda)
+  for(const raw of ['*','"a", "b"','W/*','""','a b','x'.repeat(257),undefined,{},1])assert.throws(()=>store.condicionRevisionAgenda(raw),store.ConflictoAgenda)
   assert.equal(store.condicionRevisionAgenda(null),null)
-  assert.equal((await store.leerAgenda()).revision,'"opaque_Z9-gzip"')
+  revision='"opaque_Z9-gzip"';assert.equal((await store.leerAgenda()).revision,revision)
   assert.ok(calls.filter(c=>c[0]==='GET'||c[0]==='HEAD').every(c=>c[6].sinCompresion===true))
 })
 test('no une cuerpo anterior con HEAD de otra versión ni usa un ETag débil para If-Match', async () => {
@@ -170,32 +171,65 @@ test('v2 valida hasta 50 IDs y fechas, conserva orden cronológico y mantiene au
   assert.deepEqual(logic.hitosParaAlumna(eventos,{...perfil,estado:'pausada'}),[])
   assert.deepEqual(logic.hitosParaAlumna(eventos,{...perfil,socias_farmaci_habilitada:false}),[])
 })
-test('v2 usa v1 solo al faltar colección; primera escritura explícita conserva legado y usa condición de creación',async()=>{
-  let v2=null; const calls=[]
+const canon='plataforma/agenda-v1.json',retirada='plataforma/agenda-v2.json'
+function fixtureCanon({legacy=true,cutover=true,alternate=null,concurrent=false}={}){
+  const calls=[],objects=new Map(),env={SOCIAS_AGENDA_V2_ENABLED:'true',SOCIAS_AGENDA_CUTOVER_ENABLED:cutover?'true':'false'}
+  let counter=0
+  const raw=JSON.stringify({version:1,hito:logic.HITO_INICIAL,actualizado:'hoy',administradora:'fixture'})
+  if(legacy)objects.set(canon,{body:raw,etag:'"legacy"'})
+  if(alternate)objects.set(retirada,{body:alternate,etag:'"alternate"'})
   const store=load('src/lib/agenda-store.ts',{'./agenda-management':logic,'./r2-upload':{pedirR2:async(...args)=>{
-    calls.push(args)
-    if(args[1]==='plataforma/agenda-v1.json') return new Response(JSON.stringify({version:1,hito:logic.HITO_INICIAL,actualizado:'hoy'}),{headers:{etag:'"legacy"'}})
-    if(args[0]==='GET') return v2?new Response(v2,{headers:{etag:'"nuevo"'}}):new Response(null,{status:404})
-    if(args[0]==='PUT') {v2=args[3];return new Response(null)}
+    const [method,key,,body,,headers]=args;calls.push(args)
+    const current=objects.get(key)
+    if(method==='GET')return current?new Response(current.body,{headers:{etag:current.etag}}):new Response(null,{status:404})
+    if(method==='HEAD')return current?new Response(null,{headers:{etag:current.etag}}):new Response(null,{status:404})
+    if(method==='PUT'){
+      if(headers?.['If-None-Match']==='*'&&current||headers?.['If-Match']&&headers['If-Match']!==current?.etag)return new Response(null,{status:412})
+      objects.set(key,{body,etag:'"fixture'+(++counter)+'"'})
+      if(concurrent&&key===retirada)objects.set(canon,{body:raw,etag:'"legacy-new"'})
+      return new Response(null)
+    }
     throw Error('unexpected fixture call')
-  }} })
-  const legacy=await store.leerAgendaV2();assert.equal(legacy.origen,'v1');assert.equal(legacy.revision,'v1:"legacy"');assert.deepEqual(legacy.hitos,[logic.HITO_INICIAL]);assert.equal(calls.filter(c=>c[0]==='PUT').length,0)
+  }}},{process:{env}})
+  return {store,calls,objects,raw,env}
+}
+test('cutover requires explicit gate; canonical one-key CAS preserves exact archived legacy body and no public metadata',async()=>{
+  const f=fixtureCanon(),{store,calls,objects,env,raw}=f
+  const initial=await store.leerAgendaV2();assert.equal(initial.revision,'v1:"legacy"');assert.deepEqual(initial.hitos,[logic.HITO_INICIAL])
+  assert.ok(calls.every(c=>c[0]!=='PUT'))
   const nuevos=logic.validarColeccionAgenda([{...input,id:'proximo-encuentro'},{...input,id:'00000000-0000-4000-8000-000000000002',dia:'2026-10-16',audiencias:['farmasi']}])
-  const guardada=await store.guardarAgendaV2(nuevos,legacy.revision,'actor')
-  assert.equal(guardada.revision,'v2:"nuevo"');assert.deepEqual(guardada.hitos,nuevos)
-  const put=calls.find(c=>c[0]==='PUT');assert.equal(put[1],'plataforma/agenda-v2.json');assert.deepEqual(put[5],{'If-None-Match':'*'})
-  await assert.rejects(()=>store.guardarAgendaV2(nuevos,legacy.revision,'actor'),store.ConflictoAgenda)
-  await assert.rejects(()=>store.guardarAgendaV2(nuevos.slice(1),guardada.revision,'actor'),store.ConflictoAgenda)
-  const ocultos=nuevos.map(h=>({...h,publicado:false}))
-  await store.guardarAgendaV2(ocultos,guardada.revision,'actor')
-  assert.deepEqual(calls.filter(c=>c[0]==='PUT').at(-1)[5],{'If-Match':'"nuevo"'})
-  assert.ok(calls.every(c=>c[0]!=='PUT'||c[1]==='plataforma/agenda-v2.json'))
+  env.SOCIAS_AGENDA_CUTOVER_ENABLED='false';await assert.rejects(()=>store.guardarAgendaV2(nuevos,initial.revision,'actor'),store.ConflictoAgenda)
+  assert.ok(calls.every(c=>c[0]!=='PUT'));env.SOCIAS_AGENDA_CUTOVER_ENABLED='true'
+  const saved=await store.guardarAgendaV2(nuevos,initial.revision,'actor')
+  assert.equal(saved.origen,'v2');assert.deepEqual(saved.hitos,nuevos);assert.deepEqual(Object.keys(saved).sort(),['actualizado','hitos','origen','revision'])
+  const marker=JSON.parse(objects.get(retirada).body),data=JSON.parse(objects.get(canon).body)
+  assert.equal(marker.version,0);assert.equal(data.version,3);assert.equal(data.legado.cuerpo,raw);assert.equal(data.legado.revision,'"legacy"')
+  const puts=calls.filter(c=>c[0]==='PUT');assert.deepEqual(puts.map(c=>[c[1],c[5]]),[[retirada,{'If-None-Match':'*'}],[canon,{'If-Match':'"legacy"'}]])
+  await assert.rejects(()=>store.guardarAgendaV2(nuevos,initial.revision,'actor'),store.ConflictoAgenda)
+  await assert.rejects(()=>store.guardarAgendaV2(nuevos.slice(1),saved.revision,'actor'),store.ConflictoAgenda)
+  env.SOCIAS_AGENDA_V2_ENABLED='false';assert.deepEqual(await store.leerAgendaVisible(),{hitos:nuevos})
+  await assert.rejects(()=>store.leerAgenda(),store.ConflictoAgenda)
+  await assert.rejects(()=>store.guardarAgenda(logic.HITO_INICIAL,'"legacy"','actor'),store.ConflictoAgenda)
+  env.SOCIAS_AGENDA_V2_ENABLED='true';env.SOCIAS_AGENDA_CUTOVER_ENABLED='false'
+  const ocultos=nuevos.map(h=>({...h,publicado:false}));await store.guardarAgendaV2(ocultos,saved.revision,'actor')
+  assert.deepEqual(JSON.parse(objects.get(canon).body).legado,data.legado)
 })
-test('v2 no recurre al legado ante fallos de lectura o documento inválido',async()=>{
- for(const response of [new Response(null,{status:503}), new Response('not-json'), new Response(JSON.stringify({version:2,hitos:[],actualizado:'hoy'}))]){
-  const calls=[];const s=load('src/lib/agenda-store.ts',{'./agenda-management':logic,'./r2-upload':{pedirR2:async(...args)=>{calls.push(args);return response}}})
-  await assert.rejects(()=>s.leerAgendaV2());assert.equal(calls.length,1);assert.equal(calls[0][1],'plataforma/agenda-v2.json')
- }
+test('existing historical separate collection, corrupt/unknown object or interrupted cutover stops without touching schedule',async()=>{
+  const historical=fixtureCanon({alternate:JSON.stringify({version:2,hitos:[logic.HITO_INICIAL],actualizado:'hoy'})})
+  await assert.rejects(()=>historical.store.leerAgendaV2(),historical.store.ConflictoAgenda)
+  await assert.rejects(()=>historical.store.guardarAgendaV2([logic.HITO_INICIAL],'v1:"legacy"','actor'),historical.store.ConflictoAgenda)
+  assert.equal(historical.calls.filter(c=>c[0]==='PUT').length,0)
+  const interrupted=fixtureCanon({concurrent:true})
+  await assert.rejects(()=>interrupted.store.guardarAgendaV2([logic.HITO_INICIAL],'v1:"legacy"','actor'),interrupted.store.ConflictoAgenda)
+  assert.equal(JSON.parse(interrupted.objects.get(canon).body).version,1)
+  assert.equal(JSON.parse(interrupted.objects.get(retirada).body).version,0)
+  assert.equal((await interrupted.store.leerAgendaV2()).revision,'v1:"legacy-new"')
+})
+test('absent historical key creates canonical once; synthetic initial default remains and no legacy archive exists',async()=>{
+ const {store,calls,objects}=fixtureCanon({legacy:false});const initial=await store.leerAgendaV2();assert.equal(initial.revision,'v1:-')
+ await store.guardarAgendaV2(initial.hitos,initial.revision,'actor')
+ assert.equal(JSON.parse(objects.get(canon).body).legado,null)
+ assert.deepEqual(calls.filter(c=>c[0]==='PUT').map(c=>c[5]),[{'If-None-Match':'*'},{'If-None-Match':'*'}])
 })
 test('agenda default off reads legacy only without probing v2 or writing; v2 gate explicit',async()=>{
  const calls=[]

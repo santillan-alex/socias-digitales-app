@@ -1,26 +1,26 @@
 import type { ModuleAccessAudience, ModuleAccessMatrix, ModuleAccessRow, ModuleAccessChange } from './admin-module-access'
 
-export const AUDIENCIAS_CALENDARIO = ['academy','desafio','farmasi','reto_diciembre','gratuito'] as const
+export const AUDIENCIAS_CALENDARIO = ['academy','desafio','farmasi','reto_diciembre','gratuito','afiliadas'] as const
 export type AudienciaCalendario = typeof AUDIENCIAS_CALENDARIO[number]
 export type PermisosCalendario = Record<AudienciaCalendario,boolean>
 export type ConfiguracionModulos={version:number; calendario:PermisosCalendario}
-export const CALENDARIO_POR_DEFECTO:PermisosCalendario={academy:true,desafio:true,farmasi:true,reto_diciembre:false,gratuito:false}
+export const CALENDARIO_POR_DEFECTO:PermisosCalendario={academy:true,desafio:true,farmasi:true,reto_diciembre:false,gratuito:false,afiliadas:false}
 const valores=(academy:boolean|null,desafio:boolean|null,reto_diciembre:boolean|null,farmasi:boolean|null,gratuito:boolean|null,afiliadas:boolean|null)=>({academy,desafio,reto_diciembre,farmasi,gratuito,afiliadas})
 const fija=(id:string,label:string,audiences:ModuleAccessRow['audiences'],estado:'solo_lectura'|'pendiente'='solo_lectura'):ModuleAccessRow=>({id,label,audiences,editableAudiences:[],estado})
-export function puedeEditarCalendario(audience:ModuleAccessAudience,habilitado:boolean,v2:boolean,reto=true):audience is AudienciaCalendario {
-  return habilitado && (audience==='academy'||audience==='desafio'||(v2 && (audience==='farmasi'||(reto&&audience==='reto_diciembre')||audience==='gratuito')))
+export function puedeEditarCalendario(audience:ModuleAccessAudience,habilitado:boolean,v2:boolean,reto=true,afiliadas=false):audience is AudienciaCalendario {
+  return habilitado && (audience==='academy'||audience==='desafio'||(v2 && (audience==='farmasi'||(reto&&audience==='reto_diciembre')||audience==='gratuito'||(afiliadas&&audience==='afiliadas'))))
 }
-export function calendarioEfectivo(config:ConfiguracionModulos,habilitado:boolean,v2:boolean,reto=true):PermisosCalendario {
-  return {...config.calendario,farmasi:v2&&config.calendario.farmasi,reto_diciembre:habilitado&&v2&&reto&&config.calendario.reto_diciembre,gratuito:habilitado&&v2&&config.calendario.gratuito}
+export function calendarioEfectivo(config:ConfiguracionModulos,habilitado:boolean,v2:boolean,reto=true,afiliadas=false):PermisosCalendario {
+  return {...config.calendario,farmasi:v2&&config.calendario.farmasi,reto_diciembre:habilitado&&v2&&reto&&config.calendario.reto_diciembre,gratuito:habilitado&&v2&&config.calendario.gratuito,afiliadas:habilitado&&v2&&afiliadas&&config.calendario.afiliadas}
 }
-export function matrizModulos(config:ConfiguracionModulos,habilitado:boolean,v2:boolean,reto:boolean):ModuleAccessMatrix {
-  const c=calendarioEfectivo(config,habilitado,v2,reto)
-  const editableAudiences=AUDIENCIAS_CALENDARIO.filter(a=>puedeEditarCalendario(a,habilitado,v2,reto))
+export function matrizModulos(config:ConfiguracionModulos,habilitado:boolean,v2:boolean,reto:boolean,afiliadas=false):ModuleAccessMatrix {
+  const c=calendarioEfectivo(config,habilitado,v2,reto,afiliadas)
+  const editableAudiences=AUDIENCIAS_CALENDARIO.filter(a=>puedeEditarCalendario(a,habilitado,v2,reto,afiliadas))
   return {version:config.version,modules:[
     fija('academy_classes','Clases Academy',valores(true,null,false,false,false,null)),
     fija('reto_classes','Clases Reto Diciembre',valores(null,null,reto?true:false,null,false,null)),
     fija('farmasi_classes','Clases Farmasi',valores(null,null,false,true,false,null)),
-    {id:'calendar',label:'Calendario',audiences:valores(c.academy,c.desafio,c.reto_diciembre,c.farmasi,c.gratuito,false),editableAudiences:[...editableAudiences],estado:editableAudiences.length?'configurable':'solo_lectura'},
+    {id:'calendar',label:'Calendario',audiences:valores(c.academy,c.desafio,c.reto_diciembre,c.farmasi,c.gratuito,c.afiliadas),editableAudiences:[...editableAudiences],estado:editableAudiences.length?'configurable':'solo_lectura'},
     fija('strategy','Estrategia',valores(null,null,false,false,false,null)),
     fija('products','Productos',valores(false,false,false,false,false,null),'pendiente'),
     fija('results','Mis resultados',valores(null,false,false,false,false,null)),

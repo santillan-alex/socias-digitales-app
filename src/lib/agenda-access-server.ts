@@ -4,7 +4,7 @@ import type {PerfilClases} from './class-access'
 import {agendaV2Enabled,leerAgendaVisible} from './agenda-store'
 import {hitosParaAudiencias,type AudienciaAgenda} from './agenda-management'
 import {calendarioEfectivo} from './module-access-settings'
-import {leerConfiguracionModulos,modulosAccesoHabilitado} from './module-access-settings-server'
+import {leerConfiguracionModulos,modulosAccesoHabilitado,agendaAfiliadasHabilitada} from './module-access-settings-server'
 import type {HitoAgenda} from './agenda'
 type Sesion=Awaited<ReturnType<typeof createClient>>
 type Usuaria={id:string;email_confirmed_at?:string|null;is_anonymous?:boolean}
@@ -23,19 +23,24 @@ export function puedeEvaluarAgendaGratis(user:Usuaria,perfil:PerfilClases) {
 // supplied segment or request flag grants an event. All projections use this.
 export async function leerAgendaParaPerfil(supabase:Sesion,user:Usuaria,perfil:PerfilClases,soloGratis=false):Promise<{habilitada:boolean;hitos:HitoAgenda[]}>{
   if(!user.id||perfil.rol==='admin'||perfil.estado!=='activa')return {habilitada:false,hitos:[]}
-  const v2=agendaV2Enabled(), matriz=modulosAccesoHabilitado(), retoActivo=process.env.RETO_DICIEMBRE_ENABLED==='true'
+  const v2=agendaV2Enabled(), matriz=modulosAccesoHabilitado(), retoActivo=process.env.RETO_DICIEMBRE_ENABLED==='true',afiliadasActivo=agendaAfiliadasHabilitada()
   const posibleGratis=perfilPosibleGratis(perfil)
   if(soloGratis&&!puedeEvaluarAgendaGratis(user,perfil))return {habilitada:false,hitos:[]}
   const hayAnterior=perfil.tipo_usuario==='socia'||perfil.desafio_socias_habilitada===true||(v2&&perfil.socias_farmaci_habilitada===true)
-  const hayNuevo=matriz&&v2&&!user.is_anonymous&&Boolean(user.email_confirmed_at)&&(retoActivo||posibleGratis)
+  const hayNuevo=matriz&&v2&&!user.is_anonymous&&Boolean(user.email_confirmed_at)&&(retoActivo||posibleGratis||afiliadasActivo)
   if(!hayAnterior&&!hayNuevo)return {habilitada:false,hitos:[]}
   // Once adopted, persisted restrictions to old audiences are honored even if
   // admin editing/new audiences are subsequently gated off. Never cache this read.
-  const permisos=calendarioEfectivo(await leerConfiguracionModulos(),matriz,v2,retoActivo)
+  const permisos=calendarioEfectivo(await leerConfiguracionModulos(),matriz,v2,retoActivo,afiliadasActivo)
   const audiencias:AudienciaAgenda[]=[]
   if(permisos.academy&&perfil.tipo_usuario==='socia')audiencias.push('socia')
   if(permisos.desafio&&perfil.desafio_socias_habilitada===true)audiencias.push('desafio')
   if(permisos.farmasi&&perfil.socias_farmaci_habilitada===true)audiencias.push('farmasi')
+  if(hayNuevo&&!soloGratis&&permisos.afiliadas){
+    const {data,error}=await supabase.from('accesos_afiliadas').select('usuaria_id,habilitada').eq('usuaria_id',user.id).maybeSingle()
+    if(error||(data&&data.usuaria_id!==user.id))throw new Error('No pudimos comprobar la audiencia del encuentro.')
+    if(data?.habilitada===true)audiencias.push('afiliadas')
+  }
   if(hayNuevo&&(permisos.reto_diciembre||(permisos.gratuito&&posibleGratis))){
     const {data:miembro,error}=await supabase.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',user.id).maybeSingle()
     if(error||(miembro&&miembro.usuaria_id!==user.id))throw new Error('No pudimos comprobar la audiencia del encuentro.')

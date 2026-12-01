@@ -45,7 +45,7 @@ function TarjetaRecurso({ recurso, alCopiar, copiando = false, resultadoCopia }:
     {referenciaAjena && <p role="alert" className={`mt-3 text-xs leading-5 ${secundario}`}>El archivo necesita una revisión del equipo. Probá actualizar los recursos.</p>}
   </article>
 }
-export default function AfiliadasCliente({ inicial, avisoDescarga, rankingGeneral }: { inicial: CatalogoAfiliadas; avisoDescarga?: 'reintentar' | 'no-disponible'; rankingGeneral?: React.ReactNode }) {
+export default function AfiliadasCliente({ inicial, avisoDescarga, rankingGeneral, catalogoPersonal }: { inicial: CatalogoAfiliadas; avisoDescarga?: 'reintentar' | 'no-disponible'; rankingGeneral?: React.ReactNode; catalogoPersonal?: React.ReactNode }) {
   const [catalogo, setCatalogo] = useState(inicial), [busqueda, setBusqueda] = useState(''), [tipo, setTipo] = useState('todos'), [campana, setCampana] = useState('todas')
   const [cargando, setCargando] = useState(false), [error, setError] = useState(''), [resultadoCopia, setResultadoCopia] = useState<ResultadoCopia | null>(null)
   const [copiando, setCopiando] = useState<string | null>(null)
@@ -80,6 +80,7 @@ export default function AfiliadasCliente({ inicial, avisoDescarga, rankingGenera
       <nav aria-label="Secciones de Afiliadas" className="mb-6 flex flex-wrap gap-2"><Link href="/afiliadas/productos" className={boton}>Productos</Link><Link href="/afiliadas" aria-current="page" className={`${boton} !bg-[#294A38] !text-white`}>Recursos</Link></nav>
       <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-[10px] font-semibold uppercase tracking-[.22em] text-[#294A38]">Tu espacio de Afiliadas</p><h1 className="mt-2 text-4xl sm:text-5xl">Todo para salir a vender.</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-[#746A64]">Los mensajes de Flor, copies y materiales para acompañar tus próximas ventas.</p></div><button type="button" onClick={() => void actualizar()} disabled={cargando} aria-busy={cargando} className={boton}>{cargando ? 'Actualizando…' : 'Actualizar recursos'}</button></div>
       {rankingGeneral}
+      {catalogoPersonal}
       {mensajeDescarga && <p role="alert" data-download-notice={avisoDescarga} className="mt-5 break-words rounded-2xl border border-[#EC9BB6] bg-[#F4CAD8] p-4 text-sm leading-6 text-[#211C19]">{mensajeDescarga}</p>}
       {error && <p role="alert" className="mt-5 rounded-2xl border border-[#B01B30] bg-[#FFFDFA] p-4 text-sm leading-6">{error}</p>}
       {catalogo.estado === 'error' ? <section className="mt-5 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-6"><h2 className="text-xl font-semibold">No pudimos reunir tus recursos</h2><p role="alert" className="mt-3 text-sm leading-6 text-[#746A64]">{catalogo.mensaje}</p><button type="button" onClick={() => void actualizar()} disabled={cargando} className={`${boton} mt-4`}>Reintentar</button></section> : <>

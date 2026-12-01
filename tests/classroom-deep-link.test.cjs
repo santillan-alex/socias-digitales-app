@@ -37,6 +37,7 @@ function servidor({ user = { id: 'cuenta-ficticia' }, profile = perfil, falloPer
     '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => { calls.auth++; return { data: { user } } } }, from: table => { calls.tablas.push(table); return { select: () => ({ eq: () => ({ single: async () => ({ data: profile, error: falloPerfil ? {} : null }) }) }) } } }) },
     'next/navigation': { redirect: href => { throw new Error('redirect:' + href) } },
     '@/components/RankingGeneral': {RankingGeneralAlumna:()=>null},
+    '@/components/MiCatalogoPersonalLink': {default:()=>null},
     './ClassroomCliente': { default: Classroom }, './ClassroomRecovery': { default: Recovery },
     '@/lib/class-management': management,
     '@/lib/farmasi-class-groups-server': { leerGruposFarmasi: leerGrupos },

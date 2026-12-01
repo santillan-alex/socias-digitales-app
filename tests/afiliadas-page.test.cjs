@@ -9,6 +9,7 @@ function pagina({ auth = sesion, inicial = catalogo } = {}) {
     'next/link': { default: props => React.createElement('a', props) },
     'next/navigation': { redirect: href => { throw new Error('redirect:' + href) } },
     '@/components/RankingGeneral': {RankingGeneralAlumna:()=>null},
+    '@/components/MiCatalogoPersonalLink': {default:()=>null},
     './AfiliadasCliente': { default: Client },
     '@/lib/affiliate-hub-server': {
       autorizarAfiliadas: async () => { calls.push('auth'); return auth },
@@ -23,14 +24,14 @@ test('la página espera searchParams y solo pasa los dos códigos de aviso fijos
   for (const descarga of ['reintentar', 'no-disponible']) {
     const ui = pagina(), result = await ui.Page({ searchParams: Promise.resolve({ descarga }) })
     assert.equal(result.type, ui.Client); assert.equal(result.props.inicial, catalogo); assert.equal(result.props.avisoDescarga, descarga); assert.equal(result.props.rankingGeneral.props.compacto,true)
-    assert.deepEqual(ui.calls, ['auth', 'catalogo']); assert.ok(Object.keys(result.props).every(k => ['inicial', 'avisoDescarga', 'rankingGeneral'].includes(k)))
+    assert.deepEqual(ui.calls, ['auth', 'catalogo']); assert.ok(Object.keys(result.props).every(k => ['inicial', 'avisoDescarga', 'rankingGeneral','catalogoPersonal'].includes(k)))
   }
 })
 test('valores desconocidos, arrays y parámetros ajenos no se convierten en avisos ni se serializan al cliente', async () => {
   for (const descarga of [undefined, '', 'REINTENTAR', ' reintentar', 'reintentar ', 'no_disponible', 'constructor', '<script>dato-ajeno</script>', ['reintentar'], ['no-disponible'], ['reintentar', 'no-disponible']]) {
     const ui = pagina(), result = await ui.Page({ searchParams: Promise.resolve({ descarga, texto: 'dato-ajeno-no-renderizar', usuaria_id: 'otra-identidad' }) })
     assert.equal(result.type, ui.Client); assert.equal(result.props.avisoDescarga, undefined); assert.equal(result.props.inicial, catalogo)
-    assert.ok(Object.keys(result.props).every(k => ['inicial', 'avisoDescarga', 'rankingGeneral'].includes(k))); assert.ok(!JSON.stringify(result.props).includes('dato-ajeno')); assert.ok(!JSON.stringify(result.props).includes('otra-identidad'))
+    assert.ok(Object.keys(result.props).every(k => ['inicial', 'avisoDescarga', 'rankingGeneral','catalogoPersonal'].includes(k))); assert.ok(!JSON.stringify(result.props).includes('dato-ajeno')); assert.ok(!JSON.stringify(result.props).includes('otra-identidad'))
     assert.deepEqual(ui.calls, ['auth', 'catalogo'])
   }
   const ui = pagina(), result = await ui.Page({}); assert.equal(result.props.avisoDescarga, undefined); assert.equal(result.type, ui.Client)

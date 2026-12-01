@@ -10,6 +10,7 @@ import { permisoMiDia } from './my-day-server'
 import { leerAvisosSinLeer, type ResumenAvisos } from './unread-notices'
 import { leerAgendaParaPerfil, puedeEvaluarAgendaGratis } from './agenda-access-server'
 import { agendaV2Enabled } from './agenda-store'
+import { agendaAfiliadasHabilitada } from './module-access-settings-server'
 import type { StudentNavigationData } from './student-navigation'
 import { leerAccesoAfiliadas } from './affiliate-access-server'
 
@@ -48,7 +49,7 @@ export async function leerNavegacionAlumna(): Promise<StudentNavigationData | nu
     }
     const [resultados, metricas, miDia, resumen, encuentro] = await Promise.all([
       formacion ? permiso(() => permisoResultados(supabase, user.id)) : false, formacion ? permiso(() => permisoMetricas(supabase, user.id)) : false,
-      formacion ? permiso(() => permisoMiDia(supabase, user.id)) : false, avisos(), agendaGratis ? {hitos:agendaGratis.hitos,errorAgenda:false} : (formacion || (agendaV2Enabled() && farmasi)) ? agenda() : { hitos: [], errorAgenda: false },
+      formacion ? permiso(() => permisoMiDia(supabase, user.id)) : false, avisos(), agendaGratis ? {hitos:agendaGratis.hitos,errorAgenda:false} : (formacion || (agendaV2Enabled() && (farmasi || afiliadas.habilitada && agendaAfiliadasHabilitada()))) ? agenda() : { hitos: [], errorAgenda: false },
     ])
     return {
       nombre: typeof perfil.nombre === 'string' && perfil.nombre.trim() ? perfil.nombre.trim().split(/\s+/)[0] : 'Socia',

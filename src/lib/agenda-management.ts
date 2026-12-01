@@ -1,6 +1,6 @@
 import type { HitoAgenda } from './agenda'
 
-export const AUDIENCIAS_AGENDA = ['desafio', 'socia', 'farmasi', 'reto_diciembre', 'gratuito'] as const
+export const AUDIENCIAS_AGENDA = ['desafio', 'socia', 'farmasi', 'reto_diciembre', 'gratuito', 'afiliadas'] as const
 export type AudienciaAgenda = typeof AUDIENCIAS_AGENDA[number]
 export interface HitoEditable extends HitoAgenda {
   publicado: boolean

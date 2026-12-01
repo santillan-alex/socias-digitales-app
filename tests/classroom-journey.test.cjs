@@ -44,6 +44,7 @@ test('error de catálogo es recuperación explícita; una biblioteca realmente v
       '@/lib/supabase/server': { createClient: async () => client.db },
       'next/navigation': { redirect },
       '@/components/RankingGeneral': {RankingGeneralAlumna:()=>null},
+    '@/components/MiCatalogoPersonalLink': {default:()=>null},
     './ClassroomCliente': { default: catalogo },
       './ClassroomRecovery': { default: recovery },
       '@/lib/farmasi-class-groups-server': { leerGruposFarmasi: async () => [] },
