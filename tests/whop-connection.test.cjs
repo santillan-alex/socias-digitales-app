@@ -77,7 +77,9 @@ test('explicit same-origin bodyless POST only; page prefetch/unauthorized/query/
 })
 test('initial admin UI has no key input or automatic provider call',()=>{
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
- const Component=load('src/app/admin/afiliadas/productos/whop/WhopConexion.tsx',{'@/lib/whop-connection':domain,'@/lib/whop-catalog-probe':load('src/lib/whop-catalog-probe.ts',{'./whop-connection':domain})}).default
+ const catalog=load('src/lib/whop-catalog-probe.ts',{'./whop-connection':domain})
+ const affiliate=load('src/lib/whop-affiliate-pilot.ts',{'./whop-connection':domain,'./whop-catalog-probe':catalog})
+ const Component=load('src/app/admin/afiliadas/productos/whop/WhopConexion.tsx',{'@/lib/whop-connection':domain,'@/lib/whop-catalog-probe':catalog,'@/lib/whop-affiliate-pilot':affiliate}).default
  const html=render(React.createElement(Component))
- assert.match(html,/Verificar conexión con Whop/);assert.match(html,new RegExp(expected));assert.doesNotMatch(html,/input|fixture-secret|WHOP_API_KEY/)
+ assert.match(html,/Verificar conexión con Whop/);assert.match(html,new RegExp(expected));assert.doesNotMatch(html,/input|fixture-secret|WHOP_API_KEY|Comprobar afiliación/)
 })

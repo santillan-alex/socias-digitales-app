@@ -2,6 +2,7 @@
 import { useRef,useState } from 'react'
 import { esResultadoWhopConexion,WHOP_EXPECTED_BUSINESS,WHOP_CATALOG_NAME,type ResultadoWhopConexion } from '@/lib/whop-connection'
 import { esResultadoWhopProducto,WHOP_PILOT_PUBLIC_URL,type ResultadoWhopProducto } from '@/lib/whop-catalog-probe'
+import { esResultadoAfiliacion,type ResultadoAfiliacion } from '@/lib/whop-affiliate-pilot'
 const mensajes={
  verificado:'La clave identifica la cuenta MujerBlack y está activa. Esta verificación no confirma permisos de productos, afiliación, ventas ni pagos.',
  cuenta_distinta:'La clave identifica otra cuenta, no la de MujerBlack esperada para este catálogo. No se usa para productos.',
@@ -17,13 +18,18 @@ const productoMensajes={verificado:'Producto público y variante de pago único 
 export default function WhopConexion(){
  const [resultado,setResultado]=useState<ResultadoWhopConexion|null>(null),[ocupado,setOcupado]=useState(false),[error,setError]=useState(''),lock=useRef(false)
  const [producto,setProducto]=useState<ResultadoWhopProducto|null>(null)
+ const [afiliacion,setAfiliacion]=useState<ResultadoAfiliacion|null>(null)
+ async function verificarAfiliacion(){
+  if(lock.current)return;lock.current=true;setOcupado(true);setError('');setAfiliacion(null)
+  try{const response=await fetch('/api/admin/afiliadas/productos/whop/affiliate',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(25_000)});const body:unknown=await response.json();if(!response.ok||!esResultadoAfiliacion(body))throw Error();setAfiliacion(body)}catch{setError('No pudimos comprobar el programa de afiliación.')}finally{lock.current=false;setOcupado(false)}
+ }
  async function verificarProducto(){
   if(lock.current)return;lock.current=true;setOcupado(true);setError('');setProducto(null)
   try{const response=await fetch('/api/admin/afiliadas/productos/whop/pilot',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(25_000)});const body:unknown=await response.json();if(!response.ok||!esResultadoWhopProducto(body))throw Error();setProducto(body)}catch{setError('No pudimos comprobar la mochila desde este panel.')}finally{lock.current=false;setOcupado(false)}
  }
  async function verificar(){
   if(lock.current)return
-  lock.current=true;setOcupado(true);setError('');setResultado(null);setProducto(null)
+  lock.current=true;setOcupado(true);setError('');setResultado(null);setProducto(null);setAfiliacion(null)
   try{
    const response=await fetch('/api/admin/afiliadas/productos/whop/status',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(15_000)})
    const body:unknown=await response.json()
@@ -47,6 +53,7 @@ export default function WhopConexion(){
    <p className="mt-2 text-sm leading-6 text-[#655B56]">Consulta de lectura limitada al producto público de MujerBlack. No publica productos, crea enlaces de afiliadas ni registra ventas o comisiones.</p>
    <a href={WHOP_PILOT_PUBLIC_URL} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex text-sm text-[#294A38] underline">Ver publicación de Whop</a>
    <div><button type="button" onClick={verificarProducto} disabled={ocupado} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-medium text-white disabled:opacity-60">Consultar mochila</button></div>
+   <div className="mt-5 border-t border-[#E7DDD5] pt-4"><h3 className="text-sm font-medium">Programa de afiliación de la mochila</h3><p className="mt-2 text-sm text-[#655B56]">Consulta de configuración, sin cambiar porcentajes ni activar ventas.</p><button type="button" onClick={verificarAfiliacion} disabled={ocupado} className="mt-3 inline-flex min-h-11 items-center rounded-full border border-[#294A38] px-5 py-2 text-sm font-medium text-[#294A38] disabled:opacity-60">Comprobar afiliación</button>{afiliacion&&<div role={afiliacion.estado==='verificado'?'status':'alert'} className="mt-3 rounded-xl border border-[#E7DDD5] bg-[#F4EFEA] p-4 text-sm">{afiliacion.configuracion?<dl className="space-y-2">{(['global','miembros'] as const).map(k=>{const p=afiliacion.configuracion![k];return <div key={k}><dt className="font-medium">{k==='global'?'Afiliadas globales':'Afiliadas miembro'}</dt><dd>{p.estado==='enabled'?'Habilitado':p.estado==='disabled'?'Deshabilitado':'Sin informar'} · Comisión informada: {p.porcentaje===null?'Sin informar':p.porcentaje+'%'}</dd></div>})}</dl>:<p>No se pudo confirmar la configuración: {({cuenta_no_verificada:'Cuenta no verificada',producto_no_verificado:'Producto o configuración no verificados',no_autorizado:'Credencial no autorizada',sin_permiso:'Permisos insuficientes',limite:'Límite temporal',error:'Error de lectura'} as Record<string,string>)[afiliacion.estado]||'Sin comprobar'}.</p>}<p className="mt-3 text-xs text-[#655B56]">No confirma que una socia esté afiliada, su link, su comisión acreditada ni disponibilidad de retiro.</p></div>}</div>
    {producto&&<div role={producto.estado==='verificado'?'status':'alert'} className="mt-4 rounded-xl border border-[#E7DDD5] bg-[#F4EFEA] p-4 text-sm">
     <p className="font-medium">{productoMensajes[producto.estado]}</p>
     {producto.producto&&<dl className="mt-2 space-y-1 break-words text-[#655B56]"><div><dt className="inline">Producto: </dt><dd className="inline">{producto.producto.id}</dd></div>{producto.producto.varianteId&&<div><dt className="inline">Variante: </dt><dd className="inline">{producto.producto.varianteId}</dd></div>}{producto.producto.precio&&<div><dt className="inline">Precio inicial: </dt><dd className="inline">{producto.producto.precio.moneda} {producto.producto.precio.importe}</dd></div>}</dl>}
