@@ -24,7 +24,7 @@ export async function autorizarChequeoWhop(){
 function resultado(estado:EstadoWhopConexion,cuenta:IdentidadWhop|null=null):ResultadoWhopConexion{
  return {estado,cuenta,esperada:WHOP_EXPECTED_BUSINESS,consultadoEn:new Date().toISOString()}
 }
-async function leerAcotado(response:Response):Promise<unknown>{
+export async function leerAcotado(response:Response):Promise<unknown>{
  if(response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json'||Number(response.headers.get('content-length')||0)>MAX_BYTES){void response.body?.cancel().catch(()=>{});throw Error('respuesta')}
  const reader=response.body?.getReader()
  if(!reader)throw Error('respuesta')

@@ -6,7 +6,7 @@ function load(file,deps={}){
 const domain=load('src/lib/whop-connection.ts'),expected=domain.WHOP_EXPECTED_BUSINESS
 const key='fixture-secret-never-real-123456'
 const env={VERCEL_ENV:'production',WHOP_API_KEY:key}
-const account={id:expected,title:'Socias Digitales',route:'socias-digitales',status:'active'}
+const account={id:expected,title:'MujerBlack',route:'mujerblack',status:'active'}
 const json=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json',...headers}})
 const server=load('src/lib/whop-connection-server.ts',{'server-only':{},'./admin-auth':{autorizarAdmin:async()=>({error:{status:401}})},'./whop-connection':domain})
 test('exact documented production GET accounts/me, pinned version, secret header only; never forward fields or body',async()=>{
@@ -15,10 +15,10 @@ test('exact documented production GET accounts/me, pinned version, secret header
  const init=calls[0][1];assert.equal(init.method,'GET');assert.equal(init.redirect,'error');assert.equal(init.cache,'no-store')
  assert.deepEqual(init.headers,{Authorization:'Bearer '+key,'Api-Version-Date':'2026-11-04-1',Accept:'application/json'})
  assert.ok(init.signal instanceof AbortSignal)
- assert.equal(out.estado,'verificado');assert.deepEqual(out.cuenta,{id:expected,titulo:'Socias Digitales',ruta:'socias-digitales',estado:'active'})
+ assert.equal(out.estado,'verificado');assert.deepEqual(out.cuenta,{id:expected,titulo:'MujerBlack',ruta:'mujerblack',estado:'active'})
  assert.ok(domain.esResultadoWhopConexion(out));assert.doesNotMatch(JSON.stringify(out),/fixture-secret|token|balance|metadata/)
 })
-test('identity mismatch and inactive status are not successful Socias verification',async()=>{
+test('identity mismatch and inactive status are not successful catalog verification',async()=>{
  const mismatch=await server.comprobarConexionWhop(env,async()=>json({...account,id:'biz_OTRA123',title:'Otra cuenta'}))
  assert.equal(mismatch.estado,'cuenta_distinta');assert.equal(mismatch.cuenta.id,'biz_OTRA123');assert.ok(domain.esResultadoWhopConexion(mismatch))
  const inactive=await server.comprobarConexionWhop(env,async()=>json({...account,status:'suspended'}))
@@ -77,7 +77,7 @@ test('explicit same-origin bodyless POST only; page prefetch/unauthorized/query/
 })
 test('initial admin UI has no key input or automatic provider call',()=>{
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
- const Component=load('src/app/admin/afiliadas/productos/whop/WhopConexion.tsx',{'@/lib/whop-connection':domain}).default
+ const Component=load('src/app/admin/afiliadas/productos/whop/WhopConexion.tsx',{'@/lib/whop-connection':domain,'@/lib/whop-catalog-probe':load('src/lib/whop-catalog-probe.ts',{'./whop-connection':domain})}).default
  const html=render(React.createElement(Component))
  assert.match(html,/Verificar conexión con Whop/);assert.match(html,new RegExp(expected));assert.doesNotMatch(html,/input|fixture-secret|WHOP_API_KEY/)
 })

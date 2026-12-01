@@ -1,5 +1,7 @@
 /** Public business identifier; not a credential. No user-provided destination. */
-export const WHOP_EXPECTED_BUSINESS='biz_dALdWSBWEzTlds'
+// This connection belongs only to the physical-products catalog, not memberships.
+export const WHOP_EXPECTED_BUSINESS='biz_wCQ2aqZn3wJXuV'
+export const WHOP_CATALOG_NAME='MujerBlack'
 export const WHOP_ME_VERSION='2026-11-04-1'
 export const WHOP_ESTADOS=['verificado','cuenta_distinta','cuenta_no_activa','sin_configurar','entorno_no_verificado','no_autorizado','sin_permiso','limite','error'] as const
 export type EstadoWhopConexion=typeof WHOP_ESTADOS[number]
