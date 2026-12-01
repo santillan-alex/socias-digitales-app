@@ -47,3 +47,38 @@ test('Afiliadas calendar requires own explicit account grant, event tag, switch 
  const cal=logic.matrizModulos(full,true,true,true,true).modules.find(x=>x.id==='calendar');
  assert.equal(cal.audiences.afiliadas,true);assert.ok(cal.editableAudiences.includes('afiliadas'));assert.equal(dto.isModuleAccessMatrix(logic.matrizModulos(full,true,true,true,true)),true);
 });
+
+test('ranking matrix reflects independent general flag, active approved contexts only, never editable',()=>{
+ const expected={academy:true,desafio:true,reto_diciembre:true,farmasi:true,gratuito:false,afiliadas:true};
+ for(const enabled of [false,true])for(const v2 of [false,true])for(const reto of [false,true])for(const afiliadas of [false,true])for(const ranking of [false,true]){
+  const m=logic.matrizModulos(full,enabled,v2,reto,afiliadas,ranking),row=m.modules.find(x=>x.id==='ranking');
+  assert.equal(dto.isModuleAccessMatrix(m),true);
+  assert.equal(row.estado,ranking?'solo_lectura':'pendiente');
+  assert.deepEqual(row.audiences,ranking?expected:Object.fromEntries(Object.keys(expected).map(k=>[k,false])));
+  assert.deepEqual(row.editableAudiences,[]);
+  assert.match(row.label,/activos y aprobados/);
+ }
+ for(const audience of Object.keys(expected))assert.equal(logic.validarCambioModulo({version:2,moduleId:'ranking',audience,enabled:true}),null);
+});
+test('snapshot, calendar no-op and CAS readback share ranking flag independently of USD and calendar settings',async()=>{
+ const keys=['SOCIAS_MODULE_ACCESS_ENABLED','RETO_DICIEMBRE_ENABLED','SOCIAS_AGENDA_AFILIADAS_ENABLED','SOCIAS_RANKING_GENERAL_ENABLED','SOCIAS_RANKING_USD_ENABLED'];
+ const prev=keys.map(k=>process.env[k]);let current=null,reads=0,rpcs=0;
+ const db={from:(name)=>{assert.equal(name,'module_access_settings');reads++;return {select:()=>({eq:()=>({maybeSingle:async()=>({data:current,error:null})})})}},rpc:async(name,args)=>{assert.equal(name,'guardar_acceso_modulo_calendario');rpcs++;current={version:args.p_version+1,calendar_academy:args.p_habilitado,calendar_desafio:true,calendar_farmasi:true,calendar_reto_diciembre:false,calendar_gratuito:false};return {data:'saved',error:null}}};
+ const row=m=>m.modules.find(x=>x.id==='ranking');
+ try{
+  process.env.SOCIAS_MODULE_ACCESS_ENABLED='true';process.env.RETO_DICIEMBRE_ENABLED='false';process.env.SOCIAS_AGENDA_AFILIADAS_ENABLED='false';
+  const server=load('src/lib/module-access-settings-server.ts',{'./supabase/admin':{createAdminClient:()=>db},'./module-access-settings':logic,'./agenda-store':{agendaV2Enabled:()=>false}});
+  for(const ranking of [false,true])for(const usd of [false,true]){
+   process.env.SOCIAS_RANKING_GENERAL_ENABLED=String(ranking);process.env.SOCIAS_RANKING_USD_ENABLED=String(usd);
+   const initial=await server.snapshotModulos();const version=initial.version,enabled=initial.modules.find(x=>x.id==='calendar').audiences.academy;
+   const beforeReads=reads,beforeRpcs=rpcs;
+   const noop=await server.guardarCambioModulo(uid,{version,moduleId:'calendar',audience:'academy',enabled});
+   assert.deepEqual(row(noop),row(initial));assert.equal(reads,beforeReads+1);assert.equal(rpcs,beforeRpcs);
+   const changed=await server.guardarCambioModulo(uid,{version,moduleId:'calendar',audience:'academy',enabled:!enabled});
+   assert.deepEqual(row(changed),row(initial));assert.equal(row(changed).estado,ranking?'solo_lectura':'pendiente');assert.equal(row(changed).audiences.gratuito,false);
+   assert.equal(reads,beforeReads+3);assert.equal(rpcs,beforeRpcs+1);
+   await assert.rejects(server.guardarCambioModulo(uid,{version:changed.version,moduleId:'ranking',audience:'academy',enabled:false}),server.ModuloNoEditable);
+   assert.equal(reads,beforeReads+3);assert.equal(rpcs,beforeRpcs+1);
+  }
+ }finally{for(let i=0;i<keys.length;i++){if(prev[i]===undefined)delete process.env[keys[i]];else process.env[keys[i]]=prev[i]}}
+});

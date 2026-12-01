@@ -18,7 +18,10 @@ export async function leerConfiguracionModulos():Promise<ConfiguracionModulos>{
   if(!Number.isSafeInteger(v)||v<1||v>999_999_999||Object.values(calendario).some(x=>typeof x!=='boolean'))throw new Error('No pudimos comprobar la configuración de módulos.')
   return {version:v,calendario:calendario as ConfiguracionModulos['calendario']}
 }
-export async function snapshotModulos(){return matrizModulos(await leerConfiguracionModulos(),modulosAccesoHabilitado(),agendaV2Enabled(),process.env.RETO_DICIEMBRE_ENABLED==='true',agendaAfiliadasHabilitada())}
+function matrizActual(config:ConfiguracionModulos){
+  return matrizModulos(config,modulosAccesoHabilitado(),agendaV2Enabled(),process.env.RETO_DICIEMBRE_ENABLED==='true',agendaAfiliadasHabilitada(),process.env.SOCIAS_RANKING_GENERAL_ENABLED==='true')
+}
+export async function snapshotModulos(){return matrizActual(await leerConfiguracionModulos())}
 export class ConflictoModulo extends Error{}
 export class ModuloNoEditable extends Error{}
 export async function guardarCambioModulo(actor:string,cambio:ModuleAccessChange){
@@ -26,12 +29,12 @@ export async function guardarCambioModulo(actor:string,cambio:ModuleAccessChange
   const actual=await leerConfiguracionModulos()
   if(actual.version!==cambio.version)throw new ConflictoModulo('La configuración cambió. Actualizá antes de guardar.')
   const audiencia=cambio.audience as AudienciaCalendario
-  if(actual.calendario[audiencia]===cambio.enabled)return matrizModulos(actual,modulosAccesoHabilitado(),agendaV2Enabled(),process.env.RETO_DICIEMBRE_ENABLED==='true',agendaAfiliadasHabilitada())
+  if(actual.calendario[audiencia]===cambio.enabled)return matrizActual(actual)
   const {data,error}=await createAdminClient().rpc('guardar_acceso_modulo_calendario',{p_actor:actor,p_version:cambio.version,p_audiencia:audiencia,p_habilitado:cambio.enabled})
   if(error)throw new Error('No pudimos confirmar el guardado. Actualizá antes de reintentar.')
   if(data==='conflict')throw new ConflictoModulo('La configuración cambió. Actualizá antes de guardar.')
   if(data!=='saved')throw new ModuloNoEditable('Este permiso no se pudo modificar.')
   const guardado=await leerConfiguracionModulos()
   if(guardado.version!==cambio.version+1||guardado.calendario[audiencia]!==cambio.enabled)throw new ConflictoModulo('La configuración cambió mientras guardabas. Actualizá para comprobarla.')
-  return matrizModulos(guardado,modulosAccesoHabilitado(),agendaV2Enabled(),process.env.RETO_DICIEMBRE_ENABLED==='true',agendaAfiliadasHabilitada())
+  return matrizActual(guardado)
 }

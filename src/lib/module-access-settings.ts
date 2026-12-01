@@ -13,7 +13,7 @@ export function puedeEditarCalendario(audience:ModuleAccessAudience,habilitado:b
 export function calendarioEfectivo(config:ConfiguracionModulos,habilitado:boolean,v2:boolean,reto=true,afiliadas=false):PermisosCalendario {
   return {...config.calendario,farmasi:v2&&config.calendario.farmasi,reto_diciembre:habilitado&&v2&&reto&&config.calendario.reto_diciembre,gratuito:habilitado&&v2&&config.calendario.gratuito,afiliadas:habilitado&&v2&&afiliadas&&config.calendario.afiliadas}
 }
-export function matrizModulos(config:ConfiguracionModulos,habilitado:boolean,v2:boolean,reto:boolean,afiliadas=false):ModuleAccessMatrix {
+export function matrizModulos(config:ConfiguracionModulos,habilitado:boolean,v2:boolean,reto:boolean,afiliadas=false,ranking=false):ModuleAccessMatrix {
   const c=calendarioEfectivo(config,habilitado,v2,reto,afiliadas)
   const editableAudiences=AUDIENCIAS_CALENDARIO.filter(a=>puedeEditarCalendario(a,habilitado,v2,reto,afiliadas))
   return {version:config.version,modules:[
@@ -29,7 +29,7 @@ export function matrizModulos(config:ConfiguracionModulos,habilitado:boolean,v2:
     fija('checklist','Mi día',valores(null,false,false,false,false,null)),
     fija('community','Comunidad',valores(true,false,false,false,false,null)),
     fija('achievements','Mis logros',valores(true,false,false,false,false,null)),
-    fija('ranking','Ranking',valores(null,false,null,false,false,null),'pendiente'),
+    fija('ranking','Ranking · accesos activos y aprobados',valores(ranking,ranking,ranking,ranking,false,ranking),ranking?'solo_lectura':'pendiente'),
     fija('affiliate_resources','Recursos Afiliadas',valores(null,null,null,null,null,null)),
     fija('class_materials','Materiales de clases',valores(true,null,false,true,true,null)),
   ]}
