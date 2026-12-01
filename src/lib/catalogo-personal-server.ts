@@ -3,7 +3,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { createClient } from './supabase/server'
 import { createAdminClient } from './supabase/admin'
 import { esCuentaPrueba } from './test-accounts'
-import { aliasCatalogoPersonal,elegibleCatalogoPersonal,entradaAliasPersonal,proyectarCatalogoPersonal,urlCatalogoPersonal,type AliasPersonal,type CatalogoPersonalPublico,type EstadoMiCatalogo,type ProductoVersionadoPublico } from './catalogo-personal'
+import { aliasCatalogoPersonal,elegibleCatalogoPersonal,entradaAliasPersonal,proyectarCatalogoPersonal,type AliasPersonal,type CatalogoPersonalPublico,type EstadoMiCatalogo,type ProductoVersionadoPublico } from './catalogo-personal'
 import { proveedorCatalogoPersonalDisponible,resolverCatalogoPersonalVerificado } from './catalogo-personal-provider-server'
 import { CAMPOS_RETO_PRODUCTOS,pilotoRetoHabilitado } from './reto-catalogo-server'
 import { idReto,productoRetoPublico,RETO_MAX_PRODUCTOS,versionReto } from './reto-catalogo'
@@ -49,21 +49,23 @@ export async function leerMiCatalogoPersonal():Promise<EstadoMiCatalogo>{
   if(!catalogoPersonalHabilitado()||!s.confirmada){if(alias?.consentimiento)return {estado:'lista',elegible:false,alias,urlPropuesta:null};return {estado:!catalogoPersonalHabilitado()?'deshabilitado':'sin_confirmar'}}
   const elegible=await elegibilidad(s.db,s.id)
   if(elegible===null&&!alias?.consentimiento)return {estado:'error'}
-  return {estado:'lista',elegible:elegible===true,alias,urlPropuesta:alias?urlCatalogoPersonal(alias.alias,process.env.SOCIAS_CATALOGO_PUBLIC_ORIGIN):null}
+  return {estado:'lista',elegible:elegible===true,alias,urlPropuesta:null}
  }catch(e){unstable_rethrow(e);return {estado:catalogoPersonalHabilitado()?'error':'deshabilitado'}}
 }
 type ResultadoGuardado={status:number;alias?:AliasPersonal;mensaje?:string}
 export async function guardarMiAliasPersonal(input:unknown):Promise<ResultadoGuardado>{
  const entrada=entradaAliasPersonal(input)
  if(!entrada)return {status:400,mensaje:'Revisá el alias y la confirmación.'}
+ // Private preparation only: no new commercial publication authorization.
+ if(entrada.consentimiento)return {status:403,mensaje:'La autorización de publicación todavía no está disponible.'}
  const s=await sesion()
  if('estado' in s)return {status:s.estado==='sin_sesion'?401:s.estado==='sin_confirmar'?403:503,mensaje:'No pudimos comprobar tu acceso.'}
  try{
   const actual=await leerAlias(s)
   const retirar=actual!==null&&!entrada.consentimiento
-  if(!retirar&&(!catalogoPersonalHabilitado()||!s.confirmada))return {status:403,mensaje:'Tu acceso no permite reservar o publicar el catálogo.'}
+  if(!retirar&&(!catalogoPersonalHabilitado()||!s.confirmada))return {status:403,mensaje:'Tu acceso no permite reservar el alias.'}
   const elegible=retirar?false:await elegibilidad(s.db,s.id)
-  if(!retirar&&elegible!==true)return {status:elegible===null?503:403,mensaje:'Tu acceso todavía no permite reservar o publicar un catálogo.'}
+  if(!retirar&&elegible!==true)return {status:elegible===null?503:403,mensaje:'Tu acceso todavía no permite reservar un alias.'}
   if(actual&&actual.alias!==entrada.alias)return {status:409,mensaje:'El alias reservado no se puede cambiar.'}
   if((actual?.revision??null)!==entrada.esperado)return {status:409,mensaje:'La autorización cambió. Recargá y comprobá.'}
   if(actual&&actual.consentimiento===entrada.consentimiento)return {status:200,alias:actual}
@@ -102,7 +104,10 @@ export async function leerCatalogoPersonalPublico(alias:unknown):Promise<Catalog
 
 // Only this separate explicit gate allows display, never a commercial link.
 export const catalogoPersonalAdminHabilitado=()=>process.env.SOCIAS_CATALOGO_PERSONAL_ADMIN_HABILITADO==='true'
-export const muestraPersonalHabilitada=()=>catalogoPersonalHabilitado()&&process.env.SOCIAS_CATALOGO_PERSONAL_MUESTRA_HABILITADO==='true'
+// Keep this marker true after the separate migration even when display is disabled,
+// so existing showcase consent can still be withdrawn.
+const muestraSchemaLista=()=>process.env.SOCIAS_CATALOGO_PERSONAL_MUESTRA_SCHEMA_READY==='true'
+export const muestraPersonalHabilitada=()=>muestraSchemaLista()&&catalogoPersonalHabilitado()&&process.env.SOCIAS_CATALOGO_PERSONAL_MUESTRA_HABILITADO==='true'
 import { proyectarMuestraPersonal,entradaConsentimientoMuestra,type ConsentimientoMuestra,type CatalogoPersonalMuestra } from './catalogo-personal'
 const camposMuestra='owner_id,slug,muestra_publica,revision_muestra,version_consentimiento_muestra'
 function dtoMuestra(row:unknown,id:string):ConsentimientoMuestra|null{
@@ -114,6 +119,7 @@ function dtoMuestra(row:unknown,id:string):ConsentimientoMuestra|null{
 async function leerMuestra(s:Sesion){const r=await s.db.from('catalogo_personal_aliases').select(camposMuestra).eq('owner_id',s.id).maybeSingle();return r.error?null:dtoMuestra(r.data,s.id)}
 async function bienvenidaCompletaCatalogo(db:Db,id:string){const r=await db.from('bienvenida_perfiles').select('usuaria_id,completado_at').eq('usuaria_id',id).maybeSingle();return !r.error&&r.data?.usuaria_id===id&&typeof r.data.completado_at==='string'&&Number.isFinite(Date.parse(r.data.completado_at))}
 export async function leerMiMuestra():Promise<{muestra:ConsentimientoMuestra|null;elegible:boolean;habilitada:boolean}>{
+ if(!muestraSchemaLista())return {muestra:null,elegible:false,habilitada:false}
  const s=await sesion(),habilitada=muestraPersonalHabilitada()
  if('estado' in s)return {muestra:null,elegible:false,habilitada:false}
  try{
@@ -123,6 +129,7 @@ export async function leerMiMuestra():Promise<{muestra:ConsentimientoMuestra|nul
 }
 export async function guardarMiMuestra(input:unknown):Promise<{status:number;muestra?:ConsentimientoMuestra}>{
  const e=entradaConsentimientoMuestra(input);if(!e)return {status:400}
+ if(!muestraSchemaLista())return {status:403}
  const s=await sesion();if('estado' in s)return {status:s.estado==='sin_sesion'?401:503}
  try{
   const actual=await leerMuestra(s)

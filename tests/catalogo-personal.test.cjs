@@ -30,7 +30,7 @@ function server(opts={}){
  then(resolve){readProducts++;const rows=opts.archived&&readProducts>1?[]:[raw];return resolve({data:rows,count:rows.length,error:null})}};return q}
  const session={auth:{getUser:async()=>{calls.push(['auth']);return {data:{user},error:null}}},from:t=>query(t,false)}
  const admin={auth:{admin:{getUserById:async()=>({data:{user:opts.identityRevoked&&++identityReads>1?{...user,email_confirmed_at:null}:user},error:null})}},from:t=>query(t,true),rpc:async(name,p)=>{calls.push(['rpc',name,p]);if(opts.conflict)return {data:'conflicto',error:null};if(name==='guardar_muestra_catalogo_personal'){actual={...actual,muestra_publica:p.p_publica,version_consentimiento_muestra:3,revision_muestra:(actual?.revision_muestra??0)+1};return {data:'guardado',error:null}}actual={owner_id:owner,slug:p.p_alias,consentimiento_publico:p.p_consentimiento,revision:opts.wrongRevision?99:(actual?.revision??0)+1};return {data:'guardado',error:null}}}
- const api=load('src/lib/catalogo-personal-server.ts',{'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>session},'./supabase/admin':{createAdminClient:()=>admin},'./ranking-general':ranking,'./test-accounts':testAccounts,'./catalogo-personal':rules,'./reto-catalogo':reto,'./reto-catalogo-server':{CAMPOS_RETO_PRODUCTOS:'fixtures',pilotoRetoHabilitado:()=>opts.catalogEnabled!==false},'./catalogo-personal-provider-server':{proveedorCatalogoPersonalDisponible:()=>opts.provider===true,resolverCatalogoPersonalVerificado:async()=>opts.verified??null}},{process:{env:{SOCIAS_CATALOGO_PERSONAL_HABILITADO:opts.enabled===false?'false':'true',SOCIAS_CATALOGO_PERSONAL_MUESTRA_HABILITADO:opts.showcase===true?'true':'false'}}})
+ const api=load('src/lib/catalogo-personal-server.ts',{'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>session},'./supabase/admin':{createAdminClient:()=>admin},'./ranking-general':ranking,'./test-accounts':testAccounts,'./catalogo-personal':rules,'./reto-catalogo':reto,'./reto-catalogo-server':{CAMPOS_RETO_PRODUCTOS:'fixtures',pilotoRetoHabilitado:()=>opts.catalogEnabled!==false},'./catalogo-personal-provider-server':{proveedorCatalogoPersonalDisponible:()=>opts.provider===true,resolverCatalogoPersonalVerificado:async()=>opts.verified??null}},{process:{env:{SOCIAS_CATALOGO_PERSONAL_HABILITADO:opts.enabled===false?'false':'true',SOCIAS_CATALOGO_PERSONAL_MUESTRA_HABILITADO:opts.showcase===true?'true':'false',SOCIAS_CATALOGO_PERSONAL_MUESTRA_SCHEMA_READY:opts.showcaseSchema===false?'false':'true'}}})
  return {...api,calls}
 }
 test('disabled provider or feature never reads public aliases or provider; actual adapter hard-closed',async()=>{
@@ -38,14 +38,14 @@ test('disabled provider or feature never reads public aliases or provider; actua
  const adapter=load('src/lib/catalogo-personal-provider-server.ts',{'server-only':{}});assert.equal(adapter.proveedorCatalogoPersonalDisponible(),false);assert.equal(await adapter.resolverCatalogoPersonalVerificado(owner,[versionado]),null)
 })
 test('only eligible own confirmed session reserves, other IDs never supplied, no writes for denied',async()=>{
- const s=server();assert.deepEqual(await s.guardarMiAliasPersonal({alias:'maria',consentimiento:true,esperado:null}),{status:200,alias:{alias:'maria',consentimiento:true,revision:1}})
- assert.deepEqual(s.calls.find(x=>x[0]==='rpc'),['rpc','guardar_alias_catalogo_personal',{p_actor:owner,p_alias:'maria',p_consentimiento:true,p_esperado:null}])
- for(const o of [{user:null},{profile:{estado:'pausada'}},{profile:{rol:'admin'}},{profile:{tipo_usuario:'gratuito'},reto:'pendiente'},{profile:{tipo_usuario:'gratuito'},reto:'revocada'}]){const n=server(o);assert.notEqual((await n.guardarMiAliasPersonal({alias:'maria',consentimiento:true,esperado:null})).status,200);assert.ok(!n.calls.some(x=>x[0]==='rpc'))}
+ const s=server();assert.deepEqual(await s.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:null}),{status:200,alias:{alias:'maria',consentimiento:false,revision:1}})
+ assert.deepEqual(s.calls.find(x=>x[0]==='rpc'),['rpc','guardar_alias_catalogo_personal',{p_actor:owner,p_alias:'maria',p_consentimiento:false,p_esperado:null}])
+ for(const o of [{user:null},{profile:{estado:'pausada'}},{profile:{rol:'admin'}},{profile:{tipo_usuario:'gratuito'},reto:'pendiente'},{profile:{tipo_usuario:'gratuito'},reto:'revocada'}]){const n=server(o);assert.notEqual((await n.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:null})).status,200);assert.ok(!n.calls.some(x=>x[0]==='rpc'))}
 })
 test('withdrawal while paused permitted, no alias transfer, ambiguous response not success',async()=>{
  const actual={owner_id:owner,slug:'maria',consentimiento_publico:true,revision:1}
  const paused=server({actual,profile:{estado:'pausada'}});assert.equal((await paused.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:1})).status,200)
- assert.equal((await server({actual}).guardarMiAliasPersonal({alias:'otro',consentimiento:true,esperado:1})).status,409)
+ assert.equal((await server({actual}).guardarMiAliasPersonal({alias:'otro',consentimiento:false,esperado:1})).status,409)
  assert.equal((await server({actual,conflict:true}).guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:1})).status,409)
 })
 test('future mocked provider cannot leak withdrawn consent/archived product; exact current verified projection only',async()=>{
@@ -55,7 +55,7 @@ test('future mocked provider cannot leak withdrawn consent/archived product; exa
 })
 test('schema draft no direct mutability, tombstone, CAS, service-only RPC; private UI never shares URL',()=>{
  const sql=read('supabase/catalogo-personal-proposed.sql');assert.match(sql,/on delete set null/);assert.match(sql,/revoke all.*from public,anon,authenticated,service_role/);assert.match(sql,/security invoker/);assert.match(sql,/revision=p_esperado/);assert.doesNotMatch(sql,/security definer|grant.*to anon|grant (insert|update|delete).*to authenticated/)
- const view=read('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx');assert.match(view,/No compartas esta dirección todavía/);assert.doesNotMatch(view,/Comprar en Whop|clipboard/)
+ const view=read('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx');assert.match(view,/No se publica nada ahora/);assert.match(view,/guardado\.consentimiento\?'Retirar autorización anterior':'Alias reservado'/);assert.doesNotMatch(view,/Comprar en Whop|clipboard|app\.sociasdigitales\.com\/catalogo|Actualizar opciones de muestra|Tu alias público|type="checkbox"/)
 })
 
 test('revision CAS protects interrupted authorization; owner can withdraw while disabled or unconfirmed',async()=>{
@@ -98,3 +98,25 @@ test('status dashboard independent gate; no alias reads on closed member cards',
  for(const path of ['src/app/admin/afiliadas/productos/page.tsx','src/app/admin/afiliadas/productos/whop/page.tsx'])assert.match(read(path),/catalogoPersonalAdminHabilitado\(\)&&/)
  for(const path of ['src/app/inicio/page.tsx','src/app/reto-diciembre/RetoClassroom.tsx','src/app/classroom/page.tsx','src/app/afiliadas/page.tsx'])assert.match(read(path),/MiCatalogoPersonalLink/)
 })
+
+test('private alias only rejects commercial consent before session or DB, never emits links; schema-off showcase performs zero reads',async()=>{
+ const actual={owner_id:owner,slug:'mi-tienda',consentimiento_publico:false,revision:1};
+ const s=server({actual,showcase:true,showcaseSchema:false,provider:false});
+ assert.deepEqual(await s.leerMiMuestra(),{muestra:null,elegible:false,habilitada:false});assert.equal(s.calls.length,0);
+ assert.equal(await s.leerMuestraPersonalPublica('mi-tienda'),null);assert.equal(s.calls.length,0);
+ assert.equal((await s.guardarMiMuestra({publica:true,revision:1,consentVersion:3})).status,403);assert.equal(s.calls.length,0);
+ const privateDto=await s.leerMiCatalogoPersonal();assert.equal(privateDto.urlPropuesta,null);assert.equal(privateDto.alias.alias,'mi-tienda');
+ const before=s.calls.length;assert.equal((await s.guardarMiAliasPersonal({alias:'mi-tienda',consentimiento:true,esperado:1})).status,403);assert.equal(s.calls.length,before);
+ assert.equal(await s.leerCatalogoPersonalPublico('mi-tienda'),null);
+ const n=server({showcaseSchema:false,provider:false});assert.equal((await n.guardarMiAliasPersonal({alias:'mi-tienda',consentimiento:false,esperado:null})).status,200);
+ assert.equal((await n.leerMiCatalogoPersonal()).urlPropuesta,null);
+});
+test('showcase schema marker retains independent withdrawal when display gate disabled',async()=>{
+ const actual={owner_id:owner,slug:'mi-tienda',consentimiento_publico:true,revision:1,muestra_publica:true,revision_muestra:1,version_consentimiento_muestra:3};
+ const s=server({actual,showcase:false,showcaseSchema:true,profile:{estado:'pausada'}});
+ assert.deepEqual(await s.leerMiMuestra(),{muestra:{alias:'mi-tienda',publica:true,revision:1},elegible:false,habilitada:false});
+ assert.equal((await s.guardarMiMuestra({publica:false,revision:1,consentVersion:3})).status,200);
+ assert.equal(await s.leerMuestraPersonalPublica('mi-tienda'),null);
+});
+
+test('new reservation with publication consent true is denied before any session or database reads',async()=>{const s=server();assert.equal((await s.guardarMiAliasPersonal({alias:'mi-tienda',consentimiento:true,esperado:null})).status,403);assert.equal(s.calls.length,0);});
