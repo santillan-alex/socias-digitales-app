@@ -2,6 +2,7 @@
 export const ADMIN_SECTIONS = [
   { href: '/admin', label: 'Vista general', icon: 'inicio' },
   { href: '/admin/alumnas', label: 'Todas las alumnas', icon: 'solicitudes' },
+  { href: '/admin/solicitudes', label: 'Solicitudes de acceso', icon: 'solicitudes' },
   { href: '/admin/modulos-accesos', label: 'Gestión de módulos', icon: 'configuracion' },
   { href: '/admin/socias', label: 'Seguimiento de Socias', icon: 'calendario' },
   { href: '/admin/afiliadas', label: 'Afiliadas', icon: 'productos' },

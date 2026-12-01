@@ -70,7 +70,14 @@ function pageFixture({ user = { id: 'actor' }, role = 'admin', configured = true
       then: (resolve, reject) => Promise.resolve({ data: table === 'perfiles' ? profiles : [], error: profileFailure && table === 'perfiles' ? { code: 'failure' } : null }).then(resolve, reject),
     }; return q
   } }
+  const solicitudCalls = []
   const Page = load('src/app/admin/page.tsx', {
+    '@/lib/admin-solicitudes': load('src/lib/admin-solicitudes.ts'),
+    '@/lib/admin-solicitudes-server': { leerSolicitudesUnificadas: async (auth, filtro, pagina, soloContadores) => {
+      solicitudCalls.push([filtro,pagina,soloContadores]); assert.equal(auth.supabase,db); assert.equal(auth.user,user)
+      const group = total => ({estado:'lista',total,filas:[]})
+      return {farmasi:group(farmasiPending?1:0),'reto-diciembre':group(0),desafio:group(0)}
+    } },
     '@/lib/supabase/server': { createClient: async () => db },
     '@/lib/supabase/admin': { isAdminSupabaseConfigured: () => configured, createAdminClient: () => { calls.push('client'); return {} } },
     '@/lib/admin-team': { identidadesDeCuentas: async (_admin, ids) => { calls.push(ids); if (directoryError) throw new Error('fixture'); return new Map([['socia', { email: 'socia@ejemplo.test', email_confirmado: true, cuenta_encontrada: true }]]) } },
@@ -80,20 +87,20 @@ function pageFixture({ user = { id: 'actor' }, role = 'admin', configured = true
     '@/components/RankingGeneral': { RankingGeneralFlor: () => null },
     './AdminDashboard': { default: () => null }, './AdminRecovery': { default: () => null },
   }).default
-  return { Page, calls, writes }
+  return { Page, calls, writes, solicitudCalls }
 }
 test('solo administra quien tiene rol real: no consulta emails sin sesión, con rol alumna o ante fallo previo', async () => {
   for (const options of [{ user: null }, { role: 'alumna' }]) {
-    const f = pageFixture(options); await assert.rejects(() => f.Page(), /redirect:/); assert.equal(f.calls.length, 0)
+    const f = pageFixture(options); await assert.rejects(() => f.Page(), /redirect:/); assert.equal(f.calls.length, 0); assert.equal(f.solicitudCalls.length, 0)
   }
-  const f = pageFixture({ profileFailure: true }); await f.Page(); assert.equal(f.calls.length, 0)
+  const f = pageFixture({ profileFailure: true }); await f.Page(); assert.equal(f.calls.length, 0); assert.equal(f.solicitudCalls.length,0)
   const source = read('src/app/admin/page.tsx')
   assert.ok(source.indexOf("perfil?.rol !== 'admin'") < source.indexOf('identidadesDeCuentas(createAdminClient()'))
   assert.ok(!source.includes('user_metadata'))
 })
 test('serializa solo alumnas autorizadas, excluye admin/prueba y no cambia métricas al adjuntar identidad', async () => {
   const f = pageFixture(), element = await f.Page()
-  assert.deepEqual(f.calls, ['client', ['socia']])
+  assert.deepEqual(f.calls, ['client', ['socia']]); assert.deepEqual(f.solicitudCalls,[['todas',1,true]])
   assert.equal(element.props.alumnas.length, 1); assert.equal(element.props.alumnas[0].email, 'socia@ejemplo.test')
   assert.equal(element.props.alumnas[0].email_confirmado, true); assert.equal(element.props.errorDirectorio, false)
   assert.equal(element.props.stats.totalAlumnas, 1); assert.equal(element.props.stats.activas, 1); assert.equal(element.props.stats.solicitudesFarmasiPendientes, 0)

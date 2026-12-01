@@ -56,6 +56,10 @@ export default function InvitarCliente({ solicitudes, mostrarReto=false }: { sol
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#294A38]">Tu comunidad</p>
           <h1 className="mt-2 font-serif text-4xl font-semibold tracking-[-0.04em]">Invitaciones y Farmasi</h1>
         </header>
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-4 sm:p-5">
+          <div><h2 className="font-serif text-2xl">Solicitudes de acceso</h2><p className="mt-1 text-sm text-[#655B56]">Farmasi, Reto Diciembre y Desafío en una misma bandeja.</p></div>
+          <a href="/admin/solicitudes" className="inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-4 py-2 text-sm font-semibold text-white">Ver todas las solicitudes</a>
+        </section>
         <FarmasiSolicitudes solicitudes={solicitudes} />
         {mostrarReto&&<RetoRegistroLink mostrarGestion/>}
         <InvitationLinks />

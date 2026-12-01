@@ -11,7 +11,7 @@ function ui({ alumnas = [base], errorDirectorio = false, solicitudesFarmasiPendi
   const cells = []; let cursor = 0
   const hooks = { useState: initial => { const i = cursor++; if (!(i in cells)) cells[i] = initial; return [cells[i], value => { cells[i] = typeof value === 'function' ? value(cells[i]) : value }] }, useRef: initial => { const i = cursor++; if (!(i in cells)) cells[i] = { current: initial }; return cells[i] } }
   const Dashboard = load('src/app/admin/AdminDashboard.tsx', { react: hooks, './alumnas/FarmaciAccessControl': { default: ({ esSolicitud }) => require('react').createElement('div', null, esSolicitud ? 'Aceptar solicitud Farmasi' : 'Gestionar Farmasi') }, 'next/navigation': { useRouter: () => ({ refresh() {} }) }, '@/lib/supabase/client': { createClient: () => ({}) }, '@/lib/admin-profile-update': profileLogic, '@/lib/admin-usuarias': filters, '@/components/NavigationIcon': { default: () => null }, '@/components/AdminSectionMenu': { default: () => null }, '@/lib/admin-sections': { ADMIN_SECTIONS: [] } }).default
-  const render = () => { cursor = 0; return Dashboard({ alumnas, errorDirectorio, stats: { totalAlumnas: alumnas.length, activas: alumnas.length, solicitudesDesafioPendientes: 0, solicitudesFarmasiPendientes, fechaReferencia: Date.now() } }) }
+  const render = () => { cursor = 0; return Dashboard({ alumnas, errorDirectorio, stats: { totalAlumnas: alumnas.length, activas: alumnas.length, solicitudesDesafioPendientes: 0, solicitudesFarmasiPendientes, solicitudesRetoPendientes: 0, solicitudesRetoHabilitada: true, solicitudesTotal: solicitudesFarmasiPendientes, fechaReferencia: Date.now() } }) }
   function find(tree, predicate) { if (!tree || typeof tree !== 'object') return null; if (predicate(tree)) return tree; for (const child of [tree.props?.children].flat(Infinity)) { const r = find(child, predicate); if (r) return r } return null }
   const button = text => find(render(), n => n.type === 'button' && n.props.children === text)
   return { cells, render, find, button, html: () => require('react-dom/server').renderToStaticMarkup(render()) }
@@ -66,7 +66,7 @@ test('dashboard distingue Farmasi en ambas vistas y permite aprobar desde ficha 
   assert.match(view.html(), /aria-label="Ver Gratuitas: 0"/)
   assert.match(view.html(), /aria-label="Ver Farmasi pendientes: 1"/)
   assert.equal((view.html().match(/>Farmasi pendiente</g) || []).length, 2)
-  assert.match(view.html(), /href="\/admin\/invitar#solicitudes-farmasi"/)
+  assert.match(view.html(), /href="\/admin\/solicitudes\?tipo=farmasi"/)
   view.button('Ver ficha').props.onClick()
   const modal = view.html()
   assert.match(modal, /Aceptar solicitud Farmasi/)

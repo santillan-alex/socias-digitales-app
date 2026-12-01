@@ -7,6 +7,8 @@ import { FILTRO_CUENTAS_PRUEBA, esCuentaPrueba } from '@/lib/test-accounts'
 import { createAdminClient, isAdminSupabaseConfigured } from '@/lib/supabase/admin'
 import { identidadesDeCuentas, type IdentidadCuenta } from '@/lib/admin-team'
 import { leerSolicitudesFarmasi } from '@/lib/admin-student-directory-server'
+import { leerSolicitudesUnificadas } from '@/lib/admin-solicitudes-server'
+import { totalSolicitudes } from '@/lib/admin-solicitudes'
 
 export default async function AdminPage() {
   const supabase = await createClient()
@@ -41,6 +43,7 @@ export default async function AdminPage() {
   // Only read requests for the students already returned to this verified admin.
   // A failure is unknown, never proof that a particular student has no request.
   const solicitudesFarmasi = await leerSolicitudesFarmasi({ supabase, userId: user.id, admin: true }, alumnas.map(alumna => alumna.id))
+  const bandeja = await leerSolicitudesUnificadas({ supabase, user }, 'todas', 1, true)
   const stats = {
     fechaReferencia: hoy.getTime(),
     totalAlumnas: alumnas?.length ?? 0,
@@ -54,8 +57,11 @@ export default async function AdminPage() {
     afiliadasActivas: alumnas?.filter(a => a.rol === 'afiliada').length ?? 0,
     ventasMes: ventasAfiliadas?.length ?? 0,
     comisionesMes: ventasAfiliadas?.reduce((acc, v) => acc + Number(v.comision), 0) ?? 0,
-    solicitudesFarmasiPendientes: solicitudesFarmasi ? alumnas.filter(a => a.socias_farmaci_habilitada !== true && solicitudesFarmasi.has(a.id)).length : null,
-    solicitudesDesafioPendientes: alumnas?.filter(a => a.rol !== 'admin' && a.tipo_usuario === 'desafio' && a.desafio_socias_estado === 'pendiente' && !a.desafio_socias_habilitada).length ?? 0,
+    solicitudesFarmasiPendientes: bandeja.farmasi.total,
+    solicitudesDesafioPendientes: bandeja.desafio.total,
+    solicitudesRetoPendientes: bandeja['reto-diciembre'].total,
+    solicitudesRetoHabilitada: bandeja['reto-diciembre'].estado !== 'deshabilitado',
+    solicitudesTotal: totalSolicitudes(bandeja),
   }
 
   const retencion = stats.totalAlumnas > 0

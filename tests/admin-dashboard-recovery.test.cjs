@@ -3,9 +3,10 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
 function load(file, deps = {}) { const mod = { exports: {} }; new Function('require', 'module', 'exports', ts.transpileModule(read(file), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(name => name in deps ? deps[name] : require(name), mod, mod.exports); return mod.exports }
 const Recovery = load('src/app/admin/AdminRecovery.tsx').default
+const solicitudRules = load('src/lib/admin-solicitudes.ts')
 function Dashboard() { return null }
-function fixture({ user = { id: 'actor' }, role = 'admin', roleError = null, roleThrows = false, failure = null, throws = false, nullData = false, empty = false, farmasiPendiente = false, farmasiError = false } = {}) {
-  const calls = []
+function fixture({ user = { id: 'actor' }, role = 'admin', roleError = null, roleThrows = false, failure = null, throws = false, nullData = false, empty = false, farmasiPendiente = false, farmasiError = false, retoPendientes = 0, retoError = false } = {}) {
+  const calls = [], requestCalls = []
   const supabase = { auth: { getUser: async () => ({ data: { user } }) }, from: table => {
     let monthly = false
     const q = { select: () => q, eq: () => q, not: () => q, order: () => q, or: () => q, gte: () => { monthly = true; return q },
@@ -19,22 +20,29 @@ function fixture({ user = { id: 'actor' }, role = 'admin', roleError = null, rol
       },
     }; return q
   } }
-  const Page = load('src/app/admin/page.tsx', { '@/lib/supabase/server': { createClient: async () => supabase }, '@/lib/supabase/admin': { createAdminClient: () => ({}), isAdminSupabaseConfigured: () => true }, '@/lib/admin-team': { identidadesDeCuentas: async () => new Map() }, '@/lib/admin-student-directory-server': { leerSolicitudesFarmasi: async (_auth, ids) => farmasiError ? null : new Set(farmasiPendiente ? ids : []) }, 'next/navigation': { redirect: location => { throw new Error('redirect:' + location) } }, '@/components/RankingGeneral': { RankingGeneralFlor: () => null }, './AdminDashboard': { default: Dashboard }, './AdminRecovery': { default: Recovery }, '@/lib/test-accounts': { FILTRO_CUENTAS_PRUEBA: '(test)', esCuentaPrueba: () => false } }).default
-  return { Page, calls }
+  const Page = load('src/app/admin/page.tsx', {
+    '@/lib/admin-solicitudes': solicitudRules,
+    '@/lib/admin-solicitudes-server': { leerSolicitudesUnificadas: async (auth, filtro, pagina, soloContadores) => {
+      requestCalls.push({ auth, filtro, pagina, soloContadores })
+      assert.equal(auth.supabase, supabase); assert.equal(auth.user, user)
+      assert.deepEqual([filtro, pagina, soloContadores], ['todas', 1, true])
+      const group = (count, error=false) => ({ estado:error?'error':'lista', total:error?null:count, filas:[] })
+      return { farmasi: group(farmasiPendiente?1:0, farmasiError), 'reto-diciembre':group(retoPendientes,retoError), desafio:group(0) }
+    } }, '@/lib/supabase/server': { createClient: async () => supabase }, '@/lib/supabase/admin': { createAdminClient: () => ({}), isAdminSupabaseConfigured: () => true }, '@/lib/admin-team': { identidadesDeCuentas: async () => new Map() }, '@/lib/admin-student-directory-server': { leerSolicitudesFarmasi: async (_auth, ids) => farmasiError ? null : new Set(farmasiPendiente ? ids : []) }, 'next/navigation': { redirect: location => { throw new Error('redirect:' + location) } }, '@/components/RankingGeneral': { RankingGeneralFlor: () => null }, './AdminDashboard': { default: Dashboard }, './AdminRecovery': { default: Recovery }, '@/lib/test-accounts': { FILTRO_CUENTAS_PRUEBA: '(test)', esCuentaPrueba: () => false } }).default
+  return { Page, calls, requestCalls }
 }
 test('un error de alumnas o cifras nunca aparece como vacío o cero; usa recuperación explícita', async () => {
   for (const failure of ['perfiles', 'pagosMes', 'pagosHistoricos', 'ventas_afiliadas']) {
     for (const options of [{ failure }, { failure, nullData: true }, { failure, throws: true }]) {
       const f = fixture(options), node = await f.Page()
-      assert.equal(node.type, Recovery); assert.equal(f.calls.length, 4)
+      assert.equal(node.type, Recovery); assert.equal(f.calls.length, 4); assert.equal(f.requestCalls.length, 0)
       assert.equal(node.props.alumnas, undefined); assert.equal(node.props.stats, undefined)
     }
   }
 })
 test('fallo de verificación admin no manda al perfil ni expone datos; sin sesión o rol se redirige', async () => {
-  for (const options of [{ roleError: {} }, { roleThrows: true }]) { const f = fixture(options); assert.equal((await f.Page()).type, Recovery); assert.equal(f.calls.length, 0) }
-  await assert.rejects(() => fixture({ user: null }).Page(), /redirect:\/login/)
-  await assert.rejects(() => fixture({ role: 'alumna' }).Page(), /redirect:\/perfil/)
+  for (const options of [{ roleError: {} }, { roleThrows: true }]) { const f = fixture(options); assert.equal((await f.Page()).type, Recovery); assert.equal(f.calls.length, 0); assert.equal(f.requestCalls.length, 0) }
+  for (const [options, destino] of [[{ user:null }, /redirect:\/login/], [{ role:'alumna' }, /redirect:\/perfil/]]) { const f=fixture(options); await assert.rejects(() => f.Page(), destino); assert.equal(f.requestCalls.length,0) }
 })
 test('lecturas correctas preservan indicadores y un vacío real puede mostrar ceros', async () => {
   const lleno = await fixture().Page(); assert.equal(lleno.type, Dashboard); assert.equal(lleno.props.alumnas.length, 1); assert.equal(lleno.props.stats.mrr, 20); assert.equal(lleno.props.stats.ventasMes, 1)
@@ -54,4 +62,13 @@ test('panel raíz vincula solicitudes Farmasi al listado autorizado y no confund
   const desconocido = await fixture({ farmasiError: true }).Page()
   assert.equal(desconocido.props.alumnas[0].socias_farmasi_pendiente, null)
   assert.equal(desconocido.props.stats.solicitudesFarmasiPendientes, null)
+  assert.equal(desconocido.props.stats.solicitudesTotal, null)
+  const fueraDirectorio = await fixture({ empty: true, retoPendientes: 3 }).Page()
+  assert.equal(fueraDirectorio.props.alumnas.length, 0)
+  assert.equal(fueraDirectorio.props.stats.solicitudesRetoPendientes, 3)
+  assert.equal(fueraDirectorio.props.stats.solicitudesTotal, 3)
+  const falloReto = await fixture({ retoError:true }).Page()
+  assert.equal(falloReto.props.stats.solicitudesRetoPendientes, null)
+  assert.equal(falloReto.props.stats.solicitudesTotal, null)
+  assert.equal(falloReto.props.stats.solicitudesFarmasiPendientes, 0)
 })

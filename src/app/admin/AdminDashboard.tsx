@@ -43,8 +43,11 @@ interface Stats {
   ventasMes: number
   comisionesMes: number
   retencion: number
-  solicitudesDesafioPendientes: number
+  solicitudesDesafioPendientes: number | null
   solicitudesFarmasiPendientes: number | null
+  solicitudesRetoPendientes: number | null
+  solicitudesRetoHabilitada: boolean
+  solicitudesTotal: number | null
   fechaReferencia: number
 }
 
@@ -202,8 +205,8 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
             {[
               { label: 'Usuarias', value: stats.totalAlumnas, note: `+${stats.nuevasMes} este mes`, tone: 'bg-[#F4CAD8] border-transparent' },
               { label: 'Alumnas activas', value: stats.activas, note: `${activasPct}% del total`, tone: 'bg-[#EC9BB6] border-transparent' },
-              { label: 'Solicitudes Desafío', value: stats.solicitudesDesafioPendientes, note: 'Desafío Socias', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/desafio' },
-              { label: 'Solicitudes Farmasi', value: stats.solicitudesFarmasiPendientes, note: stats.solicitudesFarmasiPendientes == null ? 'Sin comprobar' : 'Pendientes de revisión', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/invitar#solicitudes-farmasi' },
+              { label: 'Solicitudes de acceso', value: stats.solicitudesTotal, note: stats.solicitudesTotal == null ? 'Sin comprobar' : 'Todas las inscripciones pendientes', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/solicitudes' },
+              { label: 'Reto Diciembre', value: stats.solicitudesRetoPendientes, note: !stats.solicitudesRetoHabilitada ? 'No habilitado' : stats.solicitudesRetoPendientes == null ? 'Sin comprobar' : 'Solicitudes pendientes', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/solicitudes?tipo=reto-diciembre' },
               { label: 'Ventas del mes', value: stats.ventasMes, note: 'Registradas en la plataforma', tone: 'bg-[#294A38] text-white border-transparent' },
             ].map(kpi => {
               const contenido = <><p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-65">{kpi.label}</p><p className="mt-3 font-impact text-4xl font-semibold tracking-[-0.04em]">{kpi.value ?? '—'}</p><p className="mt-2 text-xs font-medium opacity-65">{kpi.note}</p></>
@@ -228,8 +231,8 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
               <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#294A38]"/><span className="text-xs font-semibold">Activas</span></div><p className="mt-2 font-impact text-2xl font-semibold">{stats.activas}</p></div><div className="rounded-xl bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#EC9BB6]"/><span className="text-xs font-semibold">Otras</span></div><p className="mt-2 font-impact text-2xl font-semibold">{Math.max(stats.totalAlumnas - stats.activas, 0)}</p></div></div>
             </article>
             <article className="rounded-[24px] bg-[#F4CAD8] p-5 sm:p-6">
-              <div className="flex items-start justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#746a64]">Requieren atención</p><p className="mt-2 font-impact text-4xl font-semibold">{stats.solicitudesFarmasiPendientes == null ? '—' : inactivasMes + stats.solicitudesDesafioPendientes + stats.solicitudesFarmasiPendientes}</p></div><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FAF7F3] text-[#294A38]" aria-hidden="true">!</span></div>
-              <div className="mt-5 space-y-2 text-sm"><a href="/admin/desafio" className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Desafío</span><strong className="font-impact">{stats.solicitudesDesafioPendientes}</strong></a><a href="/admin/invitar#solicitudes-farmasi" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Farmasi</span><strong className="font-impact">{stats.solicitudesFarmasiPendientes ?? 'Sin comprobar'}</strong></a><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Sin ingreso reciente</span><strong className="font-impact">{inactivasMes}</strong></div><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Perfil por completar</span><strong className="font-impact">{perfilesIncompletos}</strong></div></div>
+              <div className="flex items-start justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#746a64]">Requieren atención</p><p className="mt-2 font-impact text-4xl font-semibold">{stats.solicitudesTotal == null ? '—' : inactivasMes + stats.solicitudesTotal}</p></div><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FAF7F3] text-[#294A38]" aria-hidden="true">!</span></div>
+              <div className="mt-5 space-y-2 text-sm"><a href="/admin/solicitudes?tipo=desafio" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Desafío</span><strong className="font-impact">{stats.solicitudesDesafioPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes?tipo=farmasi" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Farmasi</span><strong className="font-impact">{stats.solicitudesFarmasiPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes?tipo=reto-diciembre" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Reto Diciembre</span><strong className="font-impact">{!stats.solicitudesRetoHabilitada ? 'No habilitado' : stats.solicitudesRetoPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline">Ver todas las solicitudes</a><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Sin ingreso reciente</span><strong className="font-impact">{inactivasMes}</strong></div><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Perfil por completar</span><strong className="font-impact">{perfilesIncompletos}</strong></div></div>
             </article>
           </section>
 
