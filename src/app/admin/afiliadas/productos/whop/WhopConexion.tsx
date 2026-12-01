@@ -1,0 +1,39 @@
+'use client'
+import { useRef,useState } from 'react'
+import { esResultadoWhopConexion,WHOP_EXPECTED_BUSINESS,type ResultadoWhopConexion } from '@/lib/whop-connection'
+const mensajes={
+ verificado:'La clave identifica la cuenta esperada y está activa. Esta verificación no confirma permisos de productos, afiliación, ventas ni pagos.',
+ cuenta_distinta:'La clave identifica otra cuenta, no la de Socias Digitales esperada. No se considera conectada a Socias.',
+ cuenta_no_activa:'La clave identifica la cuenta esperada, pero Whop no la informó como activa.',
+ sin_configurar:'La clave de servidor no está disponible en este despliegue.',
+ entorno_no_verificado:'No se pudo comprobar el entorno de producción. No hicimos una consulta a Whop.',
+ no_autorizado:'Whop no autorizó la credencial. Revisá la clave o su entorno.',
+ sin_permiso:'Whop no permitió consultar la cuenta. Revisá el alcance de la credencial.',
+ limite:'Whop limitó las consultas temporalmente. Volvé a intentar más tarde.',
+ error:'No pudimos comprobar la identidad de la cuenta. No se guardó ninguna conexión.',
+} as const
+export default function WhopConexion(){
+ const [resultado,setResultado]=useState<ResultadoWhopConexion|null>(null),[ocupado,setOcupado]=useState(false),[error,setError]=useState(''),lock=useRef(false)
+ async function verificar(){
+  if(lock.current)return
+  lock.current=true;setOcupado(true);setError('');setResultado(null)
+  try{
+   const response=await fetch('/api/admin/afiliadas/productos/whop/status',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(15_000)})
+   const body:unknown=await response.json()
+   if(!response.ok||!esResultadoWhopConexion(body))throw Error('No pudimos comprobar la conexión desde este panel. Volvé a intentar.')
+   setResultado(body)
+  }catch{setError('No pudimos comprobar la conexión desde este panel. Volvé a intentar.')}
+  finally{lock.current=false;setOcupado(false)}
+ }
+ return <section aria-label="Conexión de Whop" className="mt-6 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7">
+  <p className="text-sm leading-6 text-[#655B56]">Verificá la identidad de la cuenta con la clave de servidor. Es una única consulta de lectura. No crea productos, cobros, afiliaciones ni sincronizaciones.</p>
+  <p className="mt-3 text-xs text-[#655B56]">Cuenta esperada: <span className="break-all font-medium">{WHOP_EXPECTED_BUSINESS}</span></p>
+  <button type="button" onClick={verificar} disabled={ocupado} className="mt-5 inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-medium text-white disabled:opacity-60">{ocupado?'Comprobando…':'Verificar conexión con Whop'}</button>
+  {error&&<p role="alert" className="mt-4 rounded-xl bg-[#F4CAD8] p-4 text-sm">{error}</p>}
+  {resultado&&<div role={resultado.estado==='verificado'?'status':'alert'} className="mt-5 rounded-xl border border-[#E7DDD5] bg-[#F4EFEA] p-4 text-sm">
+   <p className="font-medium">{mensajes[resultado.estado]}</p>
+   {resultado.cuenta&&<dl className="mt-3 space-y-1 text-[#655B56]"><div><dt className="inline">Cuenta informada: </dt><dd className="inline break-all font-medium">{resultado.cuenta.id}</dd></div>{resultado.cuenta.titulo&&<div><dt className="inline">Nombre: </dt><dd className="inline break-words">{resultado.cuenta.titulo}</dd></div>}<div><dt className="inline">Estado de la cuenta: </dt><dd className="inline">{resultado.cuenta.estado}</dd></div></dl>}
+   <p className="mt-3 text-xs text-[#655B56]">Consulta: {new Date(resultado.consultadoEn).toLocaleString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'})} ART</p>
+  </div>}
+ </section>
+}
