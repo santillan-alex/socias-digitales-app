@@ -6,8 +6,8 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  return <main data-platform-role="member" className="min-h-dvh bg-[#F4EFEA] px-5 pb-28 pt-7 text-[#211C19] sm:px-8">
  <div className="mx-auto max-w-4xl"><div className="flex flex-wrap items-center justify-between gap-3"><Link href={exclusivo?"/perfil":"/inicio"} className="inline-flex min-h-11 items-center text-sm text-[#294A38]">← {exclusivo?"Mi perfil":"Mi inicio"}</Link><Link href="/catalogo" className="inline-flex min-h-11 items-center text-sm font-medium text-[#294A38] underline underline-offset-4">Catálogo de diciembre</Link></div>
  <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-[#294A38]">Socias Reto Diciembre</p>
- <h1 className="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">Reto Diciembre.</h1>
- <p className="mt-3 max-w-xl text-sm leading-6 text-[#655B56]">Tu espacio de clases exclusivas de esta edición. Flor va a publicar las clases acá.</p>
+ <h1 className="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">¡Bienvenida al Reto Diciembre!</h1>
+ <p className="mt-3 max-w-xl text-sm leading-6 text-[#655B56]">Este es tu espacio para aprender, crecer y avanzar junto a la comunidad. Acá vas a encontrar las clases que Flor publique para esta edición.</p>
  <RankingGeneralAlumna/>
  {calendario}
  {error?<p role="alert" className="mt-7 rounded-2xl bg-white p-5 text-sm">No pudimos cargar las clases. <Link href="/reto-diciembre" className="font-medium underline">Reintentar</Link></p>:

@@ -8,7 +8,7 @@ import { permisoResultados } from './results-server'
 import { permisoMetricas } from './metrics-server'
 import { permisoMiDia } from './my-day-server'
 import { leerAvisosSinLeer, type ResumenAvisos } from './unread-notices'
-import { leerAgendaParaPerfil } from './agenda-access-server'
+import { leerAgendaParaPerfil, puedeEvaluarAgendaGratis } from './agenda-access-server'
 import { agendaV2Enabled } from './agenda-store'
 import type { StudentNavigationData } from './student-navigation'
 import { leerAccesoAfiliadas } from './affiliate-access-server'
@@ -27,7 +27,12 @@ export async function leerNavegacionAlumna(): Promise<StudentNavigationData | nu
     const formacion = acceso.formacion
     const farmasi = acceso.farmasi
     const afiliadas = await leerAccesoAfiliadas(supabase, user.id, perfil)
-    if (!formacion && !afiliadas.habilitada && !farmasi) return null
+    const soloGratis = !formacion && !afiliadas.habilitada && !farmasi
+    if (soloGratis && (afiliadas.error || !puedeEvaluarAgendaGratis(user,perfil))) return null
+    // Don't replace the existing layouts of excluded free candidates (including
+    // Reto-only and pending Farmasi users) or query their other shell services.
+    const agendaGratis = soloGratis ? await leerAgendaParaPerfil(supabase,user,perfil,true) : null
+    if (soloGratis && !agendaGratis?.habilitada) return null
 
     const permiso = async (lectura: () => Promise<{ permitido: boolean; error?: boolean; admin?: boolean }>) => {
       try { const acceso = await lectura(); return acceso.permitido === true && !acceso.error && !acceso.admin }
@@ -43,7 +48,7 @@ export async function leerNavegacionAlumna(): Promise<StudentNavigationData | nu
     }
     const [resultados, metricas, miDia, resumen, encuentro] = await Promise.all([
       formacion ? permiso(() => permisoResultados(supabase, user.id)) : false, formacion ? permiso(() => permisoMetricas(supabase, user.id)) : false,
-      formacion ? permiso(() => permisoMiDia(supabase, user.id)) : false, avisos(), (formacion || (agendaV2Enabled() && farmasi)) ? agenda() : { hitos: [], errorAgenda: false },
+      formacion ? permiso(() => permisoMiDia(supabase, user.id)) : false, avisos(), agendaGratis ? {hitos:agendaGratis.hitos,errorAgenda:false} : (formacion || (agendaV2Enabled() && farmasi)) ? agenda() : { hitos: [], errorAgenda: false },
     ])
     return {
       nombre: typeof perfil.nombre === 'string' && perfil.nombre.trim() ? perfil.nombre.trim().split(/\s+/)[0] : 'Socia',

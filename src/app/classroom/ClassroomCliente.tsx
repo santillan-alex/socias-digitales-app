@@ -49,6 +49,7 @@ interface Props {
   errorProgreso?: boolean
   claseInicialId?: string | null
   avisoClaseInicial?: string | null
+  rankingGeneral?: React.ReactNode
 }
 
 function Icon({ name, className = 'h-5 w-5' }: { name: 'play' | 'arrow' | 'book' | 'lock'; className?: string }) {
@@ -59,7 +60,7 @@ function Icon({ name, className = 'h-5 w-5' }: { name: 'play' | 'arrow' | 'book'
   return <svg {...props}><path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v12H8.5A3.5 3.5 0 0 0 5 23V4.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M5 4.5v15A3.5 3.5 0 0 1 8.5 16H19" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg>
 }
 
-export default function ClassroomCliente({ clases, esAdmin, perfil, espacioFarmasi = false, submodulosFarmasi, ofertaSocias, progresoInicial = [], errorProgreso = false, claseInicialId = null, avisoClaseInicial = null }: Props) {
+export default function ClassroomCliente({ clases, esAdmin, perfil, espacioFarmasi = false, submodulosFarmasi, ofertaSocias, progresoInicial = [], errorProgreso = false, claseInicialId = null, avisoClaseInicial = null, rankingGeneral }: Props) {
   const [claseAbierta, setClaseAbierta] = useState<Clase | null>(null)
   const [videoSeguroUrl, setVideoSeguroUrl] = useState<string | null>(null)
   const [cargandoVideo, setCargandoVideo] = useState<string | null>(null)
@@ -188,6 +189,7 @@ export default function ClassroomCliente({ clases, esAdmin, perfil, espacioFarma
         </nav>}
         {avisoEnlace && <p role="status" className="mt-5 rounded-2xl border border-[#E7DDD5] bg-[#FAF7F3] p-4 text-sm leading-6 text-[#746A64]">{avisoEnlace}</p>}
         {errorProgreso && <p role="alert" className="mt-5 rounded-2xl border border-[#EC9BB6] bg-[#FAF7F3] p-4 text-sm">No pudimos cargar tu progreso. Recargá para retomarlo; las clases siguen disponibles.</p>}
+        {espacioFarmasi&&rankingGeneral}
         {!espacioFarmasi && mostrarUpgrade && clasesBiblioteca.length > 0 && <div className="mt-7 flex flex-wrap items-center justify-between gap-3"><h2 className="font-impact text-xl font-semibold">Tu biblioteca</h2><span className="rounded-full border border-[#E7DDD5] bg-[#FAF7F3] px-3 py-2 text-xs font-medium text-[#294A38]">Incluido en tu acceso</span></div>}
         {continuar && <section className="mt-6 flex flex-col gap-4 rounded-[22px] border border-[#EC9BB6] bg-[#F4CAD8] p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-[.17em] text-[#294A38]">Continuar viendo</p><h2 className="mt-2 break-words text-lg font-semibold [overflow-wrap:anywhere]">{continuar.clase.titulo}</h2><p className="mt-1 break-words text-xs text-[#746A64] [overflow-wrap:anywhere]">{ubicacionClase(continuar.clase.modulo).programa} · Desde {tiempoClase(continuar.progreso.posicion_seg)}</p></div>

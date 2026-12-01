@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import ClassroomCliente from './ClassroomCliente'
+import { RankingGeneralAlumna } from '@/components/RankingGeneral'
 import { leerCatalogoClases } from '@/lib/class-catalog'
 import { leerProgresoClases } from '@/lib/class-progress-server'
 import type { ProgresoClase } from '@/lib/class-progress'
@@ -73,6 +74,7 @@ export default async function ClassroomPage(props: {
 
   return (
     <ClassroomCliente
+      rankingGeneral={espacioFarmasi&&perfil.rol!=='admin'?<RankingGeneralAlumna compacto/>:undefined}
       espacioFarmasi={espacioFarmasi}
       submodulosFarmasi={await submodulosFarmasi}
       clases={clasesParaVista}

@@ -36,6 +36,7 @@ function servidor({ user = { id: 'cuenta-ficticia' }, profile = perfil, falloPer
       '@/lib/class-access-server': { resolverRetoSolo: async () => retoSolo },
     '@/lib/supabase/server': { createClient: async () => ({ auth: { getUser: async () => { calls.auth++; return { data: { user } } } }, from: table => { calls.tablas.push(table); return { select: () => ({ eq: () => ({ single: async () => ({ data: profile, error: falloPerfil ? {} : null }) }) }) } } }) },
     'next/navigation': { redirect: href => { throw new Error('redirect:' + href) } },
+    '@/components/RankingGeneral': {RankingGeneralAlumna:()=>null},
     './ClassroomCliente': { default: Classroom }, './ClassroomRecovery': { default: Recovery },
     '@/lib/class-management': management,
     '@/lib/farmasi-class-groups-server': { leerGruposFarmasi: leerGrupos },
@@ -248,3 +249,10 @@ test('Reto-only resolves protected membership before opening any legacy catalogu
   assert.equal(view.calls.catalogo, 0);
   assert.equal(view.calls.progreso, 0);
 });
+test('Farmasi direct classroom receives private compact ranking shortcut; ordinary library unaffected',async()=>{
+ const authorized=servidor({profile:{...perfil,tipo_usuario:'gratuito',socias_farmaci_habilitada:true}})
+ const farmasi=await authorized.page({searchParams:Promise.resolve({espacio:'farmasi'})})
+ assert.equal(farmasi.props.rankingGeneral.props.compacto,true)
+ const ordinary=await authorized.page({searchParams:Promise.resolve({})})
+ assert.equal(ordinary.props.rankingGeneral,undefined)
+})

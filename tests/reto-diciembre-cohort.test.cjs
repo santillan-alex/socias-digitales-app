@@ -182,3 +182,11 @@ test('temporary automatic enrollment error retains explicit idempotent retry and
  const retry=f.button(failed,'Volver a comprobar mi inscripción');assert.ok(retry);await retry.props.onClick();await f.settle()
  assert.equal(f.calls.length,2);assert.match(f.html(f.render()),/Tu solicitud está pendiente/)
 })
+
+test('approved Reto classroom welcomes the cohort and retains the normal survey and registration routing',()=>{
+ const classroom=read('src/app/reto-diciembre/RetoClassroom.tsx'),page=read('src/app/reto-diciembre/page.tsx')
+ assert.match(classroom,/¡Bienvenida al Reto Diciembre!/)
+ assert.match(classroom,/RankingGeneralAlumna/)
+ assert.match(page,/estado==='encuesta'\)redirect\('\/bienvenida'\)/)
+ assert.match(page,/estado==='sin_sesion'\)redirect\(DESTINO_INGRESO_RETO_DICIEMBRE\)/)
+})

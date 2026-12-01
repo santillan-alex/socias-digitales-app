@@ -29,8 +29,8 @@ test('read-only verified ledger points exact, ties, duplicate or invalid records
  assert.equal(rules.filasRankingGeneral(perfiles,[...accesos,accesos[0]],reto,totals),null)
  assert.equal(rules.filasRankingGeneral(perfiles,accesos,[...reto,{usuaria_id:id(6),estado:'pendiente'}],totals),null)
 })
-function server({enabled=true,user={id:id(1)},own=perfiles[0],ownAccess=null,ownReto=null,policy={points_per_usd_hundredths:100},totalRows=totals,partial=false,serviceError=false,ownError=false}={}){
- const calls=[];const rows={perfiles,accesos_afiliadas:accesos,reto_diciembre_membresias:reto,ranking_december_policy:policy,ranking_december_totals:totalRows}
+function server({enabled=true,usdEnabled=false,user={id:id(1)},own=perfiles[0],ownAccess=null,ownReto=null,policy={points_per_usd_hundredths:100},totalRows=totals,partial=false,serviceError=false,ownError=false}={}){
+ const calls=[];const rows={perfiles,accesos_afiliadas:accesos,reto_diciembre_membresias:reto,ranking_december_policy:policy,ranking_december_totals:totalRows,ranking_usd_totals:totalRows}
  function query(table,service){
   const q={select(columns){calls.push([service?'svc':'session',table,columns]);return q},eq(){return q},neq(){return q},not(){return q},order(){return q},limit(){return q},
    maybeSingle:async()=>({data:service?rows[table]:({perfiles:own,accesos_afiliadas:ownAccess,reto_diciembre_membresias:ownReto}[table]),error:!service&&ownError}),
@@ -38,8 +38,8 @@ function server({enabled=true,user={id:id(1)},own=perfiles[0],ownAccess=null,own
   return q
  }
  const fake=load('src/lib/ranking-general-server.ts',{
- 'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user}})},from:t=>query(t,false)})},'./supabase/admin':{isAdminSupabaseConfigured:()=>true,createAdminClient:()=>({from:t=>query(t,true),rpc:t=>{calls.push(['rpc',t]);return query(t,true)}})},'./ranking-general':rules,'./test-accounts':testAccounts
- },{process:{env:{SOCIAS_RANKING_GENERAL_ENABLED:enabled?'true':'false'}}})
+ 'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user}})},from:t=>query(t,false)})},'./supabase/admin':{isAdminSupabaseConfigured:()=>true,createAdminClient:()=>({from:t=>query(t,true),rpc:t=>{calls.push(['rpc',t]);return query(t,true)}})},'./ranking-general':rules,'./test-accounts':testAccounts,'./ranking-usd':{rankingUsdHabilitado:v=>v==='true'}
+ },{process:{env:{SOCIAS_RANKING_GENERAL_ENABLED:enabled?'true':'false',SOCIAS_RANKING_USD_ENABLED:usdEnabled?'true':'false'}}})
  return{...fake,calls}
 }
 test('student receives own projection only, never peer IDs/names or evidence, legacy currency/commissions not queried',async()=>{
@@ -66,9 +66,29 @@ test('SSR student only private score/position, honest empty; Flor top and full l
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
  const {RankingGeneralAlumna,RankingGeneralFlor}=load('src/components/RankingGeneral.tsx',{
  'next/link':{default:props=>React.createElement('a',props)},'@/lib/ranking-general':rules,
- '@/lib/ranking-general-server':{leerRankingGeneralPropio:async()=>({estado:'listo',puntos:'0',posicion:null}),leerRankingGeneralFlor:async()=>({estado:'listo',filas:rules.filasRankingGeneral(perfiles,accesos,reto,totals)})}
+ '@/lib/ranking-usd':{RANKING_USD_COBERTURA:'Nueva fuente'},'./RankingUsdComisiones':{default:()=>null},'@/lib/ranking-general-server':{usarFuenteRankingUsd:()=>false,leerRankingGeneralPropio:async()=>({estado:'listo',puntos:'0',posicion:null}),leerRankingGeneralFlor:async()=>({estado:'listo',filas:rules.filasRankingGeneral(perfiles,accesos,reto,totals)})}
  })
  const own=render(await RankingGeneralAlumna());assert.match(own,/Mis puntos/);assert.match(own,/Mi posición/);assert.match(own,/Todavía no tenés actividad puntuada/);assert.doesNotMatch(own,/Afiliada [1-5]/)
  const top=render(await RankingGeneralFlor({}));assert.match(top,/Top afiliadas/);assert.match(top,/Afiliada 1/);assert.doesNotMatch(top,/Afiliada 4/);assert.match(top,/href="\/admin\/ranking-general"/)
  const list=render(await RankingGeneralFlor({completo:true}));for(let i=1;i<=5;i++)assert.match(list,new RegExp('Afiliada '+i));assert.match(list,/Sin actividad/)
+})
+
+test('explicit USD source uses only verified new ledger, never combines December or asks for old policy',async()=>{
+ const f=server({usdEnabled:true,policy:null,totalRows:[{owner_id:id(1),points:'2550'}]})
+ assert.deepEqual(await f.leerRankingGeneralPropio(),{estado:'listo',puntos:'2550',posicion:1})
+ const calls=JSON.stringify(f.calls)
+ assert.match(calls,/ranking_usd_totals/);assert.doesNotMatch(calls,/ranking_december_(totals|policy)/)
+ assert.equal(rules.formatearPuntosGeneral('2550'),'25,5')
+})
+test('USD dashboard exposes own sale intake and compact shortcuts; Flor top stays free of review controls until full list',async()=>{
+ const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
+ const {RankingGeneralAlumna,RankingGeneralFlor}=load('src/components/RankingGeneral.tsx',{
+ 'next/link':{default:props=>React.createElement('a',props)},'@/lib/ranking-general':rules,'@/lib/ranking-usd':{RANKING_USD_COBERTURA:'Comisiones individuales verificadas en USD · 1 USD = 1 punto'},
+ './RankingUsdComisiones':{default:({admin=false})=>React.createElement('div',{'data-intake':admin?'flor':'alumna'})},
+ '@/lib/ranking-general-server':{usarFuenteRankingUsd:()=>true,leerRankingGeneralPropio:async()=>({estado:'listo',puntos:'2550',posicion:1}),leerRankingGeneralFlor:async()=>({estado:'listo',filas:rules.filasRankingGeneral(perfiles,accesos,reto,totals)})}
+ })
+ const own=render(await RankingGeneralAlumna());assert.match(own,/1 USD = 1 punto/);assert.match(own,/25,5/);assert.match(own,/data-intake="alumna"/);assert.doesNotMatch(own,/edición de diciembre/i)
+ const compact=render(await RankingGeneralAlumna({compacto:true}));assert.match(compact,/href="\/inicio#mi-ranking"/);assert.doesNotMatch(compact,/data-intake/)
+ const top=render(await RankingGeneralFlor({}));assert.match(top,/Top afiliadas/);assert.doesNotMatch(top,/data-intake/)
+ const full=render(await RankingGeneralFlor({completo:true}));assert.match(full,/data-intake="flor"/)
 })

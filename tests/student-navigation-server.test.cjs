@@ -24,7 +24,7 @@ const achievements = load('src/lib/achievements.ts', { './class-management': loa
 const profile = { id: 'propia', nombre: '  Socia   Apellido ', rol: 'alumna', tipo_usuario: 'socia', estado: 'activa', desafio_socias_habilitada: false }
 const notices = { cantidad: 3, ultimoTitulo: 'Próximo encuentro', errorCarga: false }
 const event = { id: 'proximo-encuentro', titulo: 'Clase publicada', fecha: '2026-10-28T19:30:00-03:00', enlace: null, accion: 'Entrar a la clase' }
-function reader({ perfil = profile, user = { id: 'propia' }, authError = null, profileError = null, failure = '', resultados = { permitido: true }, metricas = { permitido: false }, miDia = { permitido: true }, hitos = [event], avisos = notices, dynamicFailure = null, afiliadas = { habilitada: false, error: false } } = {}) {
+function reader({ perfil = profile, user = { id: 'propia' }, authError = null, profileError = null, failure = '', resultados = { permitido: true }, metricas = { permitido: false }, miDia = { permitido: true }, hitos = [event], avisos = notices, dynamicFailure = null, afiliadas = { habilitada: false, error: false }, agendaGratis = false, agendaGratisHabilitada = false } = {}) {
   const calls = [], selection = []
   const call = async (name, value) => {
     calls.push(name)
@@ -63,7 +63,7 @@ function reader({ perfil = profile, user = { id: 'propia' }, authError = null, p
     './affiliate-access-server': { leerAccesoAfiliadas: async (client, id, p) => { assert.equal(client, db); assert.equal(id, 'propia'); assert.equal(p, perfil); return call('afiliadas', afiliadas) } },
     './unread-notices': { leerAvisosSinLeer: permission('avisos', avisos) },
     './agenda-store': { agendaV2Enabled:()=>true, leerAgendaVisible: () => call('agenda', { hitos: [{ ...event, publicado: true, audiencias: ['socia'] }] }) },
-    './agenda-access-server': { leerAgendaParaPerfil: async (client,u,p) => { assert.equal(client,db);assert.equal(u,user);assert.equal(p,perfil);await call('agenda',{});calls.push('filtrar-agenda'); return {habilitada:true,hitos} } },
+    './agenda-access-server': { puedeEvaluarAgendaGratis:()=>agendaGratis, leerAgendaParaPerfil: async (client,u,p,soloGratis) => { assert.equal(client,db);assert.equal(u,user);assert.equal(p,perfil);await call('agenda',{});calls.push('filtrar-agenda'); return {habilitada:soloGratis?agendaGratisHabilitada:true,hitos} } },
   })
   return { ...api, calls, selection }
 }
@@ -250,3 +250,19 @@ test('todas las secciones de alumna reutilizan el layout sin duplicar el marco e
   assert.ok(!fs.existsSync(path.join(__dirname, '../src/app/clases/materiales/layout.tsx')))
   assert.ok(!read('src/app/layout.tsx').includes('StudentSectionLayout'))
 })
+
+test('eligible authenticated Gratis uses authoritative agenda once, preserving absence of formation and tools',async()=>{
+  const view=reader({perfil:{...profile,tipo_usuario:'gratuito'},agendaGratis:true,agendaGratisHabilitada:true});
+  const result=await view.leerNavegacionAlumna();
+  assert.equal(result.formacion,false);assert.equal(result.farmasi,false);assert.equal(result.afiliadas,false);
+  assert.deepEqual(result.herramientas,{resultados:false,metricas:false,miDia:false,logros:false});
+  assert.deepEqual(result.hitos,[event]);assert.equal(result.errorAgenda,false);
+  assert.deepEqual(view.calls,['cliente','auth','perfil','afiliadas','agenda','filtrar-agenda','avisos']);
+});
+test('ineligible or uncertain Gratis preserves original layout and avoids new shell service calls',async()=>{
+  for(const options of [{agendaGratis:true},{agendaGratis:true,failure:'agenda'},{agendaGratis:true,afiliadas:{habilitada:false,error:true}}]){
+    const view=reader({perfil:{...profile,tipo_usuario:'gratuito'},...options});
+    assert.equal(await view.leerNavegacionAlumna(),null);
+    assert.ok(!view.calls.includes('avisos'));assert.ok(!view.calls.includes('resultados'));
+  }
+});
