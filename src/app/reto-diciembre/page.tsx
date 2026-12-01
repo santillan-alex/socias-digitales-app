@@ -6,6 +6,7 @@ import {leerAccesoAfiliadas} from '@/lib/affiliate-access-server'
 import {DESTINO_INGRESO_RETO_DICIEMBRE} from '@/lib/farmasi-registration'
 import SolicitarReto from '../registro/reto-diciembre/SolicitarReto'
 import RetoClassroom from './RetoClassroom'
+import RetoPendingDashboard from './RetoPendingDashboard'
 import {leerAgendaParaPerfil} from '@/lib/agenda-access-server'
 import AgendaSegmento from '@/components/AgendaSegmento'
 export const metadata={title:'Reto Diciembre · Socias Digitales',robots:{index:false,follow:false}}
@@ -13,6 +14,7 @@ export default async function RetoPage(){
  const {estado,usuariaId}=await estadoRetoDiciembre()
  if(estado==='sin_sesion')redirect(DESTINO_INGRESO_RETO_DICIEMBRE)
  if(estado==='encuesta')redirect('/bienvenida')
+ if(estado==='pendiente'&&usuariaId)return <RetoPendingDashboard/>
  if(estado!=='aprobada'||!usuariaId)return <SolicitarReto inicial={estado}/>
  const supabase=await createClient()
  const {data:clases,error}=await supabase.from('reto_diciembre_clases').select('id,titulo,descripcion,orden,activo').eq('activo',true).order('orden').order('id')

@@ -89,14 +89,14 @@ test('entry pages route normal users back to survey, review or approved classroo
   '../page':{default:()=>React.createElement('div',null,'FORMULARIO NORMAL')},
   './SolicitarReto':{default:({inicial,autoSolicitar})=>React.createElement('div',{'data-auto':String(autoSolicitar===true)},inicial)}
  }
- for(const [estado,expect] of [['sin_sesion','FORMULARIO NORMAL'],['pendiente','pendiente'],['deshabilitado','deshabilitado']]){
+ for(const [estado,expect] of [['sin_sesion','FORMULARIO NORMAL'],['deshabilitado','deshabilitado']]){
   const page=load('src/app/registro/reto-diciembre/page.tsx',{...common,'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado})}})
   assert.match(renderToStaticMarkup(await page.default()),new RegExp(expect))
   assert.doesNotMatch(renderToStaticMarkup(await page.default()),/data-auto="true"/)
  }
  const auto=load('src/app/registro/reto-diciembre/page.tsx',{...common,'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado:'sin_solicitud'})}})
  assert.match(renderToStaticMarkup(await auto.default()),/data-auto="true"/)
- for(const [estado,destino] of [['encuesta','/bienvenida?despues=reto-diciembre'],['aprobada','/reto-diciembre']]){
+ for(const [estado,destino] of [['encuesta','/bienvenida?despues=reto-diciembre'],['pendiente','/reto-diciembre'],['aprobada','/reto-diciembre']]){
   const page=load('src/app/registro/reto-diciembre/page.tsx',{...common,'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado})}})
   await assert.rejects(page.default(),err=>err.message==='redirect:'+destino)
  }
@@ -111,6 +111,7 @@ test('entry pages route normal users back to survey, review or approved classroo
   '@/lib/reto-diciembre-segment':{esPerfilBaseReto:p=>p?.tipo_usuario==='gratuito'},
   '@/lib/affiliate-access-server':{leerAccesoAfiliadas:async()=>({habilitada:false,error:false})},
   '../registro/reto-diciembre/SolicitarReto':common['./SolicitarReto'],
+  './RetoPendingDashboard':{default:()=>React.createElement('div',null,'dashboard pendiente')},
   './RetoClassroom':{default:({clases})=>React.createElement('div',null,clases[0].titulo)}
  })
  assert.match(renderToStaticMarkup(await classroom.default()),/pendiente/)
@@ -166,7 +167,7 @@ test('explicit authenticated intake submits automatically once, including duplic
  fixture.effects[0]();fixture.effects[0]();await fixture.settle()
  assert.deepEqual(fixture.calls,[{url:'/api/reto-diciembre/solicitud',method:'POST',credentials:'same-origin'}])
  const pending=fixture.render();fixture.effects[0]();await fixture.settle()
- assert.equal(fixture.calls.length,1);assert.match(fixture.html(pending),/Tu solicitud está pendiente/);assert.match(fixture.html(pending),/href="\/perfil"/);assert.doesNotMatch(fixture.html(pending),/href="\/inicio"/)
+ assert.equal(fixture.calls.length,1);assert.deepEqual(fixture.redirects,['/reto-diciembre']);assert.doesNotMatch(fixture.html(pending),/href="\/inicio"/)
 })
 test('classroom status never auto-enrolls, pending/revoked/survey/confirmation never write',async()=>{
  const aula=solicitudUi({inicial:'sin_solicitud'});const tree=aula.render();aula.effects[0]();await aula.settle()
@@ -180,7 +181,7 @@ test('temporary automatic enrollment error retains explicit idempotent retry and
  f.render();f.effects[0]();await f.settle()
  const failed=f.render(),html=f.html(failed);assert.match(html,/role="alert"/);assert.match(html,/Volver a comprobar mi inscripción/);assert.doesNotMatch(html,/Tu solicitud está pendiente/)
  const retry=f.button(failed,'Volver a comprobar mi inscripción');assert.ok(retry);await retry.props.onClick();await f.settle()
- assert.equal(f.calls.length,2);assert.match(f.html(f.render()),/Tu solicitud está pendiente/)
+ assert.equal(f.calls.length,2);assert.deepEqual(f.redirects,['/reto-diciembre'])
 })
 
 test('approved Reto classroom welcomes the cohort and retains the normal survey and registration routing',()=>{
@@ -189,4 +190,19 @@ test('approved Reto classroom welcomes the cohort and retains the normal survey 
  assert.match(classroom,/RankingGeneralAlumna/)
  assert.match(page,/estado==='encuesta'\)redirect\('\/bienvenida'\)/)
  assert.match(page,/estado==='sin_sesion'\)redirect\(DESTINO_INGRESO_RETO_DICIEMBRE\)/)
+})
+
+test('pending membership renders read-only dashboard preview with no module links or media',()=>{
+ const React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+ const mod=load('src/app/reto-diciembre/RetoPendingDashboard.tsx',{
+  'next/link':{default:({children,...props})=>React.createElement('a',props,children)},
+  '@/components/NavigationIcon':{default:()=>React.createElement('svg')},
+  '@/lib/modules':load('src/lib/modules.ts')
+ })
+ const html=renderToStaticMarkup(React.createElement(mod.default))
+ assert.match(html,/¡Bienvenida al Reto Diciembre!/);assert.match(html,/Solicitud recibida · Pendiente/)
+ for(const label of ['Clases del Reto','Calendario','Materiales','Estrategia','Afiliadas','Ranking','Socias Digitales Academy'])assert.match(html,new RegExp(label))
+ const targets=[...html.matchAll(/<a[^>]*href="([^"]+)"/g)].map(x=>x[1]);assert.deepEqual(targets,['/perfil','/reto-diciembre'])
+ assert.equal((html.match(/>Bloqueado</g)||[]).length,28)
+ assert.doesNotMatch(html,/<video|<iframe|\.mp4|https:\/\//i)
 })

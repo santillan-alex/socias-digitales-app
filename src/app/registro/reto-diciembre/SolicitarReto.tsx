@@ -23,7 +23,7 @@ export default function SolicitarReto({inicial,autoSolicitar=false}:{inicial:Est
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000)
   try{const res=await fetch('/api/reto-diciembre/solicitud',{method:'POST',credentials:'same-origin',signal:controller.signal});const data=await res.json()
    if(!res.ok||!['pendiente','aprobada','revocada'].includes(data.estado))throw new Error(data.error||'No pudimos comprobar la inscripción.')
-   if(data.estado==='aprobada'){window.location.replace(RUTA_RETO_DICIEMBRE);return}
+   if(data.estado==='aprobada'||data.estado==='pendiente'){window.location.replace(RUTA_RETO_DICIEMBRE);return}
    setEstado(data.estado)
   }catch(e){setError(e instanceof Error&&e.name!=='AbortError'?e.message:'No pudimos confirmar tu inscripción. Volvé a comprobar el estado.')}finally{clearTimeout(timer);lock.current=false;setBusy(false)}
  },[])
