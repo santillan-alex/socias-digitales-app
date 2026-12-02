@@ -18,7 +18,7 @@ test('unknown affiliation remains closed without mounting protected class player
  assert.match(result,/Disponible al vincular tu cuenta/);assert.match(result,/lessonInactive/)
 })
 test('all unverified provider states keep lessons closed and show their real status',()=>{
- const copy={sin_conectar:'Activá tu espacio de ventas',pendiente:'Tu afiliación está pendiente en Whop',verificando:'Estamos comprobando tu afiliación',error:'No pudimos comprobar tu afiliación'}
+ const copy={sin_conectar:'Activá tu espacio de ventas',pendiente:'Completá tu vinculación',verificando:'Estamos comprobando tu afiliación',error:'No pudimos comprobar tu afiliación'}
  for(const [estado,label]of Object.entries(copy)){
   const result=html({onboarding:{estado},negocio:{facturacionUSD:999,comisionUSD:333,puntos:999}})
   assert.ok(result.includes(label),estado);assert.doesNotMatch(result,/data-private-player|\$\s*999|\$\s*333|¡Meta alcanzada!|aprobación de Flor/)

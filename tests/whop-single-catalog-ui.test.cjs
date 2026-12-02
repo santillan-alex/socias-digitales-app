@@ -219,3 +219,12 @@ test('public catalog consent remains informative and does not imply Whop approva
  const html=renderToStaticMarkup(React.createElement(Component,{inicial:{alias:'maria',publica:false,revision:1},elegible:true,habilitada:true,enlacesHabilitados:true}))
  assert.match(html,/esperá la aprobación de Flor/);assert.match(html,/catálogo informativo, sin atribución comercial/);assert.doesNotMatch(html,/Whop está aprobado|comisiones garantizadas/)
 })
+
+test('first automatic activation reveals the already consented catalog only after confirmed success',async()=>{
+ const ui=owner({initial:null,automatic:true,whopConnected:true,initialVerified:false,catalogoUrl:'/catalogo/maria'},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:2,binding:{code:'fixture-A1'}},diagnostic:'connection_verified'})})})
+ assert.doesNotMatch(text(ui.render()),/Ver mi catálogo|Copiar enlace/)
+ all(ui.render()).find(node=>node.type==='input'&&node.props.type==='text').props.onChange({target:{value:native}})
+ all(ui.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}})
+ all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle()
+ assert.match(text(ui.render()),/Vinculación verificada/);assert.equal(control(ui.render(),'Ver mi catálogo').props.href,'/catalogo/maria')
+})

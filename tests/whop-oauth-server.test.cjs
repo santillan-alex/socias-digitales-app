@@ -124,3 +124,13 @@ test('migration has server-only RLS, unique identities, bounded state and a rest
  assert.equal((sql.match(/enable row level security/g)||[]).length,2);assert.match(sql,/unique \(issuer,client_id,whop_user_id\)/);assert.match(sql,/expires_at=created_at\+interval '10 minutes'/);assert.match(sql,/delete returning/i);assert.match(sql,/security definer set search_path=''/);assert.match(sql,/s\.id=p_session and s\.user_id=p_owner/);assert.match(sql,/s\.not_after>statement_timestamp\(\)/)
  assert.match(sql,/revoke all on function public\.whop_oauth_session_is_active\(uuid,uuid\) from public,anon,authenticated,service_role/);assert.match(sql,/grant execute on function public\.whop_oauth_session_is_active\(uuid,uuid\) to service_role/);assert.doesNotMatch(sql,/create policy|grant[^;]+to (?:anon|authenticated)|access_token\s+text|refresh_token\s+text/i)
 })
+
+test('callback tolerates one bounded opaque Whop tracking parameter without trusting, persisting or forwarding it',async()=>{
+ const opaque='synthetic.opaque/+-_=!'.repeat(9).slice(0,178);assert.equal(opaque.length,178)
+ const f=fixture({cohort:'pendiente'}),state=await f.start(),url=new URL(f.callbackRequest(state).url);url.searchParams.set('_swuid',opaque)
+ const result=await f.api.completarConexionWhop(new Request(url),env,f.transport)
+ assert.equal(result.status,303);assert.equal(f.data.state,null);assert.equal(f.data.identity.whop_user_id,whopId);assert.equal(f.setting.cohort,'pendiente')
+ assert.equal(JSON.stringify(f.data.writes).includes(opaque),false);assert.equal(JSON.stringify(f.data.providerCalls).includes(opaque),false);assert.equal(JSON.stringify(result).includes(opaque),false)
+ for(const value of ['', 'x'.repeat(513),'non-ascii-ñ','control\nvalue','two words']){const bad=fixture(),state=await bad.start(),url=new URL(bad.callbackRequest(state).url);url.searchParams.set('_swuid',value);assert.equal((await bad.api.completarConexionWhop(new Request(url),env,bad.transport)).status,400);assert.equal(bad.data.providerCalls.length,0);assert.ok(bad.data.state)}
+ for(const variant of ['duplicate','unknown','state']){const bad=fixture(),state=await bad.start(),url=new URL(bad.callbackRequest(state).url);url.searchParams.set('_swuid',opaque);if(variant==='duplicate')url.searchParams.append('_swuid','second');if(variant==='unknown')url.searchParams.set('unrecognized','x');if(variant==='state')url.searchParams.set('state','x'.repeat(43));assert.equal((await bad.api.completarConexionWhop(new Request(url),env,bad.transport)).status,400);assert.equal(bad.data.providerCalls.length,0);assert.ok(bad.data.state)}
+})

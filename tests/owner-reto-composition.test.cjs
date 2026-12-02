@@ -35,7 +35,7 @@ test('revoked, survey-incomplete and unrelated cohorts retain legacy defaults wi
 })
 test('pending valid pilot can connect Whop but reviewed alone never marks the catalog ready',async()=>{
  const r=await page({estado:'pendiente',afiliacion:'pendiente',record:{state:'revisada',binding:{userId:'user_fixture'}}}),all=elements(r.tree),single=all.find(n=>n.type===r.Single),muestra=all.find(n=>n.type===r.Muestra)
- assert.equal(single.props.automatic,true);assert.equal(single.props.whopAvailable,true);assert.equal(single.props.initialVerified,false);assert.equal(single.props.catalogoUrl,undefined);assert.equal(muestra.props.catalogoHabilitado,false)
+ assert.equal(single.props.automatic,true);assert.equal(single.props.whopAvailable,true);assert.equal(single.props.initialVerified,false);assert.equal(single.props.catalogoUrl,'/catalogo/tienda-ejemplo');assert.equal(muestra.props.catalogoHabilitado,false)
  const denied=await page({estado:'pendiente',inscripta:false});assert.equal(elements(denied.tree).find(n=>n.type===denied.Single).props.automatic,false);assert.deepEqual(denied.calls,[])
 })
 test('an approved cohort outside the pilot retains the legacy catalog with no OAuth prompt',async()=>{
@@ -69,4 +69,12 @@ test('automatic public view keeps informative consent and explains actual Whop v
  const automatic=render(React.createElement(Component,{...props,automatic:true})),legacy=render(React.createElement(Component,props))
  assert.match(automatic,/Al verificarse tu cuenta y afiliación en Whop/);assert.match(automatic,/catálogo informativo, sin atribución comercial/);assert.doesNotMatch(automatic,/aprobación de Flor|comisiones garantizadas/)
  assert.match(legacy,/esperá la aprobación de Flor/)
+})
+
+test('first activation receives its consented catalog path but SSR keeps the CTA hidden until real verification',async()=>{
+ const r=await page({estado:'pendiente',afiliacion:'sin_conectar',record:null}),single=elements(r.tree).find(n=>n.type===r.Single)
+ assert.equal(single.props.initial,null);assert.equal(single.props.initialVerified,false);assert.equal(single.props.catalogoUrl,'/catalogo/tienda-ejemplo')
+ const Component=load('src/app/afiliadas/catalogo-personal/SingleCodeOwner.tsx',{'@/lib/whop-single-affiliate':{parseSingleReferenceInput:()=>null}}).default
+ assert.doesNotMatch(render(React.createElement(Component,single.props)),/Ver mi catálogo|Copiar enlace/)
+ const privateSample=await page({privateSample:true});assert.equal(elements(privateSample.tree).find(n=>n.type===privateSample.Single).props.catalogoUrl,undefined)
 })

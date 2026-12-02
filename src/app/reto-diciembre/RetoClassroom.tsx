@@ -39,7 +39,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  const portada=activos?.portadaSrc,flor=activos?.florSrc??'/reto-diciembre/flor-bienvenida.webp'
  const fotos=(comunidad?.fotos??fotosReales).slice(0,3)
  const vincular=enlaceSeguro(onboarding.enlaceUrl,'/afiliadas/catalogo-personal'),catalogo=enlaceSeguro(onboarding.catalogoUrl,'/afiliadas/catalogo-personal')
- const mensaje=onboarding.estado==='activa'?'Tu afiliación está conectada.':onboarding.estado==='pendiente'?'Tu afiliación está pendiente en Whop.':onboarding.estado==='verificando'?'Estamos comprobando tu afiliación.':onboarding.estado==='error'?'No pudimos comprobar tu afiliación.':'Activá tu espacio de ventas.'
+ const mensaje=onboarding.estado==='activa'?'Tu afiliación está conectada.':onboarding.estado==='pendiente'?'Completá tu vinculación.':onboarding.estado==='verificando'?'Estamos comprobando tu afiliación.':onboarding.estado==='error'?'No pudimos comprobar tu afiliación.':'Activá tu espacio de ventas.'
  const video=videoBienvenida??(bienvenida?<RetoVideo id={bienvenida.id} registro={registroProgreso} completada={bienvenida.completada===true}/>:null)
  const clasesDelReto=(clases??[]).filter(c=>c.activo&&c.id!==bienvenida?.id)
 
@@ -65,7 +65,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
    </section>
 
    <section aria-labelledby="afiliacion-reto" className={`${styles.affiliation} ${conectada?styles.affiliationReady:''}`}>
-    <div className={styles.affiliationIntro}><span className={styles.stepCircle}>{conectada?<IconoReto tipo="check"/>:'02'}</span><div><p className={styles.eyebrow}>Tu enlace, tu negocio</p><h2 id="afiliacion-reto">{mensaje}</h2><p>{conectada?'Ya podés entrar a tus clases y compartir tu catálogo.':onboarding.estado==='error'?(onboarding.error??'Volvé a intentarlo para conocer el estado de tu cuenta.'):onboarding.estado==='pendiente'?'Cuando Whop la active, comprobá tu vinculación para continuar.':'Vinculá un enlace de un producto de MujerBlack para continuar.'}</p></div></div>
+    <div className={styles.affiliationIntro}><span className={styles.stepCircle}>{conectada?<IconoReto tipo="check"/>:'02'}</span><div><p className={styles.eyebrow}>Tu enlace, tu negocio</p><h2 id="afiliacion-reto">{mensaje}</h2><p>{conectada?'Ya podés entrar a tus clases y compartir tu catálogo.':onboarding.estado==='error'?(onboarding.error??'Volvé a intentarlo para conocer el estado de tu cuenta.'):onboarding.estado==='pendiente'?'Conectá tu cuenta Whop y comprobá tu enlace para continuar.':'Vinculá un enlace de un producto de MujerBlack para continuar.'}</p></div></div>
     <Link href={conectada?catalogo:vincular} className={conectada?styles.darkButton:styles.lightButton}>{conectada?'Abrir mi catálogo':onboarding.estado==='verificando'?'Ver mi vinculación':onboarding.estado==='pendiente'||onboarding.estado==='error'?'Comprobar vinculación':'Vincular mi cuenta'}<IconoReto tipo="flecha"/></Link>
    </section>
 
