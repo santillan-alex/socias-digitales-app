@@ -186,7 +186,7 @@ test('campaign artwork is removed from both public catalogues without modifying 
 
 
 test('student Reto portal restores its pre-campaign approved and pending headers', () => {
-  const classroom = fs.readFileSync(path.join(root, 'src/app/reto-diciembre/RetoClassroom.tsx'), 'utf8')
+  const classroom = fs.readFileSync(path.join(root, 'src/app/reto-diciembre/LegacyRetoClassroom.tsx'), 'utf8')
   const pending = fs.readFileSync(path.join(root, 'src/app/reto-diciembre/RetoPendingDashboard.tsx'), 'utf8')
   assert.match(classroom, /Tu próximo <span[^>]*>gran paso\.<\/span>/)
   assert.match(classroom, /reto-diciembre-editorial\.webp/)

@@ -74,6 +74,37 @@ test('uncertain owner save blocks repeated writes and offers a read-only reload'
  all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle();assert.equal(calls,1)
  control(ui.render(),'Actualizar').props.onClick();assert.equal(reloads,1)
 })
+test('Reto verification accepts only the confirmed automatic transition for the submitted code',async()=>{
+ for(const code of ['fixture-A1','different']){
+  const ui=owner({automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:2,binding:{code}}})})})
+  all(ui.render()).find(node=>node.type==='input'&&node.props.type==='text').props.onChange({target:{value:native}})
+  all(ui.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}})
+  all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle()
+  if(code==='fixture-A1'){assert.match(text(ui.render()),/Vinculación verificada/);assert.match(text(ui.render()),/catálogo ya está listo/);assert.doesNotMatch(text(ui.render()),/Flor revisará|No pudimos comprobar/)}
+  else{assert.match(text(ui.render()),/No pudimos comprobar/);assert.doesNotMatch(text(ui.render()),/Vinculación verificada/)}
+ }
+})
+test('Reto pending owner connects Whop and checks only their own current pending revision',async()=>{
+ for(const revision of [4,9]){
+  let calls=0
+  const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async(url,options)=>{calls++;assert.equal(url,'/api/whop-single-code/reverify');assert.equal(options.method,'POST');assert.equal(options.body,undefined);return{ok:true,json:async()=>({record:{...record,state:'revisada',revision}})}}})
+  const check=control(ui.render(),'Comprobar vinculación');check.props.onClick();check.props.onClick();await settle();assert.equal(calls,1)
+  if(revision===4){assert.match(text(ui.render()),/Vinculación verificada/);assert.doesNotMatch(text(ui.render()),/Flor está revisando/)}
+  else{assert.match(text(ui.render()),/No pudimos comprobar la vinculación/);assert.doesNotMatch(text(ui.render()),/Vinculación verificada/)}
+ }
+ const disconnected=owner({initial:record,automatic:true,whopConnected:false,whopAvailable:true}).render()
+ assert.equal(control(disconnected,'Comprobar vinculación').props.disabled,true)
+ const connect=all(disconnected).find(node=>node.type==='form');assert.equal(connect.props.action,'/api/whop/connect');assert.equal(connect.props.method,'post')
+})
+test('a prior manual review alone never becomes automatic verification on the owner screen',async()=>{
+ const prior={...record,state:'revisada'}
+ const ui=owner({initial:prior,automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:prior,diagnostic:'whop_identity_required'})})})
+ assert.doesNotMatch(text(ui.render()),/Vinculación verificada|Ver mi catálogo|Copiar enlace/)
+ control(ui.render(),'Comprobar vinculación').props.onClick();await settle()
+ assert.doesNotMatch(text(ui.render()),/Vinculación verificada|catálogo ya está listo/)
+ const verified=owner({initial:prior,automatic:true,whopConnected:true,initialVerified:true,catalogoUrl:'/catalogo/maria'}).render()
+ assert.match(text(verified),/Vinculación verificada/);assert.ok(control(verified,'Ver mi catálogo'))
+})
 test('catalog copy confirms only after clipboard success and uses the current origin',async()=>{
  let finish,copied
  const ui=owner({initial:{...record,state:'revisada'},catalogoUrl:'/catalogo/maria'}, {navigator:{clipboard:{writeText:value=>{copied=value;return new Promise(resolve=>{finish=resolve})}}},window:{location:{origin:'https://app.sociasdigitales.com'}}})
@@ -147,6 +178,9 @@ test('long references wrap and interactive forms retain accessible mobile target
 async function catalogPage({single=true,eligible=true,links=[],native=true}={}){
  const Mi=()=>null,Muestra=()=>null,Single=()=>null,Native=()=>null
  const deps={'next/navigation':{redirect(){throw Error('unexpected redirect')}},'./MuestraPersonal':{default:Muestra},'./MiCatalogoPersonal':{default:Mi},'./NativeLinksOwner':{default:Native},'./SingleCodeOwner':{default:Single},'@/lib/catalogo-personal-server':{leerMiCatalogoPersonal:async()=>({estado:'lista',elegible:true,alias:null}),leerMiMuestra:async()=>({muestra:{alias:'maria',publica:true,revision:2},elegible:true,habilitada:true})},'@/lib/whop-personal-native-links-server':{leerMisEnlacesNativos:async()=>({enabled:native,eligible:true,products:[],links})},'@/lib/whop-single-affiliate-server':{leerMiCodigoWhop:async()=>({enabled:single,eligible,products:[],record:null,pilotAvailable:false})}}
+ deps['@/lib/reto-diciembre-server']={estadoRetoDiciembre:async()=>({estado:'sin_solicitud'})}
+ deps['@/lib/whop-oauth-server']={leerMiIdentidadWhopVerificada:async()=>null,whopOAuthDisponibleParaMi:async()=>false}
+ deps['@/lib/reto-experience']={retoExperienciaNuevaPara:()=>false}
  const tree=await load('src/app/afiliadas/catalogo-personal/page.tsx',deps).default()
  return{tree,Mi,Muestra,Single,Native}
 }

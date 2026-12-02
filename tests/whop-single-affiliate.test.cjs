@@ -31,11 +31,11 @@ test('manifest accepts only exact provider-sourced seller/affiliate/user/code/va
  assert.equal(rules.automaticAffiliateCheckoutAvailable(),false)
 })
 function setup(opts={}){
- let current=opts.row??null,calls=[];const user={id:opts.admin?admin:owner,email:'synthetic@example.invalid',email_confirmed_at:'x',is_anonymous:opts.anonymous}
- function q(table){let filters={},change=null,ins=false;const x={select(){return x},eq(k,v){filters[k]=v;return x},order(){return x},limit(){return x},update(v){change=v;return x},insert(v){change=v;ins=true;return x},async maybeSingle(){if(table==='perfiles')return {data:{id:admin,estado:'activa'},error:null};if(table==='catalogo_personal_aliases')return {data:{owner_id:owner,slug:'maria',muestra_publica:true,version_consentimiento_muestra:3,revision_muestra:3},error:null};if(table==='whop_catalogo_public_snapshot')return {data:opts.changed?{...snapshot,items:snapshot.items.slice(1)}:snapshot,error:null};return {data:current&&current.owner_id===filters.owner_id?current:null,error:null}},then(resolve){if(change){calls.push(change);if(ins&&!current||current&&filters.owner_id===current.owner_id&&filters.revision===current.revision)current={...current,...change};return resolve({error:null})}return resolve({data:current?[current]:[],error:null})}};return x}
+ let current=opts.row??null,calls=[],proofCalls=0,identityReads=0;const user={id:opts.admin?admin:owner,email:'synthetic@example.invalid',email_confirmed_at:'x',is_anonymous:opts.anonymous}
+ function q(table){let filters={},change=null,ins=false;const x={select(){return x},eq(k,v){filters[k]=v;return x},order(){return x},limit(){return x},update(v){change=v;return x},insert(v){change=v;ins=true;return x},async maybeSingle(){if(table==='perfiles')return {data:{id:admin,estado:'activa'},error:null};if(table==='catalogo_personal_aliases')return {data:{owner_id:owner,slug:'maria',muestra_publica:true,version_consentimiento_muestra:3,revision_muestra:3},error:null};if(table==='whop_catalogo_public_snapshot')return {data:opts.changed||opts.sourceChangedDuringProof&&proofCalls?{...snapshot,items:snapshot.items.slice(1)}:snapshot,error:null};return {data:current&&current.owner_id===filters.owner_id?current:null,error:null}},then(resolve){if(change){calls.push(change);if(opts.duplicateBinding&&change.state==='revisada')return resolve({error:{code:'23505'}});if(ins&&!current||current&&Object.entries(filters).every(([k,v])=>current[k]===v))current={...current,...change};return resolve({error:null})}return resolve({data:current?[current]:[],error:null})}};return x}
  const db={auth:{getUser:async()=>({data:{user},error:null})},from:q},service={from:q}
- const m=load('src/lib/whop-single-affiliate-server.ts',{'server-only':{},'./supabase/server':{createClient:async()=>db},'./supabase/admin':{createAdminClient:()=>service},'./admin-auth':{autorizarAdmin:async()=>opts.admin?{user,supabase:db}:{error:{status:403}}},'./catalogo-personal-server':{muestraPersonalHabilitada:()=>true,leerMiMuestra:async()=>({elegible:opts.eligible!==false,muestra:{alias:'maria',revision:3,publica:true}}),leerMuestraPersonalPublica:async()=>opts.publicDenied?null:{alias:'maria',productos:[]}},'./catalogo-personal':{aliasCatalogoPersonal:x=>x==='maria'},'./whop-connection':conn,'./whop-public-catalog':mirror,'./reto-catalogo':reto,'./test-accounts':{esCuentaPrueba:()=>opts.test===true},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>opts.testAllowed===true},'./whop-single-affiliate':rules,'./whop-single-affiliate-provider':{verificarVinculacionWhop:async current=>opts.providerDenied?null:current,diagnosticarVinculacionWhop:async(_code,source)=>opts.nativeProof?{ok:true,binding:{...binding,affiliateId:'apaf_fixture',proofKind:'product_affiliate',proofProductId:source??A}}:opts.providerDenied?{ok:false,reason:'no_exact_match'}:{ok:true,binding}},'./whop-single-affiliate-internal':internal})
- return {m,calls,get row(){return current}}
+ const m=load('src/lib/whop-single-affiliate-server.ts',{'server-only':{},'./supabase/server':{createClient:async()=>db},'./supabase/admin':{createAdminClient:()=>service},'./admin-auth':{autorizarAdmin:async()=>opts.admin?{user,supabase:db}:{error:{status:403}}},'./catalogo-personal-server':{muestraPersonalHabilitada:()=>true,leerMiMuestra:async()=>({elegible:opts.eligible!==false&&!(opts.eligibilityLost&&proofCalls),muestra:{alias:'maria',revision:opts.consentChanged&&proofCalls?4:3,publica:true}}),leerMuestraPersonalPublica:async()=>opts.publicDenied?null:{alias:'maria',productos:[]}},'./catalogo-personal':{aliasCatalogoPersonal:x=>x==='maria'},'./whop-connection':conn,'./whop-public-catalog':mirror,'./reto-catalogo':reto,'./test-accounts':{esCuentaPrueba:()=>opts.test===true},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>opts.testAllowed===true},'./whop-single-affiliate':rules,'./whop-single-affiliate-provider':{verificarVinculacionWhop:async current=>opts.providerDenied?null:current,diagnosticarVinculacionWhop:async(_code,source)=>{proofCalls++;if(opts.withdrawDuringProof)current={...current,state:'retirada',revision:current.revision+1,code:null,reference:null,affiliate_id:null,whop_user_id:null};if(opts.providerException)throw Error('secret provider body');return opts.nativeProof?{ok:true,binding:{...binding,affiliateId:'apaf_fixture',proofKind:'product_affiliate',proofProductId:source??A}}:opts.providerDenied?{ok:false,reason:'no_exact_match'}:{ok:true,binding}}},'./whop-single-affiliate-internal':internal,'./reto-affiliate-gate-server':{soyMiembroRetoDiciembreAprobado:async id=>id===owner&&opts.retoApproved===true&&opts.nonPilot!==true&&!(opts.revokeOnRecheck&&proofCalls)},'./whop-oauth-server':{leerMiIdentidadWhopVerificada:async()=>{identityReads++;return opts.identity?{ownerId:opts.identityOwner??owner,userId:opts.identityUser??(opts.identityChanged&&identityReads>1?'user_other':binding.userId)}:null}}})
+ return {m,calls,get row(){return current},get proofCalls(){return proofCalls}}
 }
 test('one connection owned and consented; full withdrawal while disabled',async()=>{
  process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY='true';process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID=owner
@@ -115,3 +115,56 @@ test('native DTO discriminates real apaf proof and rejects mixed or retained pro
  for(const patch of [{proof_kind:'legacy_affiliate'},{affiliate_id:'aff_fixture'},{proof_product_id:null},{proof_product_id:'prod_wrong',affiliate_id:'aff_fixture'},{state:'pendiente',affiliate_id:null,whop_user_id:null}])assert.equal(rules.singleCodeDto({...row,...patch},owner),null);
  const legacy={...row,affiliate_id:'aff_fixture',proof_kind:'legacy_affiliate',proof_product_id:null};assert.deepEqual(rules.singleCodeDto(legacy,owner).binding,binding);
 });
+
+function enableOwnPilot(){
+ process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY='true';process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID=owner;process.env.SOCIAS_WHOP_SINGLE_CODE_PROVIDER_READ_ENABLED='true';delete process.env.SOCIAS_WHOP_SINGLE_CODE_GENERAL_ROLLOUT
+}
+test('Reto automatically verifies only a real own OAuth identity and exact active provider proof',async()=>{
+ enableOwnPilot()
+ const s=setup({retoApproved:true,identity:true,nativeProof:true}),r=await s.m.guardarMiCodigoWhop(input)
+ assert.equal(r.status,200);assert.equal(r.record.state,'revisada');assert.equal(s.row.revision,2);assert.equal(s.row.whop_user_id,binding.userId);assert.equal(s.row.proof_kind,'product_affiliate');assert.equal(s.row.proof_product_id,A);assert.equal(s.row.reviewed_by,null);assert.equal(s.proofCalls,1)
+ assert.equal(s.calls.some(x=>'tipo_usuario' in x||'estado' in x||'habilitada' in x),false)
+ const ordinary=setup({identity:true});assert.equal((await ordinary.m.guardarMiCodigoWhop(input)).record.state,'pendiente');assert.equal(ordinary.proofCalls,0)
+})
+test('a public code cannot claim a Whop account; missing, foreign and mismatched identity stay pending',async()=>{
+ enableOwnPilot()
+ for(const opts of [{},{identity:true,identityOwner:admin},{identity:true,identityUser:'user_other'}]){
+  const s=setup({retoApproved:true,...opts}),r=await s.m.guardarMiCodigoWhop(input)
+  assert.equal(r.status,200);assert.equal(r.record.state,'pendiente');assert.equal(r.diagnostic,opts.identityUser?'whop_identity_mismatch':'whop_identity_required');assert.equal(s.row.affiliate_id,null)
+  if(!opts.identity||opts.identityOwner)assert.equal(s.proofCalls,0)
+ }
+ const rejected=setup({retoApproved:true,identity:true});assert.equal((await rejected.m.guardarMiCodigoWhop({...input,ownerId:admin})).status,400);assert.equal(rejected.calls.length,0)
+})
+test('Reto provider failure or an already used Whop account never unlocks the pending request',async()=>{
+ enableOwnPilot()
+ for(const [opts,diagnostic] of [[{providerDenied:true},'whop_no_exact_match'],[{duplicateBinding:true},'whop_account_in_use']]){
+  const s=setup({retoApproved:true,identity:true,...opts}),r=await s.m.guardarMiCodigoWhop(input)
+  assert.equal(r.status,200);assert.equal(r.diagnostic,diagnostic);assert.equal(s.row.state,'pendiente');assert.equal(s.row.whop_user_id,null)
+ }
+ const failed=setup({retoApproved:true,identity:true,providerException:true});assert.equal((await failed.m.guardarMiCodigoWhop(input)).status,503);assert.equal(failed.row.state,'pendiente')
+})
+test('automatic review rechecks cohort, own eligibility, OAuth, consent and source after the provider read',async()=>{
+ enableOwnPilot()
+ for(const [opts,diagnostic] of [[{revokeOnRecheck:true},'reto_not_eligible'],[{eligibilityLost:true},'reto_not_eligible'],[{consentChanged:true},'reto_not_eligible'],[{identityChanged:true},'whop_identity_required'],[{sourceChangedDuringProof:true},'reference_stale']]){
+  const s=setup({retoApproved:true,identity:true,...opts}),r=await s.m.guardarMiCodigoWhop(input)
+  assert.equal(r.status,200);assert.equal(r.diagnostic,diagnostic);assert.equal(s.row.state,'pendiente');assert.equal(s.row.revision,1)
+ }
+ const race=setup({retoApproved:true,identity:true,withdrawDuringProof:true});assert.equal((await race.m.guardarMiCodigoWhop(input)).status,409);assert.equal(race.row.state,'retirada');assert.equal(race.row.revision,2)
+})
+test('OAuth callback revalidates only its own existing consented Reto request and cannot choose another owner',async()=>{
+ enableOwnPilot()
+ const pending=setup({retoApproved:true});await pending.m.guardarMiCodigoWhop(input)
+ const own=setup({retoApproved:true,identity:true,row:pending.row}),r=await own.m.revalidarMiConexionWhopReto()
+ assert.equal(r.status,200);assert.equal(r.record.state,'revisada');assert.equal(own.row.revision,2)
+ for(const opts of [{},{anonymous:true,retoApproved:true},{eligible:false,retoApproved:true},{test:true,retoApproved:true}]){
+  const s=setup({...opts,identity:true,row:pending.row});assert.notEqual((await s.m.revalidarMiConexionWhopReto()).status,200);assert.equal(s.calls.length,0);assert.equal(s.proofCalls,0)
+ }
+ assert.equal((await setup({retoApproved:true,identity:true}).m.revalidarMiConexionWhopReto()).status,404)
+ const withdrawn=setup({retoApproved:true,identity:true,row:{...pending.row,state:'retirada',code:null,reference:null}});assert.equal((await withdrawn.m.revalidarMiConexionWhopReto()).status,409);assert.equal(withdrawn.calls.length,0)
+})
+
+test('outside the new Reto pilot, an existing catalog request retains manual Flor review and no automatic provider approval',async()=>{
+ enableOwnPilot();const own=setup({retoApproved:true,identity:true,nonPilot:true});const pending=await own.m.guardarMiCodigoWhop(input)
+ assert.equal(pending.status,200);assert.equal(pending.record.state,'pendiente');assert.equal(own.proofCalls,0);assert.equal((await own.m.revalidarMiConexionWhopReto()).status,403)
+ const flor=setup({admin:true,nonPilot:true,row:own.row});const approved=await flor.m.revisarCodigoWhop({ownerId:owner,expected:1,decision:'revisada',confirmed:true});assert.equal(approved.status,200);assert.equal(approved.record.state,'revisada')
+})

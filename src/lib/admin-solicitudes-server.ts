@@ -92,13 +92,21 @@ export async function leerPreparacionSolicitudes(auth: Admin, grupos: BandejaSol
     let encuestaVerificada = false
     if (retoIds.length) {
       try {
-        const resultado = await auth.supabase.from('bienvenida_perfiles').select('usuaria_id,completado_at', { count: 'exact' }).in('usuaria_id', retoIds).range(0,retoIds.length-1)
-        if (!resultado.error && Array.isArray(resultado.data) && resultado.count === resultado.data.length && resultado.data.length <= retoIds.length) {
-          encuestaVerificada = true
-          for (const fila of resultado.data) {
-            if (!retoIds.includes(fila.usuaria_id) || encuestas.has(fila.usuaria_id) || !(fila.completado_at === null || typeof fila.completado_at === 'string' && Number.isFinite(Date.parse(fila.completado_at)))) { encuestaVerificada = false; break }
-            encuestas.set(fila.usuaria_id, Boolean(fila.completado_at))
+        const nueva=process.env.RETO_DICIEMBRE_ENABLED==='true'&&process.env.RETO_ENCUESTA_ENABLED==='true'&&process.env.RETO_ENCUESTA_SCHEMA_READY==='true'
+        const scope=nueva?(await import('./reto-encuesta-access')).encuestaRetoPara:()=>false
+        const grupos=[{propia:false,ids:retoIds.filter(id=>!scope(id))},{propia:true,ids:retoIds.filter(id=>scope(id))}]
+        encuestaVerificada=true
+        for(const grupo of grupos){
+          if(!grupo.ids.length)continue
+          let consulta=auth.supabase.from(grupo.propia?'reto_encuesta_respuestas':'bienvenida_perfiles').select('usuaria_id,completado_at',{count:'exact'})
+          if(grupo.propia)consulta=consulta.eq('edicion','reto-diciembre-2026')
+          const resultado=await consulta.in('usuaria_id',grupo.ids).range(0,grupo.ids.length-1)
+          if(resultado.error||!Array.isArray(resultado.data)||resultado.count!==resultado.data.length||resultado.data.length>grupo.ids.length){encuestaVerificada=false;break}
+          for(const fila of resultado.data){
+            if(!grupo.ids.includes(fila.usuaria_id)||encuestas.has(fila.usuaria_id)||!(fila.completado_at===null||typeof fila.completado_at==='string'&&Number.isFinite(Date.parse(fila.completado_at)))){encuestaVerificada=false;break}
+            encuestas.set(fila.usuaria_id,Boolean(fila.completado_at))
           }
+          if(!encuestaVerificada)break
         }
       } catch { encuestaVerificada = false }
     }

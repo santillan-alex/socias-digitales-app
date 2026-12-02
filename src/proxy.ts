@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { obtenerRutaInicio } from '@/lib/access'
 import { necesitaBienvenida } from '@/lib/perfil-preguntas'
-import { FLUJO_FARMASI, RUTA_BIENVENIDA_FARMASI, RUTA_FARMASI, RUTA_REGISTRO_RETO_DICIEMBRE, RUTA_RETO_DICIEMBRE, RUTA_BIENVENIDA_RETO_DICIEMBRE, DESTINO_INGRESO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
+import { FLUJO_FARMASI, RUTA_BIENVENIDA_FARMASI, RUTA_FARMASI, RUTA_REGISTRO_RETO_DICIEMBRE, RUTA_RETO_DICIEMBRE, RUTA_ENCUESTA_RETO_DICIEMBRE, RUTA_BIENVENIDA_RETO_DICIEMBRE, DESTINO_INGRESO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 import { puedeVerClasesPrivadas, type PerfilClases } from '@/lib/class-access'
 import { esPerfilBaseReto, esMembresiaReto } from '@/lib/reto-diciembre-segment'
 
@@ -73,15 +73,46 @@ export async function proxy(request: NextRequest) {
   if (userId && pathname === '/login' && request.nextUrl.searchParams.get('next') === RUTA_FARMASI)
     return redirectConCookies(RUTA_FARMASI)
 
+  // The edition has its own answers. A route expresses enrollment intent only;
+  // shared routes use the real cohort row, never editable auth metadata.
+  const encuestaPropiaReto=process.env.RETO_DICIEMBRE_ENABLED==='true'&&process.env.RETO_ENCUESTA_ENABLED==='true'&&process.env.RETO_ENCUESTA_SCHEMA_READY==='true'&&typeof userId==='string'&&(await import('@/lib/reto-encuesta-access')).encuestaRetoPara(userId)
+  let contextoEncuestaReto=false
+  let cohorteEncuestaRevocada=false
+  if(encuestaPropiaReto&&userId&&perfil?.rol!=='admin'){
+    contextoEncuestaReto=pathname===RUTA_REGISTRO_RETO_DICIEMBRE||pathname===RUTA_RETO_DICIEMBRE||pathname.startsWith(RUTA_RETO_DICIEMBRE+'/')||pathname==='/bienvenida'&&request.nextUrl.searchParams.get('despues')==='reto-diciembre'
+    const compartida=['/inicio','/perfil','/notificaciones','/comunidad','/afiliadas/catalogo-personal','/login','/bienvenida'].some(r=>pathname===r||pathname.startsWith(r+'/'))
+    const farmasiExplicita=request.nextUrl.searchParams.get('despues')===FLUJO_FARMASI||request.nextUrl.searchParams.get('next')===RUTA_FARMASI
+    if(!contextoEncuestaReto&&compartida&&!farmasiExplicita&&esPerfilBaseReto(perfil)){
+      const membresia=await supabase.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',userId).maybeSingle()
+      if(membresia.error||membresia.data&&membresia.data.usuaria_id!==userId)return new NextResponse('No pudimos comprobar tu inscripción.',{status:503})
+      contextoEncuestaReto=esMembresiaReto(membresia.data?.estado)
+      cohorteEncuestaRevocada=membresia.data?.estado==='revocada'
+    }
+    if(contextoEncuestaReto&&(pathname===RUTA_REGISTRO_RETO_DICIEMBRE||pathname===RUTA_RETO_DICIEMBRE||pathname.startsWith(RUTA_RETO_DICIEMBRE+'/'))){
+      const miembro=await supabase.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',userId).maybeSingle()
+      if(miembro.error||miembro.data&&miembro.data.usuaria_id!==userId)return new NextResponse('No pudimos comprobar tu inscripción.',{status:503})
+      cohorteEncuestaRevocada=miembro.data?.estado==='revocada'
+    }
+    if(cohorteEncuestaRevocada&&pathname!==RUTA_RETO_DICIEMBRE)return redirectConCookies(RUTA_RETO_DICIEMBRE)
+    if(contextoEncuestaReto&&pathname==='/bienvenida')return redirectConCookies(RUTA_ENCUESTA_RETO_DICIEMBRE)
+  }
+
   // Toda alumna completa la encuesta antes del panel; las exenciones antiguas
   // no permiten saltearla. Completarla no habilita clases ni administración.
-  if (userId && perfil?.rol !== 'admin' && pathname !== '/bienvenida'
+  if (userId && perfil?.rol !== 'admin' && pathname !== '/bienvenida' && pathname !== RUTA_ENCUESTA_RETO_DICIEMBRE
     && (rutasProtegidas.some(r => pathname.startsWith(r)) || ['/login','/registro','/registro/desafio','/registro/socias', RUTA_REGISTRO_RETO_DICIEMBRE].includes(pathname))) {
+    if(contextoEncuestaReto&&!cohorteEncuestaRevocada){
+      const {leerCompletitudEncuestaReto}=await import('@/lib/reto-encuesta-access')
+      const encuesta=await leerCompletitudEncuestaReto(supabase,userId)
+      if(encuesta==='error'||encuesta==='deshabilitada')return new NextResponse('No pudimos cargar tu encuesta del Reto.',{status:503})
+      if(encuesta!=='completa')return redirectConCookies(RUTA_ENCUESTA_RETO_DICIEMBRE)
+    }else if(!cohorteEncuestaRevocada){
     const { data: bienvenida, error } = await supabase.from('bienvenida_perfiles').select('exenta,completado_at').eq('usuaria_id',userId).maybeSingle()
     if (error) return new NextResponse('No pudimos cargar tu perfil. Intentá nuevamente.', { status:503 })
     if (necesitaBienvenida(bienvenida,perfil?.rol)) {
       const aulaFarmasi = pathname === '/classroom' && request.nextUrl.searchParams.get('espacio') === FLUJO_FARMASI
       return redirectConCookies(pathname === RUTA_REGISTRO_RETO_DICIEMBRE ? RUTA_BIENVENIDA_RETO_DICIEMBRE : aulaFarmasi ? RUTA_BIENVENIDA_FARMASI : '/bienvenida')
+    }
     }
   }
 

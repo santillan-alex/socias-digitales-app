@@ -1,26 +1,41 @@
 import {redirect} from 'next/navigation'
 import {autorizarAdmin} from '@/lib/admin-auth'
-import {retoDiciembreHabilitado,claveVideoReto} from '@/lib/reto-diciembre-server'
+import {retoDiciembreHabilitado,retoAprendizajeHabilitado,claveVideoReto} from '@/lib/reto-diciembre-server'
 import {createAdminClient} from '@/lib/supabase/admin'
+import {encuestaRetoHabilitada,encuestaRetoPara,leerCompletitudEncuestaReto} from '@/lib/reto-encuesta-access'
 import RetoAdmin from './RetoAdmin'
+type ClaseAdmin={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;video_key:string|null;tipo?:'bienvenida'|'clase'}
+function claseAdmin(value:unknown,tipada:boolean):value is ClaseAdmin{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false
+ const c=value as Record<string,unknown>
+ return typeof c.id==='string'&&typeof c.titulo==='string'&&typeof c.descripcion==='string'&&typeof c.orden==='number'&&Number.isInteger(c.orden)&&typeof c.activo==='boolean'&&(c.video_key===null||typeof c.video_key==='string')&&(!tipada||c.tipo==='bienvenida'||c.tipo==='clase')
+}
 export const metadata={title:'Reto Diciembre · Panel de Flor',robots:{index:false,follow:false}}
 export default async function AdminReto(){
  const auth=await autorizarAdmin()
  if(auth.error)redirect('/inicio')
  if(!retoDiciembreHabilitado())return <main className="p-6"><h1 className="font-serif text-3xl">Reto Diciembre</h1><p className="mt-3 text-sm">El módulo todavía no está habilitado.</p></main>
  const db=createAdminClient()
+ const aprendizaje=retoAprendizajeHabilitado()
  const [miembros,clases]=await Promise.all([
   db.from('reto_diciembre_membresias').select('usuaria_id,estado,perfil:perfiles!inner(nombre,estado,rol)').order('solicitada_at').order('usuaria_id').limit(1000),
-  db.from('reto_diciembre_clases').select('id,titulo,descripcion,orden,activo,video_key').order('orden').order('id').limit(1000)
+  db.from('reto_diciembre_clases').select(aprendizaje?'id,titulo,descripcion,orden,activo,video_key,tipo':'id,titulo,descripcion,orden,activo,video_key').order('orden').order('id').limit(1000)
  ])
  if(miembros.error||clases.error||!miembros.data||!clases.data)return <main className="p-6"><h1 className="font-serif text-3xl">Reto Diciembre</h1><p role="alert" className="mt-3 text-sm">No pudimos comprobar la información. Volvé a cargar el panel.</p></main>
  if(miembros.data.length>=1000||clases.data.length>=1000)return <main className="p-6"><h1 className="font-serif text-3xl">Reto Diciembre</h1><p role="alert" className="mt-3 text-sm">El listado requiere paginación adicional. No se muestran resultados parciales como si fueran completos.</p></main>
+ const clasesRaw:unknown=clases.data
+ if(!Array.isArray(clasesRaw)||!clasesRaw.every((c):c is ClaseAdmin=>claseAdmin(c,aprendizaje)))return <main className="p-6"><h1 className="font-serif text-3xl">Reto Diciembre</h1><p role="alert" className="mt-3 text-sm">No pudimos comprobar la organización de las clases. Volvé a cargar el panel.</p></main>
  // Preserve existing bounded roster: read survey completion only for its IDs.
  const encuestas=new Map<string,boolean>()
  const ids=miembros.data.map(m=>m.usuaria_id)
+ const nuevas=new Map<string,boolean|null>(),idsNuevos=ids.filter(id=>encuestaRetoPara(id)),idsAnteriores=ids.filter(id=>!encuestaRetoPara(id))
  let encuestasComprobadas=true
- for(let i=0;i<ids.length;i+=100){
-  const lote=ids.slice(i,i+100)
+ for(let i=0;i<idsNuevos.length;i+=10){
+  const results=await Promise.all(idsNuevos.slice(i,i+10).map(async id=>({id,estado:await leerCompletitudEncuestaReto(db,id).catch(()=> 'error' as const)})))
+  for(const r of results)nuevas.set(r.id,r.estado==='error'||r.estado==='deshabilitada'?null:r.estado==='completa')
+ }
+ for(let i=0;i<idsAnteriores.length;i+=100){
+  const lote=idsAnteriores.slice(i,i+100)
   try{
    const resultado=await db.from('bienvenida_perfiles').select('usuaria_id,completado_at',{count:'exact'}).in('usuaria_id',lote).range(0,lote.length-1)
    if(resultado.error||!Array.isArray(resultado.data)||resultado.count!==resultado.data.length||resultado.data.length>lote.length){encuestasComprobadas=false;break}
@@ -40,10 +55,10 @@ export default async function AdminReto(){
    return {id:m.usuaria_id,estado:m.estado,nombre:perfil?.nombre||'Alumna',
      email:user?.email||'Correo no disponible',
      confirmada:user?Boolean(user.email&&user.email_confirmed_at&&!user.is_anonymous):null,
-     encuestaCompleta:encuestasComprobadas?encuestas.get(m.usuaria_id)??false:null,
+     encuestaCompleta:encuestaRetoPara(m.usuaria_id)?nuevas.get(m.usuaria_id)??null:encuestasComprobadas?encuestas.get(m.usuaria_id)??false:null,
      cuentaActiva:perfil&&typeof perfil.estado==='string'&&typeof perfil.rol==='string'?perfil.estado==='activa'&&perfil.rol!=='admin':null}
   }))
   filas.push(...lote)
  }
- return <RetoAdmin miembros={filas} clases={clases.data.map(c=>({id:c.id,titulo:c.titulo,descripcion:c.descripcion,orden:c.orden,activo:c.activo,tieneVideo:claveVideoReto(c.id,c.video_key)}))}/>
+ return <RetoAdmin miembros={filas} encuestaRetoActiva={encuestaRetoHabilitada()} aprendizajeHabilitado={aprendizaje} clases={clasesRaw.map(c=>({id:c.id,titulo:c.titulo,descripcion:c.descripcion,orden:c.orden,activo:c.activo,...(aprendizaje?{tipo:c.tipo}:{}),tieneVideo:claveVideoReto(c.id,c.video_key)}))}/>
 }

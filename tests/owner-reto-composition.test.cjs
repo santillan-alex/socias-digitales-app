@@ -1,0 +1,66 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup:render}=require('react-dom/server')
+const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
+function load(file,deps={}){const mod={exports:{}};new Function('require','module','exports',ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(name=>Object.hasOwn(deps,name)?deps[name]:require(name),mod,mod.exports);return mod.exports}
+const owner='00000000-0000-4000-8000-000000000001'
+const simple=(label)=>props=>React.createElement('div',{'data-component':label,'data-automatic':String(props.automatic===true),'data-available':String(props.whopAvailable===true),'data-connected':String(props.whopConnected===true)})
+function elements(node){if(!node||typeof node!=='object')return[];return[node,...React.Children.toArray(node.props?.children).flatMap(elements)]}
+async function page({estado='aprobada',identityOwner=owner,available=true,record=null,alias=true,nativeLinks=[],eligible=true,reserved=true,privateSample=false,pilot=true}={}){
+ const Mi=simple('Mi'),Muestra=simple('Muestra'),Single=simple('Single'),Native=simple('Native'),calls=[]
+ const deps={'next/navigation':{redirect:value=>{throw Error(value)}},'./MuestraPersonal':{default:Muestra},'./MiCatalogoPersonal':{default:Mi},'./SingleCodeOwner':{default:Single},'./NativeLinksOwner':{default:Native},'@/lib/catalogo-personal-server':{leerMiCatalogoPersonal:async()=>({estado:'lista',elegible:eligible,alias:reserved?{alias:'tienda-ejemplo',consentimiento:false,revision:1}:null}),leerMiMuestra:async()=>({muestra:alias?{alias:'tienda-ejemplo',publica:!privateSample,revision:1}:null,elegible:true,habilitada:true})},'@/lib/whop-personal-native-links-server':{leerMisEnlacesNativos:async()=>({enabled:true,eligible:true,links:nativeLinks,products:[]})},'@/lib/whop-single-affiliate-server':{leerMiCodigoWhop:async()=>({enabled:true,eligible,record,products:[],pilotAvailable:false})},'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado,usuariaId:owner})},'@/lib/whop-oauth-server':{leerMiIdentidadWhopVerificada:async()=>{calls.push('identity');return identityOwner?{ownerId:identityOwner,userId:'user_fixture'}:null},whopOAuthDisponibleParaMi:async()=>{calls.push('available');return available}}}
+ deps['@/lib/reto-experience']={retoExperienciaNuevaPara:id=>pilot&&id===owner}
+ const tree=await load('src/app/afiliadas/catalogo-personal/page.tsx',deps).default()
+ return{tree,calls,Mi,Muestra,Single,Native}
+}
+test('approved Reto cohort receives automatic owner flow and own verified Whop state',async()=>{
+ const r=await page(),all=elements(r.tree)
+ for(const component of [r.Mi,r.Muestra,r.Single])assert.equal(all.find(n=>n.type===component).props.automatic,true)
+ const single=all.find(n=>n.type===r.Single);assert.equal(single.props.whopAvailable,true);assert.equal(single.props.whopConnected,true);assert.equal(single.props.catalogoUrl,'/catalogo/tienda-ejemplo')
+ assert.deepEqual(r.calls.sort(),['available','identity'])
+ assert.ok(all.findIndex(n=>n.type===r.Single)<all.findIndex(n=>n.type===r.Muestra))
+ assert.ok(all.some(n=>n.props?.id==='conexion-whop'))
+})
+test('missing prerequisites explain the actual next step without inventing a Whop field or approval',async()=>{
+ for(const [options,copy]of [[{eligible:false,reserved:false,alias:false},'Primero elegí el nombre'],[{eligible:false,privateSample:true},'Autorizá la visibilidad'],[{eligible:false},'no está disponible']]){
+  const r=await page(options),all=elements(r.tree),markup=render(r.tree)
+  assert.equal(all.some(n=>n.type===r.Single),false);assert.equal(all.some(n=>n.type===r.Native),false);assert.ok(markup.includes(copy));assert.ok(all.some(n=>n.props?.id==='conexion-whop'))
+ }
+})
+test('pending, revoked, survey-incomplete and unrelated cohorts retain legacy defaults without OAuth reads',async()=>{
+ for(const estado of ['pendiente','revocada','encuesta','sin_solicitud','deshabilitado','error']){
+  const r=await page({estado}),single=elements(r.tree).find(n=>n.type===r.Single)
+  assert.equal(single.props.automatic,false,estado);assert.equal(single.props.whopAvailable,false);assert.equal(single.props.whopConnected,false);assert.deepEqual(r.calls,[])
+ }
+})
+test('an approved cohort outside the pilot retains the legacy catalog with no OAuth prompt',async()=>{
+ const r=await page({pilot:false}),all=elements(r.tree),single=all.find(n=>n.type===r.Single),mi=all.find(n=>n.type===r.Mi)
+ assert.equal(single.props.automatic,false);assert.equal(single.props.whopAvailable,false);assert.equal(mi.props.retoEstado,undefined);assert.deepEqual(r.calls,[])
+ assert.ok(all.findIndex(n=>n.type===r.Muestra)<all.findIndex(n=>n.type===r.Single))
+})
+test('a foreign or absent identity never looks connected, and unavailable OAuth is passed honestly',async()=>{
+ for(const identityOwner of [null,'00000000-0000-4000-8000-000000000099']){
+  const r=await page({identityOwner,available:false}),single=elements(r.tree).find(n=>n.type===r.Single)
+  assert.equal(single.props.automatic,true);assert.equal(single.props.whopConnected,false);assert.equal(single.props.whopAvailable,false)
+ }
+})
+test('historical original links retain withdrawal visibility with new manual submissions disabled',async()=>{
+ const nativeLinks=[{productId:'prod_fixture',state:'aprobada',revision:1}],r=await page({nativeLinks}),history=elements(r.tree).find(n=>n.type===r.Native)
+ assert.ok(history);assert.deepEqual(history.props.initial,nativeLinks);assert.equal(history.props.enabled,false);assert.equal(history.props.eligible,false)
+})
+const next={'next/navigation':{useRouter:()=>({refresh(){}})},'next/link':{default:({children,...props})=>{delete props.prefetch;return React.createElement('a',props,children)}}}
+const rules={'@/lib/catalogo-personal':{aliasCatalogoPersonal:()=>true,esAliasPersonal:()=>true}}
+test('Reto copy returns to the Reto and removes a second Flor approval; default legacy copy is preserved',()=>{
+ const Component=load('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{...next,...rules}).default
+ const props={inicial:{estado:'lista',elegible:true,alias:{alias:'mi-tienda',consentimiento:false,revision:1}},enlacesHabilitados:true}
+ const automatic=render(React.createElement(Component,{...props,automatic:true})),legacy=render(React.createElement(Component,props))
+ assert.match(automatic,/href="\/reto-diciembre"/);assert.match(automatic,/Volver al Reto/);assert.match(automatic,/Afiliarme a MujerBlack/);assert.doesNotMatch(automatic,/Flor revisará|Consultá con Flor|Una vez aprobada/)
+ assert.match(legacy,/href="\/inicio"/);assert.match(legacy,/Flor revisará la vinculación/);assert.match(legacy,/Afiliarme a Flor en Whop/)
+ const pending=render(React.createElement(Component,{inicial:{estado:'lista',elegible:false,alias:null},retoEstado:'pendiente'}));assert.match(pending,/Tu inscripción al Reto todavía está pendiente/);assert.match(pending,/Volver al Reto/);assert.doesNotMatch(pending,/type="text"|Flor revisará/)
+})
+test('automatic public view keeps informative consent and explains actual Whop verification',()=>{
+ const Component=load('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx',next).default
+ const props={inicial:{alias:'mi-tienda',publica:false,revision:1},elegible:true,habilitada:true,enlacesHabilitados:true}
+ const automatic=render(React.createElement(Component,{...props,automatic:true})),legacy=render(React.createElement(Component,props))
+ assert.match(automatic,/Al verificarse tu cuenta y afiliación en Whop/);assert.match(automatic,/catálogo informativo, sin atribución comercial/);assert.doesNotMatch(automatic,/aprobación de Flor|comisiones garantizadas/)
+ assert.match(legacy,/esperá la aprobación de Flor/)
+})

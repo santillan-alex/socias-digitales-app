@@ -100,7 +100,7 @@ test('status dashboard independent gate; no alias reads on closed member cards',
  assert.match(admin,/autorizarAdmin\(\)/);assert.match(admin,/!catalogoPersonalAdminHabilitado\(\)\)notFound/)
  assert.doesNotMatch(admin,/createAdminClient|\.from\(|fetch\(/)
  for(const path of ['src/app/admin/afiliadas/productos/page.tsx','src/app/admin/afiliadas/productos/whop/page.tsx'])assert.match(read(path),/catalogoPersonalAdminHabilitado\(\)&&/)
- for(const path of ['src/app/inicio/page.tsx','src/app/reto-diciembre/RetoClassroom.tsx','src/app/afiliadas/page.tsx'])assert.match(read(path),/MiCatalogoPersonalLink/)
+ for(const path of ['src/app/inicio/page.tsx','src/app/reto-diciembre/LegacyRetoClassroom.tsx','src/app/afiliadas/page.tsx'])assert.match(read(path),/MiCatalogoPersonalLink/)
  assert.doesNotMatch(read('src/app/classroom/page.tsx'),/MiCatalogoPersonalLink|RankingGeneralAlumna/)
 })
 

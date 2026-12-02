@@ -2,7 +2,7 @@
 import {useRef,useState} from 'react'
 import {useRouter} from 'next/navigation'
 import type {ConsentimientoMuestra} from '@/lib/catalogo-personal'
-export default function MuestraPersonal({inicial,elegible,habilitada,enlacesHabilitados=false}:{inicial:ConsentimientoMuestra;elegible:boolean;habilitada:boolean;enlacesHabilitados?:boolean}){
+export default function MuestraPersonal({inicial,elegible,habilitada,enlacesHabilitados=false,automatic=false}:{inicial:ConsentimientoMuestra;elegible:boolean;habilitada:boolean;enlacesHabilitados?:boolean;automatic?:boolean}){
  const router=useRouter()
  const [estado,setEstado]=useState(inicial),[consent,setConsent]=useState(inicial.publica),[pendiente,setPendiente]=useState(false),[error,setError]=useState(false)
  const lock=useRef(false)
@@ -19,7 +19,7 @@ export default function MuestraPersonal({inicial,elegible,habilitada,enlacesHabi
  }
  return <section className="mt-5 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7">
   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-impact text-xl font-semibold tracking-tight">Mi catálogo para compartir</h2></div>
-  <p className="mt-3 text-sm leading-6 text-[#655B56]">{enlacesHabilitados?'Tu catálogo muestra los productos de Flor con tu alias. Para vender con tu código, conectá Whop y esperá la aprobación de Flor.':'Tu catálogo muestra los productos de Flor con tu alias. Podés compartir esta vista informativa sin vincular Whop.'}</p>
+  <p className="mt-3 text-sm leading-6 text-[#655B56]">{enlacesHabilitados?(automatic?'Tu catálogo muestra los productos de Flor con tu alias. Al verificarse tu cuenta y afiliación en Whop, tu código se aplica a los productos habilitados.':'Tu catálogo muestra los productos de Flor con tu alias. Para vender con tu código, conectá Whop y esperá la aprobación de Flor.'):'Tu catálogo muestra los productos de Flor con tu alias. Podés compartir esta vista informativa sin vincular Whop.'}</p>
   <p role="status" className="mt-4 rounded-xl bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#294A38]">{estado.publica&&habilitada&&elegible?'Autorización guardada · comprobá tu enlace':estado.publica?'Autorización guardada · muestra no disponible':'Muestra privada'}</p>
   <label className="mt-4 flex min-h-11 items-start gap-3 rounded-xl border border-[#E7DDD5] p-3 text-sm leading-6 text-[#211C19] focus-within:border-[#294A38]"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} disabled={pendiente||error||!elegible&&!consent} className="mt-1 h-5 w-5 shrink-0 accent-[#294A38]"/><span>Autorizo publicar mi alias y las fichas públicas de Flor como catálogo informativo, sin atribución comercial. Puedo retirar esta autorización.</span></label>
   <button type="button" onClick={guardar} disabled={pendiente||error||consent===estado.publica||consent&&!elegible} className="mt-4 min-h-11 w-full rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38] sm:w-auto">{pendiente?'Guardando…':'Guardar autorización de muestra'}</button>

@@ -1,0 +1,86 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup:html}=require('react-dom/server')
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
+function load(file,deps={},globals={}){const m={exports:{}};new Function('require','module','exports',...Object.keys(globals),ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports,...Object.values(globals));return m.exports}
+const uid='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222',other='33333333-3333-4333-8333-333333333333',key='reto-diciembre/'+id+'/44444444-4444-4444-8444-444444444444.mp4',stamp='2026-01-01T00:00:00Z'
+const esUuid=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x)
+function fixture(opts={}){
+ const calls=[],state={enabled:true,status:'aprobada',whop:'verificada',...opts};let reads=0,authReads=0
+ const cls={id,activo:true,tipo:'clase',video_key:key,...opts.clase}
+ const rows=opts.rows??[{usuaria_id:uid,clase_id:id,completada_at:stamp}]
+ const db={from(table){const filters=[];calls.push({table,filters});return {select(){return this},eq(k,v){filters.push([k,v]);return this},in(k,v){filters.push([k,v]);return this},limit(n){assert.equal(table,'reto_diciembre_progreso');assert.equal(n,2);return Promise.resolve({data:rows,count:opts.count??rows.length,error:opts.readError??null})},maybeSingle:async()=>{assert.equal(table,'reto_diciembre_clases');reads++;return {data:opts.missing?null:reads>1&&opts.changed?{...cls,video_key:key+'changed'}:cls,error:opts.classError??null}}}},rpc:async(name,args)=>{calls.push({rpc:name,args});assert.equal(name,'registrar_progreso_reto_diciembre');assert.equal(args.p_usuaria_id,uid);assert.equal(args.p_clase_id,id);return {data:opts.rpcDenied?null:{clase_id:id,completada_at:stamp},error:opts.rpcError??null}}}
+ const server=load('src/lib/reto-learning-server.ts',{'./reto-experience':{retoExperienciaNuevaPara:()=>opts.nonPilot!==true},'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/admin':{createAdminClient:()=>db},'./reto-diciembre-server':{retoAprendizajeHabilitado:()=>state.enabled,estadoRetoDiciembre:async()=>{authReads++;return {estado:authReads>1&&opts.revoke?'revocada':state.status,usuariaId:uid}},claveVideoReto:(i,k)=>i===id&&k===key},'./reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>{calls.push('whop');return {estado:state.whop}}},'./class-management':{esUuid}})
+ return {server,calls,state}
+}
+test('welcome permits own approved cohort before Whop; regular lessons require verified current affiliation',async()=>{
+ const welcome=fixture({clase:{tipo:'bienvenida'},whop:'sin_conectar'});assert.deepEqual(await welcome.server.registrarProgresoReto(id),{status:200,claseId:id,completada:true});assert.equal(welcome.calls.includes('whop'),false)
+ for(const whop of ['sin_conectar','pendiente','sin_acceso','error']){const f=fixture({whop});assert.equal((await f.server.registrarProgresoReto(id)).status,403);assert.equal(f.calls.some(x=>x.rpc),false)}
+ const regular=fixture();assert.equal((await regular.server.registrarProgresoReto(id)).status,200);assert.equal(regular.calls.includes('whop'),true)
+})
+test('disabled schema, invalid class, hidden/foreign video and non-approved cohort never write learning or financial rows',async()=>{
+ for(const opts of [{enabled:false},{status:'pendiente'},{status:'revocada'},{status:'admin'},{missing:true},{clase:{activo:false}},{clase:{tipo:'other'}},{clase:{id:other}},{clase:{video_key:'clases/'+id+'.mp4'}}]){const f=fixture(opts);assert.notEqual((await f.server.registrarProgresoReto(id)).status,200);assert.equal(f.calls.some(x=>x.rpc),false)}
+ const f=fixture();assert.equal((await f.server.registrarProgresoReto('bad')).status,400);assert.deepEqual(f.calls,[])
+})
+test('revocation/replacement and a failed atomic backend readback do not confirm completion',async()=>{
+ for(const opts of [{revoke:true},{changed:true},{rpcDenied:true},{rpcError:{}},{classError:{}}]){const f=fixture(opts);assert.notEqual((await f.server.registrarProgresoReto(id)).status,200);if(opts.revoke||opts.changed)assert.equal(f.calls.some(x=>x.rpc),false)}
+ const f=fixture();assert.deepEqual(await f.server.registrarProgresoReto(id),await f.server.registrarProgresoReto(id));assert.ok(f.calls.filter(x=>x.table).every(x=>x.table==='reto_diciembre_clases'));assert.ok(!JSON.stringify(f.calls).match(/ranking|puntos|ventas|comision/))
+})
+test('reader preserves exact own completion after reload and distinguishes unavailable reads from no progress',async()=>{
+ const f=fixture();assert.deepEqual(await f.server.leerProgresoReto([id]),{estado:'lista',completadas:[id]});assert.deepEqual(f.calls[0].filters,[['usuaria_id',uid],['clase_id',[id]]])
+ const empty=fixture({rows:[]});assert.deepEqual(await empty.server.leerProgresoReto([id]),{estado:'lista',completadas:[]})
+ for(const opts of [{rows:[{usuaria_id:other,clase_id:id,completada_at:stamp}]},{rows:[{usuaria_id:uid,clase_id:other,completada_at:stamp}]},{rows:[{usuaria_id:uid,clase_id:id,completada_at:'bad'}]},{count:2},{readError:{}},{revoke:true}]){const f=fixture(opts);assert.notEqual((await f.server.leerProgresoReto([id])).estado,'lista')}
+ const off=fixture({enabled:false});assert.equal((await off.server.leerProgresoReto([id])).estado,'deshabilitado');assert.deepEqual(off.calls,[])
+})
+test('learning read tolerates minor database clock drift without accepting implausibly future completion',async()=>{
+ const near=fixture({rows:[{usuaria_id:uid,clase_id:id,completada_at:new Date(Date.now()+30000).toISOString()}]});assert.equal((await near.server.leerProgresoReto([id])).estado,'lista')
+ const future=fixture({rows:[{usuaria_id:uid,clase_id:id,completada_at:new Date(Date.now()+120000).toISOString()}]});assert.equal((await future.server.leerProgresoReto([id])).estado,'error')
+})
+test('progress API accepts only one class ID from same origin; no owner, totals or points from client',async()=>{
+ const calls=[],route=load('src/app/api/reto-diciembre/progreso/route.ts',{'@/lib/reto-learning-server':{registrarProgresoReto:async id=>{calls.push(id);return {status:200,claseId:id,completada:true}}}})
+ const url='https://example.invalid/api/reto-diciembre/progreso',request=(body,headers={},query='')=>new Request(url+query,{method:'POST',headers:{origin:'https://example.invalid','content-type':'application/json',...headers},body})
+ for(const [body,headers,query] of [[JSON.stringify({claseId:id,owner:other}),{},''],[JSON.stringify({claseId:id,puntos:999}),{},''],['{}',{},''],[JSON.stringify({claseId:id}),{origin:'https://evil.invalid'},''],[JSON.stringify({claseId:id}),{},'?owner=other'],[JSON.stringify({claseId:id}),{'content-type':'text/plain'},''],['x'.repeat(129),{},'']])assert.ok([400,403,413].includes((await route.POST(request(body,headers,query))).status))
+ assert.deepEqual(calls,[]);const ok=await route.POST(request(JSON.stringify({claseId:id})));assert.equal(ok.status,200);assert.deepEqual(await ok.json(),{claseId:id,completada:true});assert.deepEqual(calls,[id]);assert.equal(route.GET,undefined)
+})
+function player(props,responses=[true]){
+ const slots=[],calls=[],refreshes=[];let cursor=0
+ const hooks={useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],value=>{slots[i]=value}]},useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i]}}
+ const Comp=load('src/app/reto-diciembre/RetoVideo.tsx',{'react':hooks,'next/navigation':{useRouter:()=>({refresh:()=>refreshes.push(true)})}},{fetch:async(url,options)=>{calls.push({url,options});if(url.endsWith('/video'))return {ok:true,json:async()=>({url:'https://example.invalid/private.mp4'})};const ok=responses.shift()??true;return {ok,json:async()=>ok?{claseId:id,completada:true}:{error:'unavailable'}}}}).default
+ const render=()=>{cursor=0;return Comp({id,...props})}
+ function find(tree,type,label){if(!tree||typeof tree!=='object')return null;if(tree.type===type&&(label===undefined||tree.props.children===label))return tree;for(const child of React.Children.toArray(tree.props?.children)){const got=find(child,type,label);if(got)return got}return null}
+ const settle=()=>new Promise(r=>setImmediate(r))
+ return {render,find,calls,refreshes,settle}
+}
+test('player records only at ended, confirms congratulations after backend success and avoids duplicate events',async()=>{
+ const f=player({registro:true});let tree=f.render();assert.doesNotMatch(html(tree),/Clase completada/);await f.find(tree,'button','Ver clase').props.onClick();tree=f.render();const v=f.find(tree,'video');assert.ok(v);assert.equal(f.calls.length,1);v.props.onEnded();v.props.onEnded();await f.settle();tree=f.render();assert.equal(f.calls.length,2);assert.deepEqual(JSON.parse(f.calls[1].options.body),{claseId:id});assert.match(html(tree),/¡Clase completada! Seguís avanzando/);assert.equal(f.refreshes.length,1);f.find(tree,'video').props.onEnded();await f.settle();assert.equal(f.calls.length,2)
+})
+test('player permits retry after failure and completed prop survives reload; legacy playback does not register',async()=>{
+ const f=player({registro:true},[false,true]);await f.find(f.render(),'button','Ver clase').props.onClick();f.find(f.render(),'video').props.onEnded();await f.settle();let tree=f.render();assert.match(html(tree),/no pudimos guardar tu avance/);assert.doesNotMatch(html(tree),/¡Clase completada!/);f.find(tree,'button','Reintentar guardar avance').props.onClick();await f.settle();tree=f.render();assert.match(html(tree),/¡Clase completada!/)
+ const complete=player({registro:true,completada:true});assert.match(html(complete.render()),/¡Clase completada!/);assert.equal(complete.calls.length,0)
+ const legacy=player({});await legacy.find(legacy.render(),'button','Ver clase').props.onClick();legacy.find(legacy.render(),'video').props.onEnded();await legacy.settle();assert.equal(legacy.calls.length,1)
+})
+test('Flor can select welcome and reuse the existing private upload; empty class list contains no invented class/video',()=>{
+ const Comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'./RetoUpload':{default:({claseId})=>React.createElement('div',{'data-upload-class':claseId})},'./RetoRegistroLink':{default:()=>null}}).default
+ const empty=html(React.createElement(Comp,{miembros:[],clases:[],aprendizajeHabilitado:true}));assert.match(empty,/Bienvenida al Reto/);assert.match(empty,/Todavía no hay videos/);assert.doesNotMatch(empty,/data-upload-class/)
+ const filled=html(React.createElement(Comp,{miembros:[],clases:[{id,titulo:'Video real',descripcion:'',orden:0,activo:false,tieneVideo:false,tipo:'bienvenida'}],aprendizajeHabilitado:true,encuestaRetoActiva:true}));assert.match(filled,/data-upload-class=/);assert.match(filled,/Bienvenida · Borrador/);assert.match(filled,/href="\/admin\/reto-diciembre\/encuesta"/)
+ const legacy=html(React.createElement(Comp,{miembros:[],clases:[]}));assert.doesNotMatch(legacy,/Bienvenida al Reto/)
+})
+test('admin validates welcome type, keeps drafts and reports the unique published welcome conflict',async()=>{
+ const domain=load('src/lib/reto-diciembre-server.ts',{'server-only':{},'@/lib/supabase/server':{},'@/lib/supabase/admin':{}})
+ assert.deepEqual(domain.fichaReto({titulo:'Bienvenida',descripcion:'',orden:0,tipo:'bienvenida'}),{titulo:'Bienvenida',descripcion:'',orden:0,tipo:'bienvenida'});assert.equal(domain.fichaReto({titulo:'Clase',orden:0,tipo:'otro'}),null)
+ const writes=[],setting={enabled:true,duplicate:false};let action
+ const db={from(table){assert.equal(table,'reto_diciembre_clases');return {insert(v){writes.push(v);action='insert';return this},update(v){writes.push(v);action='update';return this},eq(){return this},select(){return this},single:async()=>({data:{id}}),maybeSingle:async()=>action==='update'?{data:null,error:setting.duplicate?{code:'23505'}:null}:{data:{id,video_key:key,tipo:'bienvenida'}}}}}
+ const route=load('src/app/api/admin/reto-diciembre/route.ts',{'next/server':{NextResponse:Response},'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:other}})},'@/lib/supabase/admin':{createAdminClient:()=>db},'@/lib/reto-diciembre-server':{...domain,retoDiciembreHabilitado:()=>true,retoAprendizajeHabilitado:()=>setting.enabled},'@/lib/class-management':{esUuid},'@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>false,encuestaRetoPara:()=>false}})
+ const send=body=>route.POST(new Request('https://example.invalid/api/admin/reto-diciembre',{method:'POST',body:JSON.stringify(body)}))
+ assert.equal((await send({action:'crear',titulo:'Bienvenida',descripcion:'',orden:0,tipo:'bienvenida'})).status,200);assert.deepEqual(writes[0],{titulo:'Bienvenida',descripcion:'',orden:0,tipo:'bienvenida',activo:false})
+ assert.equal((await send({action:'crear',titulo:'Clase',orden:0,tipo:'otro'})).status,400)
+ setting.enabled=false;assert.equal((await send({action:'crear',titulo:'Bienvenida',orden:0,tipo:'bienvenida'})).status,503);setting.enabled=true;setting.duplicate=true;action=null
+ const duplicate=await send({action:'publicar',id});assert.equal(duplicate.status,409);assert.match((await duplicate.json()).error,/Ya hay una bienvenida publicada/)
+})
+test('migration separates learning from sales, keeps one active welcome and uses idempotent service-only cohort/class locks',()=>{
+ const sql=read('supabase/migrations/20261202212306_reto_welcome_and_learning_progress.sql')
+ assert.match(sql,/tipo text not null default 'clase'/);assert.match(sql,/unique index[\s\S]*where tipo='bienvenida' and activo/);assert.match(sql,/primary key\(usuaria_id,clase_id\)/);assert.match(sql,/enable row level security/);assert.match(sql,/estado='aprobada' for share/);assert.match(sql,/tipo=p_tipo and video_key=p_video_key/);assert.match(sql,/on conflict \(usuaria_id,clase_id\) do nothing/);assert.match(sql,/security invoker set search_path=''/);assert.doesNotMatch(sql,/grant[^;]+to (?:anon|authenticated).*progreso|update public\.perfiles|insert into.*ranking/i)
+})
+
+test('learning endpoints do not read or write progress for a nonpilot owner',async()=>{
+ const f=fixture({nonPilot:true});assert.equal((await f.server.leerProgresoReto([id])).estado,'sin_acceso');assert.equal((await f.server.registrarProgresoReto(id)).status,403);assert.equal(f.calls.length,0)
+})

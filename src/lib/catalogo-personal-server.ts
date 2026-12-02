@@ -122,7 +122,16 @@ function dtoMuestra(row:unknown,id:string):ConsentimientoMuestra|null{
  return {alias:r.slug,publica:r.muestra_publica,revision:r.revision_muestra}
 }
 async function leerMuestra(s:Sesion){const r=await s.db.from('catalogo_personal_aliases').select(camposMuestra).eq('owner_id',s.id).maybeSingle();return r.error?null:dtoMuestra(r.data,s.id)}
-async function bienvenidaCompletaCatalogo(db:Db,id:string){const r=await db.from('bienvenida_perfiles').select('usuaria_id,completado_at').eq('usuaria_id',id).maybeSingle();return !r.error&&r.data?.usuaria_id===id&&typeof r.data.completado_at==='string'&&Number.isFinite(Date.parse(r.data.completado_at))}
+const encuestaPropiaReto=()=>process.env.RETO_DICIEMBRE_ENABLED==='true'&&process.env.RETO_ENCUESTA_ENABLED==='true'&&process.env.RETO_ENCUESTA_SCHEMA_READY==='true'
+async function encuestaRetoDelActor(id:string){return encuestaPropiaReto()&&(await import('./reto-encuesta-access')).encuestaRetoPara(id)}
+async function bienvenidaCompletaCatalogo(db:Db,id:string){
+ if(await encuestaRetoDelActor(id)){
+  const miembro=await db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',id).maybeSingle()
+  if(miembro.error||miembro.data&&miembro.data.usuaria_id!==id)return false
+  if(miembro.data?.estado==='aprobada'){const {leerCompletitudEncuestaReto}=await import('./reto-encuesta-access');return await leerCompletitudEncuestaReto(db,id)==='completa'}
+ }
+ const r=await db.from('bienvenida_perfiles').select('usuaria_id,completado_at').eq('usuaria_id',id).maybeSingle();return !r.error&&r.data?.usuaria_id===id&&typeof r.data.completado_at==='string'&&Number.isFinite(Date.parse(r.data.completado_at))
+}
 export async function leerMiMuestra():Promise<{muestra:ConsentimientoMuestra|null;elegible:boolean;habilitada:boolean}>{
  if(!muestraSchemaLista())return {muestra:null,elegible:false,habilitada:false}
  const s=await sesion(),habilitada=muestraPersonalHabilitada()
@@ -141,7 +150,7 @@ export async function guardarMiMuestra(input:unknown):Promise<{status:number;mue
   if(!actual||actual.revision!==e.revision)return {status:409}
   if(e.publica&&(!muestraPersonalHabilitada()||!s.confirmada||await elegibilidad(s.db,s.id)!==true||!await bienvenidaCompletaCatalogo(s.db,s.id)))return {status:403}
   if(actual.publica===e.publica)return {status:200,muestra:actual}
-  const r=await createAdminClient().rpc('guardar_muestra_catalogo_personal',{p_actor:s.id,p_publica:e.publica,p_revision:e.revision,p_consent_version:e.consentVersion})
+  const r=await createAdminClient().rpc(await encuestaRetoDelActor(s.id)?'guardar_muestra_catalogo_personal_con_encuesta_reto':'guardar_muestra_catalogo_personal',{p_actor:s.id,p_publica:e.publica,p_revision:e.revision,p_consent_version:e.consentVersion})
   const confirmada=await leerMuestra(s)
   return !r.error&&r.data==='guardado'&&confirmada?.alias===actual.alias&&confirmada.publica===e.publica&&confirmada.revision===actual.revision+1?{status:200,muestra:confirmada}:{status:409}
  }catch(e){unstable_rethrow(e);return {status:503}}

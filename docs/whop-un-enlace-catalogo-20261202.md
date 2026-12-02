@@ -6,7 +6,7 @@ La alumna reserva su alias, autoriza la vista pública de su catálogo y present
 
 La conexión distingue la afiliación por producto (`apaf_`) de la afiliación antigua por negocio (`aff_`). Conserva el identificador real de Whop, la usuaria, el negocio y el producto usado como prueba; no fabrica identificadores.
 
-El catálogo reutiliza las fichas y el código de esa alumna. Cada clic en Comprar valida de nuevo el acceso, la autorización pública, la conexión, el producto, la variante, precio y stock actuales. Comprueba la inscripción exacta en el producto o un programa global abierto con comisión positiva y sin solicitud obligatoria. Una inscripción archivada deniega el producto. La URL final es la ruta oficial del producto con `?a=codigo`. No crea pagos, afiliaciones, porcentajes ni configuraciones de checkout.
+El catálogo reutiliza las fichas y el código de esa alumna. Cada clic en Comprar valida de nuevo el acceso, la autorización pública, la conexión, el producto, la variante, precio y stock actuales. Comprueba la inscripción exacta en el producto, la afiliación activa ya aprobada del negocio con oferta global vigente, o un programa global abierto con comisión positiva y sin solicitud obligatoria. La obligación de solicitar entrada al negocio no invalida una afiliación que Whop ya aprobó. Una inscripción archivada deniega el producto. La URL final es la ruta oficial del producto con `?a=codigo`. No crea pagos, afiliaciones, porcentajes ni configuraciones de checkout.
 
 El catálogo general no recibe automáticamente un código personal. Los enlaces manuales históricos se conservan y pueden retirarse; cuando está disponible el flujo nuevo, desaparece el formulario de nuevas cargas manuales.
 
@@ -27,7 +27,8 @@ El catálogo general no recibe automáticamente un código personal. Los enlaces
 - Suite completa: 1.332 pruebas, 1.307 correctas y 25 fallos reproducidos en la base anterior (fixtures de Inicio, navegación, categorías e inventario). Sin regresiones nuevas detectadas en el circuito Whop.
 - CSS real de nueve escenarios locales: 320, 360, 390, 430 y 1.280 px medidos en Chrome, sin desborde horizontal. Inputs del flujo nuevo de al menos 16 px. Estas muestras locales no sustituyen la prueba autenticada real.
 - Migración `20261202204136_whop_native_binding_and_commercial_test_pilot.sql` aplicada con precondiciones de las funciones existentes, transacción, control de bloqueos y privilegios solo de servidor. No elimina datos, modifica comisiones ni abre tablas al cliente.
-- El cierre de la prueba real debe comprobar Alex Prueba, aprobación de Flor y al menos dos productos diferentes conservando el código, sin efectuar una compra.
+- Prueba autenticada real completada: Alex Prueba reservó `alex-prueba`, autorizó la muestra y presentó su enlace. Se aprobó su fila exacta desde el panel administrador. El catálogo tenía 57 productos seleccionados, todos con Comprar. Se abrieron Tote Tommy Hilfiger Darby Black y Crossbody Tommy Hilgifer Cream B/P en Whop, conservando `a=alexsantillanalzua` en ambas URL. No se realizó ninguna compra ni se verificó un pago de comisión. La tabla de configuraciones de checkout siguió vacía.
+- Producción verificada para este cierre: `23eabb2de9900dbd0e3d5810df9fc94a7582e43e`. Los cambios visuales posteriores de otros chats se incorporan antes de cualquier nuevo despliegue; la portada WHO'S NEXT fue rechazada y no debe reintroducirse.
 
 ## Fuentes oficiales
 

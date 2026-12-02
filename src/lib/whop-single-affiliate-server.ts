@@ -12,6 +12,8 @@ import {WHOP_MIRROR_KEY,mirrorSnapshot} from './whop-public-catalog'
 import {parseSingleCodeInput,parseSingleReference,validateReferenceInSnapshot,singleCodeDto,singleCodeReviewInput,esVinculacionWhop,type SingleCodeRecord} from './whop-single-affiliate'
 import {verificarVinculacionWhop,diagnosticarVinculacionWhop} from './whop-single-affiliate-provider'
 import {internalPilotForOwner,validateInternalPilotReference} from './whop-single-affiliate-internal'
+import {soyMiembroRetoDiciembreAprobado,leerMiAfiliacionReto} from './reto-affiliate-gate-server'
+import {leerMiIdentidadWhopVerificada} from './whop-oauth-server'
 const schema=()=>process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY==='true'
 export const singleCodeEnabled=()=>schema()&&muestraPersonalHabilitada()&&process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED==='true'
 export function singleCodePilotOwner(env:Record<string,string|undefined>=process.env):string|null{const id=env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID;return env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED==='true'&&idReto(id)&&(!esCuentaPrueba(id)||permitePilotoComercialPrueba(id,env))?id:null}
@@ -47,6 +49,48 @@ export async function leerMiPilotoWhop(){
  }catch{return null}
 }
 const result=(status:number,record?:SingleCodeRecord|null,diagnostic?:string)=>({status,record,diagnostic})
+/** Automatic Reto review requires control of both accounts. A public referral
+ * code proves provider affiliation, never ownership of the student's account. */
+async function autoVerificarCodigoReto(a:NonNullable<Awaited<ReturnType<typeof own>>>,pending:SingleCodeRecord){
+ const db=createAdminClient()
+ const pendingResult=async(diagnostic:string)=>{
+  const current=await record(db,a.id)
+  return JSON.stringify(current)===JSON.stringify(pending)?result(200,current,diagnostic):result(409,undefined,'stale')
+ }
+ if(!singleCodeOwnerEnabled(a.id)||!a.eligible||!a.muestra?.publica||pending.ownerId!==a.id||pending.state!=='pendiente'||!pending.reference||pending.showcaseRevision!==a.muestra.revision||pending.revision>=999999998||!await soyMiembroRetoDiciembreAprobado(a.id))return pendingResult('reto_not_eligible')
+ const identity=await leerMiIdentidadWhopVerificada()
+ if(identity?.ownerId!==a.id||!/^user_[A-Za-z0-9]{1,80}$/.test(identity.userId))return pendingResult('whop_identity_required')
+ const source=await fuenteReferencia(db,a.id,pending.reference.reference,pending.reference.code)
+ if(!source)return pendingResult('reference_stale')
+ const proof=await diagnosticarVinculacionWhop(pending.reference.code,source.productId)
+ if(!proof.ok)return pendingResult(proof.reason==='http'?'whop_http_'+proof.httpStatus:'whop_'+proof.reason)
+ const binding=proof.binding
+ if(!esVinculacionWhop(binding)||binding.code!==pending.reference.code||binding.userId!==identity.userId||binding.proofKind==='product_affiliate'&&source.productId!==undefined&&binding.proofProductId!==source.productId)return pendingResult('whop_identity_mismatch')
+ const [current,actor,approved,identityAfter,sourceAfter]=await Promise.all([record(db,a.id),own(),soyMiembroRetoDiciembreAprobado(a.id),leerMiIdentidadWhopVerificada(),fuenteReferencia(db,a.id,pending.reference.reference,pending.reference.code)])
+ if(JSON.stringify(current)!==JSON.stringify(pending))return result(409,undefined,'stale')
+ if(actor?.id!==a.id||!actor.eligible||!actor.muestra?.publica||actor.muestra.revision!==pending.showcaseRevision||actor.muestra.alias!==a.muestra.alias||!approved||!singleCodeOwnerEnabled(a.id))return pendingResult('reto_not_eligible')
+ if(identityAfter?.ownerId!==a.id||identityAfter.userId!==identity.userId)return pendingResult('whop_identity_required')
+ if(!sourceAfter||sourceAfter.productId!==source.productId)return pendingResult('reference_stale')
+ const r=await db.from(table).update({state:'revisada',affiliate_id:binding.affiliateId,whop_user_id:binding.userId,proof_kind:binding.proofKind??'legacy_affiliate',proof_product_id:binding.proofProductId??null,revision:pending.revision+1,reviewed_at:new Date().toISOString(),reviewed_by:null}).eq('owner_id',a.id).eq('state','pendiente').eq('revision',pending.revision)
+ if(r.error)return pendingResult(r.error.code==='23505'?'whop_account_in_use':'whop_verification_unavailable')
+ const saved=await record(db,a.id)
+ return saved?.revision===pending.revision+1&&saved.state==='revisada'&&JSON.stringify(saved.reference)===JSON.stringify(pending.reference)&&JSON.stringify(saved.binding)===JSON.stringify(binding)?result(200,saved):result(409,undefined,'readback')
+}
+/** The OAuth callback can finish the authenticated student's already consented
+ * request. It cannot select an owner, code, cohort or provider identity. */
+export async function revalidarMiConexionWhopReto(){
+ if(!schema())return result(403)
+ try{
+  const a=await own()
+  if(!a)return result(401)
+  if(!singleCodeOwnerEnabled(a.id)||!a.eligible||!a.muestra?.publica||!await soyMiembroRetoDiciembreAprobado(a.id))return result(403,undefined,'reto_not_eligible')
+  const current=await record(createAdminClient(),a.id)
+  if(!current)return result(404,undefined,'not_found')
+  if(current.state==='revisada')return result(200,current,(await leerMiAfiliacionReto()).estado==='verificada'?'connection_verified':'whop_identity_required')
+  if(current.state!=='pendiente')return result(409,undefined,'stale')
+  return await autoVerificarCodigoReto(a,current)
+ }catch{return result(503,undefined,'whop_verification_unavailable')}
+}
 export async function leerMiCodigoWhop(){if(!schema())return {status:200,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};try{const a=await own();if(!a)return {status:401,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};const db=createAdminClient(),r=await record(db,a.id),enabled=singleCodeOwnerEnabled(a.id);return {status:200,enabled,eligible:a.eligible,record:r,products:[],pilotAvailable:!!(enabled&&a.eligible&&a.muestra&&(manualNativePilot(r,a.id,a.muestra.revision)||r?.state==='revisada'&&r.binding&&r.showcaseRevision===a.muestra.revision&&internalPilotForOwner(a.id,r.binding.code)))}}catch{return {status:503,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false}}}
 export async function guardarMiCodigoWhop(raw:unknown){
  const e=parseSingleCodeInput(raw);if(!e)return result(400);if(!schema())return result(403)
@@ -56,7 +100,9 @@ export async function guardarMiCodigoWhop(raw:unknown){
  const ref=e.action==='submit'?parseSingleReference(e.reference):null;if(e.action==='submit'&&(!ref||!await fuenteReferencia(db,a.id,ref.reference,ref.code)))return result(422)
  const n={code:ref?.code??null,reference:ref?.reference??null,affiliate_id:null,whop_user_id:null,proof_kind:null,proof_product_id:null,showcase_revision:e.action==='submit'?a.muestra!.revision:actual!.showcaseRevision,state:e.action==='submit'?'pendiente':'retirada',revision:(actual?.revision??0)+1,submitted_at:new Date().toISOString(),reviewed_at:null,reviewed_by:null}
  const r=actual?await db.from(table).update(n).eq('owner_id',a.id).eq('revision',actual.revision):await db.from(table).insert({...n,owner_id:a.id,seller_id:WHOP_EXPECTED_BUSINESS,consent_version:2})
- if(r.error)return result(r.error.code==='23505'?409:503);const saved=await record(db,a.id);return saved?.revision===n.revision&&saved.state===n.state&&JSON.stringify(saved.reference)===JSON.stringify(ref)&&saved.binding===null?result(200,saved):result(409)
+ if(r.error)return result(r.error.code==='23505'?409:503);const saved=await record(db,a.id)
+ if(saved?.revision!==n.revision||saved.state!==n.state||JSON.stringify(saved.reference)!==JSON.stringify(ref)||saved.binding!==null)return result(409)
+ return e.action==='submit'&&await soyMiembroRetoDiciembreAprobado(a.id)?await autoVerificarCodigoReto(a,saved):result(200,saved)
  }catch{return result(503)}
 }
 export async function leerCodigosWhopAdmin(){const owner=singleCodePilotOwner();const general=singleCodeGeneralEnabled();if(!singleCodeEnabled()||(!general&&!owner))return {status:403,rows:[]};try{if(!await admin())return {status:403,rows:[]};const db=createAdminClient(),q=db.from(table).select(fields).eq('state','pendiente');const r=await (general?q:q.eq('owner_id',owner!)).order('submitted_at').limit(101);if(r.error||!Array.isArray(r.data))return {status:503,rows:[]};const rows=await Promise.all(r.data.slice(0,100).map(async x=>{const d=singleCodeDto(x,x.owner_id);if(!d||(!general&&d.ownerId!==owner)||!singleCodeOwnerEnabled(d.ownerId)||d.state!=='pendiente')throw Error();return {...d,alias:(await ownerAlias(db,d.ownerId))?.alias??null}}));return {status:200,rows,limited:r.data.length>100}}catch{return {status:503,rows:[]}}}

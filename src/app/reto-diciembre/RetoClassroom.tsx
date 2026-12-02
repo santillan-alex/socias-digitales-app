@@ -1,43 +1,109 @@
+import type {ReactNode} from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import RetoVideo from './RetoVideo'
-import MiCatalogoPersonalLink from '@/components/MiCatalogoPersonalLink'
-import { RankingGeneralAlumna } from '@/components/RankingGeneral'
-export type ClaseRetoPublica={id:string;titulo:string;descripcion:string;orden:number;activo:boolean}
-function IconoReto({tipo}:{tipo:'play'|'bolso'|'meta'|'flecha'}) {
- return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className="h-6 w-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{tipo==='play'?<><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 8 6 4-6 4z"/></>:tipo==='bolso'?<><path d="M4 8h16l1 13H3L4 8z"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></>:tipo==='meta'?<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></>:<path d="M5 12h14m-6-6 6 6-6 6"/>}</svg>
+import styles from './RetoClassroom.module.css'
+
+export type ClaseRetoPublica={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;tipo?:'bienvenida'|'clase';completada?:boolean}
+export type OnboardingReto={estado:'sin_conectar'|'pendiente'|'verificando'|'activa'|'error';enlaceUrl?:string;catalogoUrl?:string;error?:string}
+export type NegocioReto={facturacionUSD:number|null;comisionUSD:number|null;puntos:number|null}
+export type FotoComunidadReto={src:string;alt:string}
+export type RetoClassroomProps={
+ clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode
+ onboarding?:OnboardingReto;bienvenida?:ClaseRetoPublica|null;videoBienvenida?:ReactNode;negocio?:NegocioReto;ranking?:ReactNode
+ comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean
 }
-export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario}:{clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:React.ReactNode}){
- return <main data-platform-role="member" className="min-h-dvh bg-[#F4EFEA] bg-[radial-gradient(ellipse_at_top_right,_#F4CAD8_0%,_transparent_42%)] px-5 pb-28 pt-7 text-[#211C19] sm:px-8">
- <div className="mx-auto max-w-5xl"><div className="flex flex-wrap items-center justify-between gap-3"><Link href={exclusivo?"/perfil":"/inicio"} className="inline-flex min-h-11 items-center text-sm text-[#294A38]">← {exclusivo?"Mi perfil":"Mi inicio"}</Link><Link href="/catalogo" className="inline-flex min-h-11 items-center text-sm font-medium text-[#294A38] underline underline-offset-4">Catálogo de diciembre</Link></div>
- <header className="relative mt-5 isolate overflow-hidden rounded-[28px] bg-[#294A38] text-white">
- <div className="relative z-10 grid min-w-0 sm:grid-cols-[1.1fr_.9fr]">
- <div className="min-w-0 p-6 sm:p-9 lg:p-12"><p className="inline-flex rounded-full border border-white/25 px-3 py-1.5 text-xs font-medium uppercase tracking-[.12em] text-[#F4CAD8]">Edición diciembre · Reto</p>
- <h1 className="mt-6 max-w-2xl font-serif text-[clamp(2.6rem,7vw,4.2rem)] leading-[.98] tracking-tight">Tu próximo <span className="italic text-[#F4CAD8]">gran paso.</span></h1><p className="mt-4 max-w-xs text-sm leading-6 text-[#FFFDFA]/85">¡Bienvenida al Reto Diciembre!</p>
- <Link href="#clases-reto" className="mt-7 inline-flex min-h-11 items-center gap-3 rounded-full bg-[#FFFDFA] px-5 py-3 text-sm font-medium text-[#294A38]">Ver mis clases <IconoReto tipo="flecha"/></Link></div>
- <figure className="relative m-3 min-h-44 overflow-hidden rounded-[20px] sm:ml-0 sm:min-h-64"><Image src="/art/reto-diciembre-editorial.webp" alt="Ambientación ilustrativa de la colección de diciembre" width={1200} height={800} priority className="absolute inset-0 h-full w-full object-cover"/><figcaption className="absolute bottom-2 right-2 rounded-full bg-[#FFFDFA]/90 px-2 py-1 text-[10px] text-[#655B56]">Imagen ilustrativa</figcaption></figure>
- </div></header>
- <section aria-labelledby="primeros-pasos" className="mt-8">
- <h2 id="primeros-pasos" className="font-serif text-3xl">Empezá por acá</h2>
- <ol className="mt-4 grid gap-3 sm:grid-cols-2">
- <li className="min-w-0"><Link href="#clases-reto" className="group flex h-full min-h-36 flex-col justify-between gap-5 rounded-[23px] bg-[#F4CAD8] p-5 text-[#211C19]"><div className="flex items-start justify-between gap-4"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#FFFDFA] text-[#7C1D2A]"><IconoReto tipo="play"/></span><span className="text-xs font-medium text-[#655B56]">01</span></div><div className="flex items-end justify-between gap-2"><div><h3 className="font-serif text-2xl">Bienvenida y clases</h3><p className="mt-1 text-xs text-[#655B56]">Ir al aula</p></div><IconoReto tipo="flecha"/></div></Link></li>
- <li className="min-w-0"><Link href="/catalogo" className="group flex h-full min-h-36 flex-col justify-between gap-5 rounded-[23px] bg-[#E8DBC4] p-5 text-[#211C19]"><div className="flex items-start justify-between gap-4"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#FFFDFA] text-[#294A38]"><IconoReto tipo="bolso"/></span><span className="text-xs font-medium text-[#655B56]">02</span></div><div className="flex items-end justify-between gap-2"><div><h3 className="font-serif text-2xl">Conocé los productos</h3><p className="mt-1 text-xs text-[#655B56]">Ver catálogo completo</p></div><IconoReto tipo="flecha"/></div></Link></li>
- </ol>
- </section>
- <MiCatalogoPersonalLink/>
- <section aria-labelledby="metas-reto" className="mt-8 rounded-[26px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7">
- <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#F4EFEA] text-[#294A38]"><IconoReto tipo="meta"/></span><h2 id="metas-reto" className="font-serif text-3xl">Tus metas del Reto</h2></div>
- <p className="mt-3 text-xs leading-5 text-[#655B56]">Puntos de esta edición aún no disponibles. El ranking general de abajo es independiente.</p>
- <div className="mt-5 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">{[300,1000].map((meta,i)=><div key={meta} className="min-w-0 rounded-2xl bg-[#F4EFEA] p-4"><p className="text-xs text-[#655B56]">Meta {i+1}</p><p className="mt-2 font-serif text-3xl tabular-nums text-[#294A38]">{meta===1000?'1.000':meta} <span className="text-base">pts</span></p><div aria-hidden="true" className="mt-4 h-2 rounded-full border border-[#D6CBC0] bg-[repeating-linear-gradient(135deg,_#E7DDD5_0px,_#E7DDD5_3px,_#FFFDFA_3px,_#FFFDFA_7px)]"/><p className="mt-2 text-[11px] text-[#655B56]">Avance no disponible</p></div>)}</div>
- </section>
- <RankingGeneralAlumna/>
- <section aria-labelledby="clases-reto" className="mt-8 scroll-mt-6"><h2 id="clases-reto" className="font-serif text-3xl">Clases del Reto</h2>
- {error?<p role="alert" className="mt-7 rounded-2xl bg-white p-5 text-sm">No pudimos cargar las clases. <Link href="/reto-diciembre" className="font-medium underline">Reintentar</Link></p>:
- !clases?.length?<p className="mt-7 rounded-2xl bg-white p-6 text-sm">Todavía no hay clases publicadas para esta edición.</p>:
- <div className="mt-7 grid gap-4 sm:grid-cols-2">{clases.map((clase,index)=><article className="min-w-0 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5" key={clase.id}>
- <div aria-hidden="true" className="mb-4 grid aspect-[16/6] min-h-20 place-items-center rounded-xl bg-[#E8DBC4] text-[#294A38]"><span className="grid h-12 w-12 place-items-center rounded-full bg-[#FFFDFA]"><IconoReto tipo="play"/></span></div><p className="text-xs font-medium text-[#294A38]">Clase {index+1} · Publicada</p><h3 className="mt-2 break-words font-serif text-2xl">{clase.titulo}</h3>{clase.descripcion&&<p className="mt-2 break-words whitespace-pre-wrap text-sm leading-6 text-[#655B56]">{clase.descripcion}</p>}<RetoVideo id={clase.id}/></article>)}</div>}
- </section>
- {calendario}
- {mostrarUpgrade&&<section aria-label="Academy" className="mt-8 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7"><p className="text-xs font-semibold uppercase tracking-wider text-[#746A64]">Socias Digitales Academy</p><h2 className="mt-2 font-serif text-2xl">Seguí creciendo con Socias.</h2><p className="mt-2 text-sm leading-6 text-[#655B56]">Sumá la formación completa y el acompañamiento de Socias Digitales cuando quieras.</p><Link href="/socias" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline underline-offset-4">Conocer Socias →</Link></section>}
- </div></main>
+
+function IconoReto({tipo,className=''}:{tipo:'play'|'bolso'|'meta'|'flecha'|'check'|'personas'|'grafico'|'estrella';className?:string}){
+ return <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{tipo==='play'?<><rect x="3" y="4" width="18" height="16" rx="4"/><path d="m10 8 6 4-6 4z"/></>:tipo==='bolso'?<><path d="M4 8h16l1 13H3L4 8z"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></>:tipo==='meta'?<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></>:tipo==='check'?<path d="m5 12 4 4L19 6"/>:tipo==='personas'?<><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2m2-16a3 3 0 0 1 0 6m1 4a5 5 0 0 1 3 4v2"/></>:tipo==='grafico'?<><path d="M4 3v17h17M8 15l4-5 4 2 5-7"/></>:tipo==='estrella'?<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/>:<path d="M5 12h14m-6-6 6 6-6 6"/>}</svg>
+}
+
+function numero(value:number|null|undefined){return typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null}
+function moneda(value:number|null|undefined){const n=numero(value);return n===null?'—':new Intl.NumberFormat('es-AR',{style:'currency',currency:'USD',currencyDisplay:'narrowSymbol',maximumFractionDigits:2}).format(n)}
+function puntosTexto(value:number|null|undefined){const n=numero(value);return n===null?'—':new Intl.NumberFormat('es-AR',{maximumFractionDigits:2}).format(n)}
+function enlaceSeguro(value:string|undefined,fallback:string){
+ if(!value)return fallback
+ if(/^\/[A-Za-z0-9/_-]*$/.test(value))return value
+ try{const u=new URL(value);if(u.protocol==='https:'&&!u.username&&!u.password)return u.href}catch{}
+ return fallback
+}
+
+const fotosReales:FotoComunidadReto[]=[
+ {src:'/reto-diciembre/flor-encuentro.webp',alt:'Flor compartiendo una charla en un encuentro de Socias Digitales'},
+ {src:'/reto-diciembre/comunidad-encuentro.webp',alt:'Un encuentro presencial de la comunidad Socias Digitales'},
+ {src:'/reto-diciembre/comunidad-socias.webp',alt:'Socias conversando durante uno de los encuentros'},
+]
+
+export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,comunidad,activos,brochureUrl,registroProgreso=false}:RetoClassroomProps){
+ const conectada=onboarding.estado==='activa',puntos=conectada?numero(negocio?.puntos):null
+ const portada=activos?.portadaSrc,flor=activos?.florSrc??'/reto-diciembre/flor-bienvenida.webp'
+ const fotos=(comunidad?.fotos??fotosReales).slice(0,3)
+ const vincular=enlaceSeguro(onboarding.enlaceUrl,'/afiliadas/catalogo-personal'),catalogo=enlaceSeguro(onboarding.catalogoUrl,'/afiliadas/catalogo-personal')
+ const mensaje=onboarding.estado==='activa'?'Tu afiliación está conectada.':onboarding.estado==='pendiente'?'Tu afiliación está pendiente en Whop.':onboarding.estado==='verificando'?'Estamos comprobando tu afiliación.':onboarding.estado==='error'?'No pudimos comprobar tu afiliación.':'Activá tu espacio de ventas.'
+ const video=videoBienvenida??(bienvenida?<RetoVideo id={bienvenida.id} registro={registroProgreso} completada={bienvenida.completada===true}/>:null)
+ const clasesDelReto=(clases??[]).filter(c=>c.activo&&c.id!==bienvenida?.id)
+
+ return <main data-platform-role="member" className={styles.dashboard}>
+  <div className={styles.container}>
+   <nav aria-label="Tu espacio del Reto" className={styles.topNav}>
+    <Link href={exclusivo?'/perfil':'/inicio'} className={styles.back}>← {exclusivo?'Mi perfil':'Mi inicio'}</Link>
+    <span className={styles.edition}>The Revolution Argentina <span aria-hidden="true">✳</span> Diciembre</span>
+   </nav>
+
+   <header className={styles.hero}>
+    {portada&&<div className={styles.cover}><Image src={portada} width={1600} height={750} priority sizes="(max-width: 1100px) 100vw, 1120px" alt="The Revolution Argentina · Reto Diciembre"/></div>}
+    <div className={styles.heroBottom}><div><p className={styles.eyebrow}>Tu próximo capítulo</p><h1 className={styles.heroTitle}>¡Bienvenida al<br/><em>Reto Diciembre!</em></h1></div><Link href="#bienvenida-reto" className={styles.heroCta}>Empezar con Flor <IconoReto tipo="flecha"/></Link></div>
+   </header>
+
+   <nav aria-label="Secciones del Reto" className={styles.sectionNav}>
+    <a href="#bienvenida-reto">01 · Empezá acá</a><a href="#clases-reto">Mis clases</a><a href="#mi-negocio-reto">Mi negocio</a><a href="#comunidad-reto">La comunidad</a>
+   </nav>
+
+   <section id="bienvenida-reto" aria-labelledby="bienvenida-titulo" className={styles.welcome}>
+    <div className={styles.welcomeCopy}><p className={styles.step}>01 <span>Tu primer paso</span></p><h2 id="bienvenida-titulo">Primero, <em>conocé a Flor.</em></h2><p>Antes de empezar, mirá tu bienvenida y conocé cómo vamos a vivir este reto juntas.</p><figure className={styles.florPortrait}><Image src={flor} width={1000} height={1333} sizes="(max-width: 640px) 96px, 160px" alt="Flor trabajando con su computadora"/><figcaption>Flor Schauman<span>Socias Digitales</span></figcaption></figure></div>
+    <div className={styles.welcomeVideo}>{video?<><p className={styles.videoEyebrow}><IconoReto tipo="play"/> Tu bienvenida con Flor</p><div className={styles.player}>{video}</div></>:<div className={styles.videoUnavailable}><IconoReto tipo="play"/><p>Tu bienvenida con Flor</p><span>El video todavía no está disponible.</span></div>}</div>
+   </section>
+
+   <section aria-labelledby="afiliacion-reto" className={`${styles.affiliation} ${conectada?styles.affiliationReady:''}`}>
+    <div className={styles.affiliationIntro}><span className={styles.stepCircle}>{conectada?<IconoReto tipo="check"/>:'02'}</span><div><p className={styles.eyebrow}>Tu enlace, tu negocio</p><h2 id="afiliacion-reto">{mensaje}</h2><p>{conectada?'Ya podés entrar a tus clases y compartir tu catálogo.':onboarding.estado==='error'?(onboarding.error??'Volvé a intentarlo para conocer el estado de tu cuenta.'):onboarding.estado==='pendiente'?'Cuando Whop la active, comprobá tu vinculación para continuar.':'Vinculá un enlace de un producto de MujerBlack para continuar.'}</p></div></div>
+    <Link href={conectada?catalogo:vincular} className={conectada?styles.darkButton:styles.lightButton}>{conectada?'Abrir mi catálogo':onboarding.estado==='verificando'?'Ver mi vinculación':onboarding.estado==='pendiente'||onboarding.estado==='error'?'Comprobar vinculación':'Vincular mi cuenta'}<IconoReto tipo="flecha"/></Link>
+   </section>
+
+   <section id="clases-reto" aria-labelledby="clases-titulo" className={styles.classes}>
+    <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Aprender. Aplicar. Avanzar.</p><h2 id="clases-titulo">Tus clases del Reto.</h2></div><span className={styles.smallStatus}>{conectada?'Tu aula está activa':'Se habilitan con tu afiliación'}</span></div>
+    {!conectada&&<p className={styles.mutedIntro}>Conectá tu afiliación para entrar a las clases de esta edición.</p>}
+    {error?<p role="alert" className={styles.notice}>No pudimos cargar las clases. <Link href="/reto-diciembre">Volver a intentar</Link></p>:!clasesDelReto.length?<p role="status" className={styles.notice}>Todavía no hay clases publicadas para esta edición.</p>:<div className={styles.lessonGrid}>{clasesDelReto.map((clase,index)=><article key={clase.id} className={`${styles.lesson} ${!conectada?styles.lessonInactive:''}`}>
+     <div className={styles.lessonTop}><span className={styles.lessonNumber}>{String(index+1).padStart(2,'0')}</span><IconoReto tipo="play"/></div><p className={styles.lessonLabel}>Reto Diciembre · Clase {index+1}{conectada&&registroProgreso&&typeof clase.completada==='boolean'&&<span> · {clase.completada?'Completada':'Por ver'}</span>}</p><h3>{clase.titulo}</h3>{clase.descripcion&&<p className={styles.lessonDescription}>{clase.descripcion}</p>}<div className={styles.lessonAction}>{conectada?<RetoVideo id={clase.id} registro={registroProgreso} completada={clase.completada===true}/>:<span aria-disabled="true">Disponible al vincular tu cuenta</span>}</div>
+    </article>)}</div>}
+   </section>
+
+   <section id="mi-negocio-reto" aria-labelledby="negocio-titulo" className={styles.business}>
+    <div className={styles.sectionHeading}><div><p className={styles.eyebrow}>Lo que estás construyendo</p><h2 id="negocio-titulo">Mi negocio.</h2></div>{conectada?<Link href={catalogo} className={styles.textLink}>Mi catálogo <IconoReto tipo="flecha"/></Link>:<span className={styles.smallStatus}>Después de vincular tu cuenta</span>}</div>
+    <div className={`${styles.businessOverview} ${!conectada?styles.businessInactive:''}`}>
+     <div className={styles.salesTotal}><span className={styles.metricLabel}>Mi facturación</span><p>{moneda(conectada?negocio?.facturacionUSD:null)} <small>USD</small></p><span>Valor total de tus ventas</span><IconoReto tipo="grafico"/></div>
+     <div className={styles.commissionTotal}><span className={styles.metricLabel}>Mi comisión</span><p>{moneda(conectada?negocio?.comisionUSD:null)} <small>USD</small></p><span>Lo que te corresponde por vender</span></div>
+     <div className={styles.pointsTotal}><span className={styles.metricLabel}>Mis puntos</span><p>{puntosTexto(puntos)} <small>pts</small></p><span>1 USD facturado = 1 punto</span></div>
+    </div>
+    {conectada&&numero(negocio?.facturacionUSD)===null&&<p className={styles.dataNote}>Tus importes aparecerán cuando haya ventas verificadas disponibles.</p>}
+    <div className={styles.goalsHeading}><IconoReto tipo="meta"/><h3>Vamos por tu próxima meta.</h3><span>USD 1 = ARS 1.700</span></div>
+    <div className={styles.goals}>{[{puntos:300,premio:'Premio por definir',pesos:'510.000'},{puntos:1000,premio:'Zapatillas GirlBlack',pesos:'1.700.000'}].map((meta,index)=>{const alcanzada=puntos!==null&&puntos>=meta.puntos;return <article key={meta.puntos} className={`${styles.goal} ${alcanzada?styles.goalReached:''}`}>
+     <div className={styles.goalTop}><span>Meta {String(index+1).padStart(2,'0')}</span><IconoReto tipo={alcanzada?'check':'estrella'}/></div><p className={styles.goalNumber}>{puntosTexto(meta.puntos)} <span>puntos</span></p><h4>{meta.premio}</h4><p className={styles.goalEquivalent}>ARS {meta.pesos} de facturación</p>{puntos===null?<div aria-label="Avance todavía no disponible" className={styles.progressUnavailable}/>:<progress aria-label={'Avance hacia '+meta.puntos+' puntos'} max={meta.puntos} value={Math.min(puntos,meta.puntos)}/>}<p className={styles.goalProgress}>{alcanzada?'¡Meta alcanzada!':puntos===null?'Tu avance se actualizará con tus ventas.':puntosTexto(puntos)+' de '+puntosTexto(meta.puntos)+' puntos'}</p>
+    </article>})}</div>
+    {conectada&&(ranking??<div className={styles.rankingPending}><IconoReto tipo="meta"/><div><h3>Tu lugar en el ranking.</h3><p>La clasificación aparecerá cuando esté disponible. Tus puntos se calculan sobre la facturación verificada.</p></div></div>)}
+   </section>
+
+   {calendario&&<div className={styles.calendar}>{calendario}</div>}
+
+   <section id="comunidad-reto" aria-labelledby="comunidad-titulo" className={styles.community}>
+    <div className={styles.communityHeading}><div><p className={styles.eyebrow}>Acá se crece acompañada</p><h2 id="comunidad-titulo">Hay algo mejor que hacerlo.<br/><em>Hacerlo juntas.</em></h2></div><IconoReto tipo="personas"/></div>
+    {fotos.length>0&&<div className={styles.communityPhotos}>{fotos.map((foto,index)=><figure key={foto.src} className={index===1?styles.communityPhotoMiddle:undefined}><Image src={foto.src} alt={foto.alt} width={1000} height={1500} sizes="(max-width: 640px) 45vw, 33vw"/></figure>)}</div>}
+    <div className={styles.communityBottom}><p>Compartí tus avances, conocé a otras socias y encontrá nuevas ideas para tu negocio.</p>{comunidad?.habilitada?<Link href="/comunidad" className={styles.darkButton}>Entrar a la comunidad <IconoReto tipo="flecha"/></Link>:<span className={styles.communityStatus}>Tu acceso a Comunidad todavía no está habilitado.</span>}</div>
+   </section>
+
+   {mostrarUpgrade&&<section aria-labelledby="socias-siguiente" className={styles.upgrade}>
+    <div className={styles.upgradePhoto}><Image src="/reto-diciembre/flor-proximo-paso.webp" alt="Flor disfrutando de un viaje" width={1000} height={1250} sizes="(max-width: 640px) 100vw, 40vw"/></div>
+    <div className={styles.upgradeCopy}><p className={styles.eyebrow}>Socias Digitales Academy</p><h2 id="socias-siguiente">Tu siguiente paso<br/>también puede ser <em>en grande.</em></h2><p>Formación, comunidad y seis meses de acompañamiento para seguir construyendo tu negocio digital.</p><ul><li>Clases y recursos</li><li>Comunidad de socias</li><li>Acompañamiento</li></ul><a href={enlaceSeguro(brochureUrl,'/socias')} className={styles.pinkButton}>{brochureUrl?'Ver el programa completo':'Conocer Socias Digitales'}<IconoReto tipo="flecha"/></a></div>
+   </section>}
+  </div>
+ </main>
 }

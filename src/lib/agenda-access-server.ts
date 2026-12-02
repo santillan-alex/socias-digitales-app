@@ -45,9 +45,15 @@ export async function leerAgendaParaPerfil(supabase:Sesion,user:Usuaria,perfil:P
     const {data:miembro,error}=await supabase.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',user.id).maybeSingle()
     if(error||(miembro&&miembro.usuaria_id!==user.id))throw new Error('No pudimos comprobar la audiencia del encuentro.')
     if(!soloGratis&&permisos.reto_diciembre&&miembro?.estado==='aprobada'){
+      if(process.env.RETO_ENCUESTA_ENABLED==='true'&&process.env.RETO_ENCUESTA_SCHEMA_READY==='true'&&(await import('./reto-encuesta-access')).encuestaRetoPara(user.id)){
+        const {leerCompletitudEncuestaReto}=await import('./reto-encuesta-access'),completitud=await leerCompletitudEncuestaReto(supabase,user.id)
+        if(completitud==='error'||completitud==='deshabilitada')throw new Error('No pudimos comprobar la encuesta del encuentro.')
+        if(completitud==='completa')audiencias.push('reto_diciembre')
+      }else{
       const {data:bienvenida,error:fallo}=await supabase.from('bienvenida_perfiles').select('completado_at').eq('usuaria_id',user.id).maybeSingle()
       if(fallo)throw new Error('No pudimos comprobar la audiencia del encuentro.')
       if(bienvenida?.completado_at)audiencias.push('reto_diciembre')
+      }
     }
     if(permisos.gratuito&&posibleGratis&&!miembro){
       const {data:afiliada,error:fallo}=await supabase.from('accesos_afiliadas').select('usuaria_id,habilitada').eq('usuaria_id',user.id).maybeSingle()

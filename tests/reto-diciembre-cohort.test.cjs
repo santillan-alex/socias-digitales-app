@@ -20,12 +20,12 @@ test('Reto Diciembre has fixed confirmation and onboarding destinations; older f
 function entrada({flag=true,user={id,email_confirmed_at:'fixture'},perfil={rol:'alumna',estado:'activa'},encuesta=true,estado,error=false}={}){
  const calls=[]
  const fuente={perfiles:perfil,bienvenida_perfiles:encuesta?{completado_at:'fixture'}:null,reto_diciembre_membresias:estado?{estado}:null}
- const module=load('src/lib/reto-diciembre-server.ts',{
+ const domain=load('src/lib/reto-diciembre-server.ts',{
   __env:flag?{RETO_DICIEMBRE_ENABLED:'true'}:{},
   '@/lib/supabase/server':{createClient:async()=>{calls.push('client');return{auth:{getUser:async()=>({data:{user}})},from:table=>({select:()=>({eq:()=>({maybeSingle:async()=>{calls.push(table);return {data:fuente[table],error:table==='reto_diciembre_membresias'&&error}}})})})}}},
   '@/lib/supabase/admin':{createAdminClient:()=>({rpc:async(name,args)=>{calls.push([name,args]);return {data:'pendiente'}}})}
  })
- return{module,calls}
+ return{module:domain,calls}
 }
 test('gated entry models the ordinary registration and review stages',async()=>{
  for(const [config,expected] of [[{flag:false},'deshabilitado'],[{user:null},'sin_sesion'],[{user:{id}},'sin_confirmar'],[{encuesta:false},'encuesta'],[{perfil:{rol:'alumna',estado:'pausada'}},'inactiva'],[{perfil:{rol:'admin',estado:'activa'}},'admin'],[{},'sin_solicitud'],[{estado:'pendiente'},'pendiente'],[{estado:'aprobada'},'aprobada'],[{estado:'revocada'},'revocada'],[{error:true},'error']]){
@@ -47,7 +47,7 @@ test('completed survey followed by request and pending status; existing status i
 test('Flor reviews the verified member, separate cohort status only',async()=>{
  const calls=[],domain=entrada().module
  const route=load('src/app/api/admin/reto-diciembre/route.ts',{
-  'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':domain,
+  'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':domain,'@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>false,encuestaRetoPara:()=>false},
   '@/lib/class-management':{esUuid:v=>v===id},'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:'flor'}})},
   '@/lib/supabase/admin':{createAdminClient:()=>({auth:{admin:{getUserById:async()=>({data:{user:{id,email_confirmed_at:'fixture'}}})}},rpc:async(name,args)=>{calls.push([name,args]);return {data:args.p_estado}}})}
  })
@@ -61,13 +61,14 @@ test('published class video is offered only to an approved cohort member',async(
  for(const estado of ['pendiente','aprobada','revocada']){
   const x=entrada({estado}),calls=[]
   const query={select(){return this},eq(){return this},maybeSingle:async()=>({data:{id,activo:true,video_key:key}})}
-  const route=load('src/app/api/reto-diciembre/[id]/video/route.ts',{
+  const route=load('src/app/api/reto-diciembre/[id]/video/route.ts',{'@/lib/reto-experience':{retoExperienciaNuevaPara:()=>true},
    'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':x.module,'@/lib/class-management':{esUuid:v=>v===id},
    '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>{calls.push(table);return query}})},
+   '@/lib/reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>({estado:'verificada'})},
    '@/lib/r2-upload':{firmarVideoReto:()=> 'https://example.invalid/video',r2Configurado:()=>true}
   })
   const response=await route.GET(new Request('https://example.invalid'),{params:Promise.resolve({id})})
-  if(estado==='aprobada'){assert.deepEqual(await response.json(),{url:'https://example.invalid/video',expiresIn:300});assert.deepEqual(calls,['reto_diciembre_clases'])}
+  if(estado==='aprobada'){assert.deepEqual(await response.json(),{url:'https://example.invalid/video',expiresIn:300});assert.deepEqual(calls,['reto_diciembre_clases','reto_diciembre_clases'])}
   else {assert.equal(response.status,403);assert.deepEqual(calls,[])}
  }
 })
@@ -101,11 +102,24 @@ test('entry pages route normal users back to survey, review or approved classroo
   await assert.rejects(page.default(),err=>err.message==='redirect:'+destino)
  }
  const state={estado:'pendiente'},tables=[]
- const query={select(){return this},eq(){return this},order(){return this},then(resolve){return resolve({data:[{id,titulo:'Clase de muestra',descripcion:'',orden:0,activo:true}]})},maybeSingle:async()=>({data:{rol:'alumna',estado:'activa',tipo_usuario:'gratuito'}})}
- const classroom=load('src/app/reto-diciembre/page.tsx',{
+ const query={select(){return this},eq(){return this},order(){return this},limit(){return this},then(resolve){return resolve({data:[{id,titulo:'Clase de muestra',descripcion:'',orden:0,activo:true}],count:1})},maybeSingle:async()=>({data:{id,rol:'alumna',estado:'activa',tipo_usuario:'gratuito'}})}
+ const classroom=load('src/app/reto-diciembre/page.tsx',{'@/lib/reto-experience':{retoExperienciaNuevaPara:()=>true},'./LegacyRetoClassroom':{default:()=>null},
   'next/navigation':common['next/navigation'],'@/lib/farmasi-registration':flow,
-  '@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({...state,usuariaId:id})},
+  '@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({...state,usuariaId:id}),retoAprendizajeHabilitado:()=>false},
   '@/lib/supabase/server':{createClient:async()=>({from:table=>{tables.push(table);return query}})},
+  '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>{tables.push(table);return query}})},
+  '@/lib/class-management':{esUuid:v=>v===id},
+  '@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>false,encuestaRetoPara:()=>false},
+  '@/lib/reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>({estado:'verificada'})},
+  '@/lib/reto-learning-server':{leerProgresoReto:async()=>({estado:'deshabilitado',completadas:[]})},
+  '@/lib/reto-business-server':{leerMiNegocioReto:async()=>({estado:'deshabilitado',negocio:{facturacionUSD:null,comisionUSD:null,puntos:null}}),leerRankingNegocioReto:async()=>({estado:'deshabilitado',filas:[]})},
+  '@/lib/reto-business':{negocioRetoDesconocido:()=>({facturacionUSD:null,comisionUSD:null,puntos:null})},
+  '@/lib/catalogo-personal-server':{leerMiMuestra:async()=>({elegible:false,muestra:null})},
+  '@/lib/catalogo-personal':{aliasCatalogoPersonal:()=>false},
+  '@/lib/community-server':{autorizarComunidad:async()=>({error:{status:403}})},
+  '@/components/reto/RetoVentasCliente':{default:()=>null},
+  '@/components/reto/RetoRanking':{default:()=>null},
+  './RetoVideo':{default:()=>null},
   '@/lib/agenda-access-server':{leerAgendaParaPerfil:async()=>({habilitada:false,hitos:[]})},
   '@/components/AgendaSegmento':{default:()=>null},
   '@/lib/reto-diciembre-segment':{esPerfilBaseReto:p=>p?.tipo_usuario==='gratuito'},
@@ -119,7 +133,7 @@ test('entry pages route normal users back to survey, review or approved classroo
  state.estado='sin_solicitud';assert.match(renderToStaticMarkup(await classroom.default()),/data-auto="false"/)
  state.estado='aprobada'
  assert.match(renderToStaticMarkup(await classroom.default()),/Clase de muestra/)
- assert.deepEqual(tables,['reto_diciembre_clases','perfiles'])
+ assert.deepEqual(tables,['perfiles','reto_diciembre_clases'])
 })
 test('Flor drafts a class then explicitly publishes, without touching the general library',async()=>{
  const changes=[],tables=[],domain=entrada().module
@@ -128,7 +142,7 @@ test('Flor drafts a class then explicitly publishes, without touching the genera
  const query={select(){return this},eq(){return this},insert(v){changes.push(v);return this},single:async()=>({data:{id}}),
    update(v){changes.push(v);activo=v.activo;return this},maybeSingle:async()=>({data:{id,video_key:key,activo}})}
  const route=load('src/app/api/admin/reto-diciembre/route.ts',{
-  'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':domain,
+  'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':domain,'@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>false,encuestaRetoPara:()=>false},
   '@/lib/class-management':{esUuid:v=>v===id},'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:'flor'}})},
   '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>{tables.push(table);return query}})}
  })
@@ -186,9 +200,10 @@ test('temporary automatic enrollment error retains explicit idempotent retry and
 
 test('approved Reto classroom welcomes the cohort and retains the normal survey and registration routing',()=>{
  const classroom=read('src/app/reto-diciembre/RetoClassroom.tsx'),page=read('src/app/reto-diciembre/page.tsx')
- assert.match(classroom,/¡Bienvenida al Reto Diciembre!/)
- assert.match(classroom,/RankingGeneralAlumna/)
- assert.match(page,/estado==='encuesta'\)redirect\('\/bienvenida'\)/)
+ assert.match(classroom,/¡Bienvenida al[\s\S]*?Reto Diciembre!/)
+ assert.doesNotMatch(classroom,/RankingGeneralAlumna/)
+ assert.match(page,/<RetoRanking/)
+ assert.match(page,/usuariaId&&encuestaRetoPara\(usuariaId\)\?'\/reto-diciembre\/encuesta':'\/bienvenida'/)
  assert.match(page,/estado==='sin_sesion'\)redirect\(DESTINO_INGRESO_RETO_DICIEMBRE\)/)
 })
 

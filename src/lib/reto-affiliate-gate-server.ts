@@ -1,0 +1,54 @@
+import 'server-only'
+import {createClient} from './supabase/server'
+import {createAdminClient} from './supabase/admin'
+import {estadoRetoDiciembre} from './reto-diciembre-server'
+import {idReto} from './reto-catalogo'
+import {retoExperienciaNuevaPara} from './reto-experience'
+import {esCuentaPrueba} from './test-accounts'
+import {permitePilotoComercialPrueba} from './catalogo-test-pilot'
+import {singleCodeDto} from './whop-single-affiliate'
+import {verificarVinculacionWhop} from './whop-single-affiliate-provider'
+import {leerMiIdentidadWhopVerificada} from './whop-oauth-server'
+
+export type EstadoAfiliacionReto='verificada'|'sin_conectar'|'pendiente'|'sin_acceso'|'error'
+const fields='owner_id,seller_id,code,reference,affiliate_id,whop_user_id,proof_kind,proof_product_id,showcase_revision,consent_version,state,revision'
+
+// The ID comes from the already authenticated operation, never its JSON body.
+// Re-resolve the own cohort instead of granting a plan or accepting an application.
+export async function soyMiembroRetoDiciembreAprobado(id:string):Promise<boolean>{
+ if(!idReto(id)||!retoExperienciaNuevaPara(id)||esCuentaPrueba(id)&&!permitePilotoComercialPrueba(id))return false
+ const r=await estadoRetoDiciembre()
+ return r.estado==='aprobada'&&r.usuariaId===id&&retoExperienciaNuevaPara(id)
+}
+
+/** Only the dedicated Reto classroom consumes this gate. Farmasi and other
+ * programs keep their own authorization. Client flags never unlock a video. */
+export async function leerMiAfiliacionReto():Promise<{estado:EstadoAfiliacionReto}>{
+ try{
+  const session=await createClient(),auth=await session.auth.getUser(),user=auth.data.user
+  if(auth.error||!user||user.is_anonymous||!user.email||!user.email_confirmed_at||!await soyMiembroRetoDiciembreAprobado(user.id))return {estado:'sin_acceso'}
+  if(process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY!=='true')return {estado:'pendiente'}
+  const db=createAdminClient()
+  const read=async()=>{
+   const r=await db.from('whop_single_affiliate_connections').select(fields).eq('owner_id',user.id).maybeSingle()
+   if(r.error)throw Error('Connection unavailable')
+   if(!r.data)return null
+   const value=singleCodeDto(r.data,user.id)
+   if(!value)throw Error('Connection invalid')
+   return value
+  }
+  const before=await read()
+  if(!before||before.state==='retirada')return {estado:'sin_conectar'}
+  if(before.state!=='revisada'||!before.binding)return {estado:'pendiente'}
+  const manualQa=esCuentaPrueba(user.id)&&permitePilotoComercialPrueba(user.id)
+  const identity=manualQa?null:await leerMiIdentidadWhopVerificada()
+  if(!manualQa&&(identity?.ownerId!==user.id||identity.userId!==before.binding.userId))return {estado:'pendiente'}
+  const verified=await verificarVinculacionWhop(before.binding)
+  if(!verified||JSON.stringify(verified)!==JSON.stringify(before.binding))return {estado:'pendiente'}
+  const [after,stillApproved,authAfter,identityAfter]=await Promise.all([read(),soyMiembroRetoDiciembreAprobado(user.id),session.auth.getUser(),manualQa?Promise.resolve(null):leerMiIdentidadWhopVerificada()])
+  const current=authAfter.data.user
+  if(authAfter.error||current?.id!==user.id||current.is_anonymous||!current.email||!current.email_confirmed_at||!stillApproved)return {estado:'sin_acceso'}
+  if(!manualQa&&(identityAfter?.ownerId!==user.id||identityAfter.userId!==before.binding.userId))return {estado:'pendiente'}
+  return JSON.stringify(after)===JSON.stringify(before)?{estado:'verificada'}:{estado:'pendiente'}
+ }catch{return {estado:'error'}}
+}
