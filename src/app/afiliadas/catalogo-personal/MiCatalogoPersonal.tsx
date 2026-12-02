@@ -3,7 +3,7 @@ import { useRef,useState } from 'react'
 import Link from 'next/link'
 import { aliasCatalogoPersonal,esAliasPersonal,type EstadoMiCatalogo } from '@/lib/catalogo-personal'
 const btn='inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2'
-export default function MiCatalogoPersonal({inicial}:{inicial:EstadoMiCatalogo}){
+export default function MiCatalogoPersonal({inicial,enlacesHabilitados=false}:{inicial:EstadoMiCatalogo;enlacesHabilitados?:boolean}){
  const actual=inicial.estado==='lista'?inicial.alias:null,elegible=inicial.estado==='lista'&&inicial.elegible
  const [guardado,setGuardado]=useState(actual),[alias,setAlias]=useState(actual?.alias??''),[ocupado,setOcupado]=useState(false),[error,setError]=useState(''),[aviso,setAviso]=useState(''),[incierto,setIncierto]=useState(false)
  const consentimiento=false
@@ -20,7 +20,7 @@ export default function MiCatalogoPersonal({inicial}:{inicial:EstadoMiCatalogo})
   }catch(e){setError(e instanceof Error?e.message:'No pudimos confirmar el guardado.');setIncierto(true)}finally{setOcupado(false);lock.current=false}
  }
  return <main className="mx-auto min-w-0 max-w-3xl px-5 py-8 text-[#211C19] sm:px-8">
- <p className="text-xs font-semibold uppercase tracking-[.18em] text-[#294A38]">Tu negocio · Afiliadas</p><h1 className="mt-2 font-serif text-4xl">Mi catálogo personal.</h1><p className="mt-3 text-sm leading-6 text-[#655B56]">Reservá de forma privada el nombre de tu futuro catálogo. La publicación, los enlaces de compra y las comisiones todavía no están disponibles.</p>
+ <p className="text-xs font-semibold uppercase tracking-[.18em] text-[#294A38]">Tu negocio · Afiliadas</p><h1 className="mt-2 font-serif text-4xl">Mi catálogo personal.</h1><p className="mt-3 text-sm leading-6 text-[#655B56]">{enlacesHabilitados?'Reservá tu alias y autorizá la muestra para compartir tus productos. Los enlaces de venta que aportes requieren revisión de Flor.':'Reservá de forma privada el nombre de tu futuro catálogo. La publicación, los enlaces de compra y las comisiones todavía no están disponibles.'}</p>
  {inicial.estado!=='lista'?<p role={inicial.estado==='error'?'alert':'status'} className="mt-6 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 text-sm">{inicial.estado==='sin_confirmar'?'Confirmá tu correo.':inicial.estado==='error'?'No pudimos comprobar tu catálogo. Volvé a cargar.':'Esta función todavía está en preparación.'}</p>:
  <section className="mt-6 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-[#F4CAD8] px-3 py-1 text-xs">En preparación</span><span className="text-xs text-[#746A64]">Sin publicación ni compras atribuidas</span></div>
  {!elegible&&!guardado?<p className="mt-4 text-sm leading-6">Este catálogo requiere una afiliación activa aprobada. Consultá con Flor.</p>:<form onSubmit={guardar} className="mt-5 space-y-4">

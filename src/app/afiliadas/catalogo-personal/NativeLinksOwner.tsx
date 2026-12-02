@@ -1,0 +1,23 @@
+'use client'
+import {useRef,useState} from 'react'
+import {nativeProductLink,type NativeLink} from '@/lib/whop-personal-native-links'
+export default function NativeLinksOwner({initial,products,enabled,eligible}:{initial:NativeLink[];products:Array<{id:string;name:string}>;enabled:boolean;eligible:boolean}){
+ const [links,setLinks]=useState(initial),[productId,setProductId]=useState(products[0]?.id??''),[url,setUrl]=useState(''),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(false),[message,setMessage]=useState(''),lock=useRef(false)
+ async function save(action:'submit'|'withdraw',id:string){
+  const actual=links.find(x=>x.productId===id)
+  if(lock.current||blocked||action==='submit'&&(!enabled||!eligible||!consent||!products.some(p=>p.id===id)||!nativeProductLink(url))||action==='withdraw'&&!actual)return
+  lock.current=true;setBusy(true);setMessage('')
+  try{
+   const input=action==='submit'?{action,productId:id,url,expected:actual?.revision??null,consentVersion:1}:{action,productId:id,expected:actual!.revision}
+   const r=await fetch('/api/whop-native-links',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(input),signal:AbortSignal.timeout(12000)}),data=await r.json(),saved=data.link as NativeLink
+   if(!r.ok||!saved||saved.productId!==id||saved.revision!==(actual?.revision??0)+1||saved.state!==(action==='submit'?'pendiente':'retirada')||saved.url!==(action==='submit'?url:null))throw Error()
+   setLinks(old=>[...old.filter(x=>x.productId!==id),saved]);setUrl('');setConsent(false);setMessage(action==='submit'?'Enlace enviado. Todavía no está publicado.':'Enlace retirado de tu catálogo.')
+  }catch{setBlocked(true);setMessage('No pudimos confirmar el cambio. Actualizá la página antes de volver a intentarlo.')}finally{lock.current=false;setBusy(false)}
+ }
+ const state={pendiente:'Pendiente de revisión',aprobada:'Revisión de Flor completada',rechazada:'Revisá el enlace',retirada:'Retirado'} as const
+ const name=(id:string)=>products.find(p=>p.id===id)?.name??'Producto'
+ return <section className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><div className="border-t border-[#E7DDD5] pt-5"><h2 className="font-serif text-2xl">Mis enlaces de venta</h2><p className="mt-2 text-sm leading-6 text-[#655B56]">Desde tu cuenta Whop abrí Affiliates → Refer buyers → View assets de MujerBlack y copiá el enlace del producto sin modificarlo. Flor lo revisa antes de publicarlo. El cobro se gestiona en Whop; Socias no garantiza comisiones.</p>
+ {enabled&&eligible&&products.length>0?<form className="mt-4 space-y-3" onSubmit={e=>{e.preventDefault();void save('submit',productId)}}><label className="block text-sm">Producto<select value={productId} onChange={e=>setProductId(e.target.value)} disabled={busy||blocked} className="mt-2 w-full rounded-xl border border-[#D8CFC8] bg-white p-3">{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="block text-sm">Enlace que te entregó Whop<input type="url" value={url} onChange={e=>setUrl(e.target.value)} maxLength={300} disabled={busy||blocked} autoComplete="off" className="mt-2 w-full rounded-xl border border-[#D8CFC8] bg-white p-3"/></label><label className="flex items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1" checked={consent} onChange={e=>setConsent(e.target.checked)}/>Declaro que copié este enlace desde mi cuenta Whop. Autorizo a Flor a revisarlo y a Socias a publicarlo en mi catálogo personal si lo aprueba. Puedo retirarlo cuando quiera.</label><button type="submit" disabled={busy||blocked||!consent||!nativeProductLink(url)} className="min-h-11 rounded-full bg-[#294A38] px-5 text-sm text-white disabled:opacity-50">Enviar enlace</button></form>:<p role="status" className="mt-4 text-sm">Para enviar enlaces necesitás tu muestra personal habilitada y acceso vigente.</p>}
+ {links.some(l=>l.state!=='retirada')&&<ul className="mt-5 divide-y divide-[#E7DDD5]">{links.filter(l=>l.state!=='retirada').map(l=><li key={l.productId} className="py-3"><p className="text-sm font-medium">{name(l.productId)} · {state[l.state]}</p><p className="mt-1 break-all text-xs text-[#655B56]">{l.url}</p><button type="button" disabled={busy||blocked} onClick={()=>void save('withdraw',l.productId)} className="min-h-11 text-sm text-[#294A38] underline">Retirar enlace</button></li>)}</ul>}
+ {message&&<p role={blocked?'alert':'status'} className="mt-3 text-sm">{message}</p>}{blocked&&<button type="button" onClick={()=>window.location.reload()} className="min-h-11 underline">Actualizar</button>}</div></section>
+}

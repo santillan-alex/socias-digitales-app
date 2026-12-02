@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import {nativeLinksEnabled} from '@/lib/whop-personal-native-links-server'
 import {notFound,redirect} from 'next/navigation'
 import {autorizarAdmin} from '@/lib/admin-auth'
 import {catalogoPersonalAdminHabilitado,catalogoPersonalHabilitado,muestraPersonalHabilitada} from '@/lib/catalogo-personal-server'
@@ -8,6 +9,7 @@ export default async function AdminCatalogosPersonales(){
  const auth=await autorizarAdmin();if(auth.error)redirect('/inicio')
  if(!catalogoPersonalAdminHabilitado())notFound()
  const filas=[
+ ...(nativeLinksEnabled()?[['Enlaces personales','Revisá los enlaces de Whop aportados y autorizados por las alumnas.','/admin/whop-native-links','Revisar enlaces']]:[]),
  ['Catálogo común','Usa las fichas que publicás.','/admin/afiliadas/productos','Gestionar productos'],
  ['Alias personales',catalogoPersonalHabilitado()?'Configuración habilitada; cada socia debe reservar su alias.':'Configuración pendiente.','/catalogo','Ver catálogo común'],
  ['Muestra personal',muestraPersonalHabilitada()?'Configuración habilitada; cada socia necesita autorización propia y acceso vigente.':'Configuración pendiente. No se publica nada.','/catalogo','Ver catálogo común'],
