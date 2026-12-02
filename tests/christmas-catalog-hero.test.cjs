@@ -1,35 +1,172 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup:render}=require('react-dom/server'),path=require('node:path')
-const source=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/RetoCatalogoPublico.tsx'),'utf8'),m={exports:{}}
-const Image=({priority:_p,...props})=>React.createElement('img',props)
-const deps={'./catalogo-general.css':{},'next/image':{default:Image},'@/components/reto-catalogo/WhopMirrorCards':{default:({productos})=>React.createElement('div',null,productos.map(p=>p.nombre).join(','))},'@/lib/whop-public-catalog':{EMPTY_MIRROR:{estado:'lista',productos:[],consultadoEn:null},esMirrorPublico:()=>true,filtrarEspejoWhop:p=>p},'@/components/reto-catalogo/RetoCatalogoCompartido':{botonReto:'fixture-btn',FiltrosReto:()=>React.createElement('div',null,'Filtros'),TarjetaProductoReto:({producto})=>React.createElement('article',null,producto.nombre)},'@/lib/reto-catalogo':{filtrarCatalogoReto:p=>p,esCatalogoPublicoReto:()=>true,reconciliarDetalleReto:()=>({})}}
-new Function('require','module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports)
-const Component=m.exports.default,markup=(inicial,espejoInicial)=>render(React.createElement(Component,{inicial,espejoInicial,urlCompartir:'https://example.invalid'}))
-test('Christmas hero reuses approved editorial image and existing product anchor, without promising stock or delivery',()=>{
- const html=markup({estado:'lista',productos:[{id:'manual',nombre:'Ficha de muestra'}]},{estado:'lista',productos:[{id:'mirror',nombre:'Producto espejo'}],consultadoEn:null});assert.match(html,/Navidad · Edición diciembre/);assert.match(html,/Regalos que/);assert.match(html,/src="\/art\/reto-diciembre-editorial.webp"/);assert.match(html,/Imagen de ambientación ilustrativa/);assert.match(html,/href="#productos-reto"/);assert.match(html,/id="productos-reto"/);assert.match(html,/Ficha de muestra/);assert.match(html,/Producto espejo/);assert.doesNotMatch(html,/envío garantizado|stock asegurado|entrega antes/i)
-})
-test('Christmas hero preserves unavailable catalogue state and does not offer dead product anchor',()=>{
- const html=markup({estado:'error',mensaje:'No pudimos cargar'},{estado:'error',productos:[],consultadoEn:null});assert.match(html,/Catálogo no disponible/);assert.match(html,/Reintentar/);assert.doesNotMatch(html,/href="#productos-reto"/)
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const ts = require('typescript')
+const React = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
+
+const root = path.resolve(__dirname, '..')
+const source = fs.readFileSync(path.join(root, 'src/app/catalogo/RetoCatalogoPublico.tsx'), 'utf8')
+const css = fs.readFileSync(path.join(root, 'src/app/catalogo/catalogo-general.css'), 'utf8')
+const categoryNames = { todas: 'Todos', maquillaje: 'Maquillaje', carteras: 'Carteras', perfumes: 'Perfumes', 'ropa-interior': 'Ropa interior' }
+const normalize = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+const filter = (products, query, category) => products.filter(product =>
+  (category === 'todas' || product.categoria === category) && normalize(product.nombre).includes(normalize(query)))
+const emptyMirror = { estado: 'lista', productos: [], consultadoEn: null }
+const failedMirror = { estado: 'error', productos: [], consultadoEn: null }
+const coverSource = fs.readFileSync(path.join(root, 'src/components/RetoDiciembreCover.tsx'), 'utf8')
+const coverModule = { exports: {} }
+const coverDependencies = {
+  'next/image': { default: props => React.createElement('img', props) },
+  './RetoDiciembreCover.module.css': { default: { cover: 'campaign-cover', image: 'campaign-image' } },
+}
+new Function('require', 'module', 'exports', ts.transpileModule(coverSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+}).outputText)(name => Object.hasOwn(coverDependencies, name) ? coverDependencies[name] : require(name), coverModule, coverModule.exports)
+const Cover = coverModule.exports.default
+const manual = { id: 'manual', nombre: 'Cartera artesanal', categoria: 'carteras' }
+const mirror = { id: 'mirror', nombre: 'Maquillaje de muestra', categoria: 'maquillaje', productoUrl: 'https://whop.com/mujerblack/maquillaje-de-muestra' }
+
+function render(inicial, espejoInicial = emptyMirror, { search, category, loading = false } = {}) {
+  // SSR initial-state injection exercises the existing empty/search/loading branches,
+  // while the real hook handles keep the component's hook order intact.
+  const initialStates = new Map([[2, search], [3, category], [5, loading]])
+  let stateIndex = 0
+  const ReactWithState = {
+    ...React,
+    useState(initial) {
+      const override = initialStates.get(stateIndex++)
+      return React.useState(override === undefined ? initial : override)
+    },
+  }
+  const modules = {
+    react: ReactWithState,
+    './catalogo-general.css': {},
+    '@/components/RetoDiciembreCover': { default: Cover },
+    'next/image': { default: ({ priority: _priority, ...props }) => React.createElement('img', props) },
+    '@/components/reto-catalogo/WhopMirrorCards': {
+      default: ({ productos, comprasGenerales }) => productos.map(product => React.createElement('article', { key: product.id, 'data-public-product': product.id },
+        product.nombre,
+        comprasGenerales && React.createElement('a', { href: product.productoUrl }, 'Comprar en Whop'))),
+    },
+    '@/lib/whop-public-catalog': { EMPTY_MIRROR: emptyMirror, esMirrorPublico: () => true, filtrarEspejoWhop: filter },
+    '@/components/reto-catalogo/RetoCatalogoCompartido': {
+      botonReto: 'fixture-btn',
+      FiltrosReto: ({ busqueda, categoria }) => React.createElement('section', { 'aria-label': 'Buscar productos' },
+        React.createElement('input', { type: 'search', defaultValue: busqueda, 'aria-label': 'Buscar' }),
+        React.createElement('div', { role: 'group', 'aria-label': 'Categorías' },
+          Object.entries(categoryNames).map(([value, name]) => React.createElement('button', { key: value, type: 'button', 'aria-pressed': value === categoria }, name)))),
+      TarjetaProductoReto: ({ producto }) => React.createElement('article', { 'data-public-product': producto.id }, producto.nombre),
+    },
+    '@/lib/reto-catalogo': { filtrarCatalogoReto: filter, esCatalogoPublicoReto: () => true, reconciliarDetalleReto: () => ({}) },
+  }
+  const module = { exports: {} }
+  const js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  new Function('require', 'module', 'exports', js)(name => Object.hasOwn(modules, name) ? modules[name] : require(name), module, module.exports)
+  return renderToStaticMarkup(React.createElement(module.exports.default, { inicial, espejoInicial, urlCompartir: 'https://example.invalid' }))
+}
+
+test('Christmas gift guide uses the provided responsive campaign cover, one italic accent and a working collection anchor', () => {
+  const html = render({ estado: 'lista', productos: [manual] }, { estado: 'lista', productos: [mirror], consultadoEn: null })
+  assert.match(html, /Navidad · Edición diciembre/)
+  assert.match(html, /src="\/art\/reto-diciembre-portada-desktop.webp"/)
+  assert.match(html, /srcSet="\/art\/reto-diciembre-portada-mobile.webp"/)
+  assert.match(html, /media="\(max-width: 639px\)"/)
+  assert.match(html, /Team Socias × The Revolution Argentina/)
+  assert.match(html, /<em>diferencia\.<\/em>/)
+  assert.equal((html.match(/<em>/g) || []).length, 1)
+  assert.match(html, /href="#productos-reto"/)
+  assert.match(html, /id="productos-reto"/)
+  assert.match(html, /Cartera artesanal/)
+  assert.match(html, /Maquillaje de muestra/)
+  assert.match(html, /href="https:\/\/whop.com\/mujerblack\/maquillaje-de-muestra"/)
+  assert.match(html, /2 productos para descubrir/)
+  assert.doesNotMatch(html, /envío garantizado|stock asegurado|entrega antes/i)
 })
 
-test('microinteractions stay scoped and respect reduced motion without artificial delays',()=>{
- const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');assert.match(source,/data-catalogo-general="true"/);assert.match(css,/prefers-reduced-motion: no-preference/);assert.match(css,/prefers-reduced-motion: reduce/);assert.match(css,/transition: none !important/);assert.match(css,/hover: hover\) and \(pointer: fine/);assert.doesNotMatch(css,/transition-delay|\.scale-\[/)
+test('unavailable catalogue shows retry and no dead collection anchor or misleading empty state', () => {
+  const html = render({ estado: 'error', mensaje: 'No pudimos cargar los productos.' }, failedMirror)
+  assert.match(html, /Catálogo no disponible/)
+  assert.match(html, /role="alert">No pudimos cargar los productos\./)
+  assert.match(html, />Reintentar<\/button>/)
+  assert.doesNotMatch(html, /href="#productos-reto"|Próximamente|0 productos/)
 })
 
-test('Christmas design includes original decorative gifts and a scoped festive category palette without representing merchandise',()=>{
- const html=markup({estado:'lista',productos:[]},{estado:'lista',productos:[],consultadoEn:null});assert.match(html,/sd-holiday-gifts/);assert.match(html,/<svg aria-hidden="true" focusable="false" viewBox="0 0 520 178"/);assert.match(html,/id="navidad-papel"/);assert.match(html,/Imagen de ambientación ilustrativa/);const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');assert.match(css,/background: #7c1d2a !important/);assert.match(css,/sd-holiday-figure/);assert.doesNotMatch(html,/envoltorio incluido|regalos incluidos|pack de regalo/i)
+test('valid empty catalogue retains search and categories and presents the pending selection', () => {
+  const html = render({ estado: 'lista', productos: [] })
+  assert.match(html, /aria-label="Buscar productos"/)
+  assert.match(html, /aria-label="Categorías"/)
+  for (const name of Object.values(categoryNames)) assert.ok(html.includes(name))
+  assert.match(html, /0 productos para descubrir/)
+  assert.match(html, /Próximamente/)
+  assert.doesNotMatch(html, /Catálogo no disponible|Ver todos los productos/)
 })
 
-test('ornament strip contains at most three existing public refined handbag assets, no invented products or new actions',()=>{
- const valid=(id,url)=>({id,nombre:id,categoria:'carteras',foto:'disponible',fotoUrl:url})
- const items=[valid('a','/catalogo/mujerblack/a-refinada.webp'),{...valid('makeup','/catalogo/mujerblack/m-refinada.webp'),categoria:'maquillaje'},valid('remote','https://example.invalid/b-refinada.webp'),{...valid('pending','/catalogo/mujerblack/p-refinada.webp'),foto:'pendiente'},valid('b','/catalogo/mujerblack/b-refinada.webp'),valid('c','/catalogo/mujerblack/c-refinada.webp'),valid('d','/catalogo/mujerblack/d-refinada.webp')]
- const html=markup({estado:'lista',productos:[]},{estado:'lista',productos:items,consultadoEn:null});const strip=html.match(/<section aria-hidden="true" data-pausado="false" class="sd-holiday-bag-strip">[\s\S]*?<\/section>/)?.[0];assert.ok(strip);assert.equal((strip.match(/class="sd-holiday-bag-photo"/g)||[]).length,3);assert.match(strip,/a-refinada.webp/);assert.match(strip,/b-refinada.webp/);assert.match(strip,/c-refinada.webp/);assert.doesNotMatch(strip,/d-refinada|m-refinada|p-refinada|example.invalid|href=|<button/)
- assert.doesNotMatch(markup({estado:'lista',productos:[]},{estado:'error',productos:[],consultadoEn:null}),/sd-holiday-bag-strip/)
- const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');assert.match(css,/@media\(prefers-reduced-motion:no-preference\)\{\s*\[data-catalogo-general\] .sd-holiday-bag-dangle\{animation:sd-holiday-bag-float/);assert.match(css,/sd-holiday-bag-strip\[data-pausado="true"\] .sd-holiday-bag-dangle\{animation-play-state:paused/);assert.match(source,/object-contain/);assert.match(source,/CarterasColgantes espejo=\{espejo\} pausado=\{pausado\}/)
+test('partial-source failures retain the available real product stream with the appropriate warning', () => {
+  const onlyMirror = render({ estado: 'error', mensaje: 'No pudimos cargar' }, { estado: 'lista', productos: [mirror], consultadoEn: null })
+  assert.match(onlyMirror, /Maquillaje de muestra/)
+  assert.match(onlyMirror, /1 producto para descubrir/)
+  assert.match(onlyMirror, /No pudimos comprobar las fichas cargadas manualmente/)
+  assert.doesNotMatch(onlyMirror, /Catálogo no disponible|Próximamente/)
+
+  const onlyManual = render({ estado: 'lista', productos: [manual] }, failedMirror)
+  assert.match(onlyManual, /Cartera artesanal/)
+  assert.match(onlyManual, /1 producto para descubrir/)
+  assert.match(onlyManual, /No pudimos comprobar los productos de MujerBlack/)
+  assert.doesNotMatch(onlyManual, /Catálogo no disponible|Próximamente/)
 })
 
+test('search and category selection retain selected filter semantics and offer a reset on no matches', () => {
+  const html = render({ estado: 'lista', productos: [manual] }, { estado: 'lista', productos: [mirror], consultadoEn: null }, { search: 'inexistente', category: 'carteras' })
+  assert.match(html, /value="inexistente"/)
+  assert.match(html, /aria-pressed="true">Carteras/)
+  assert.match(html, /0 productos en tu selección/)
+  assert.match(html, /Sin coincidencias/)
+  assert.match(html, />Ver todos los productos<\/button>/)
+  assert.doesNotMatch(html, /data-public-product=/)
+})
 
-test('Reto dark hero opts into the established platform contrast rule',()=>{
- const classroom=fs.readFileSync(path.resolve(__dirname,'../src/app/reto-diciembre/RetoClassroom.tsx'),'utf8'); const globalCss=fs.readFileSync(path.resolve(__dirname,'../src/app/globals.css'),'utf8');
- assert.match(classroom,/header className="[^"]*bg-\[\#294A38\] text-white"/); assert.match(globalCss,/\.platform-design \[class\*="bg-\[\#294A38\]"\]\[class\*="text-white"\] h1/)
+test('loading keeps the existing stream visible and prevents another catalogue update', () => {
+  const html = render({ estado: 'lista', productos: [manual] }, emptyMirror, { loading: true })
+  assert.match(html, /Cartera artesanal/)
+  assert.match(html, /disabled=""[^>]*>Actualizando…<\/button>/)
+  assert.match(html, /1 producto para descubrir/)
+})
+
+test('storefront CSS keeps focus, phone inputs and reduced-motion support scoped to the catalogue', () => {
+  assert.match(source, /data-catalogo-general="true"/)
+  assert.match(css, /\[data-catalogo-general\].*:focus-visible/)
+  assert.match(css, /\[data-catalogo-general\][^{]*input\s*\{[^}]*font-size: 16px/)
+  assert.match(css, /min-height: 44px/)
+  assert.match(css, /prefers-reduced-motion: no-preference/)
+  assert.match(css, /prefers-reduced-motion: reduce/)
+  assert.match(css, /transition: none !important/)
+  assert.match(css, /hover: hover\) and \(pointer: fine/)
+  assert.doesNotMatch(css, /transition-delay|overflow-x:\s*(?:hidden|clip)/)
+})
+
+test('campaign cover keeps the complete supplied artwork visible at both aspect ratios', () => {
+  const html = renderToStaticMarkup(React.createElement(Cover, { priority: true }))
+  assert.match(html, /loading="eager"/)
+  assert.match(html, /fetchPriority="high"/)
+  const lazy = renderToStaticMarkup(React.createElement(Cover))
+  assert.match(lazy, /loading="lazy"/)
+  const coverCss = fs.readFileSync(path.join(root, 'src/components/RetoDiciembreCover.module.css'), 'utf8')
+  assert.match(coverCss, /object-fit: contain/)
+  assert.match(coverCss, /aspect-ratio: 1/)
+  assert.match(coverCss, /max-width: 639px/)
+  assert.ok(fs.existsSync(path.join(root, 'public/art/reto-diciembre-portada-desktop.webp')))
+  assert.ok(fs.existsSync(path.join(root, 'public/art/reto-diciembre-portada-mobile.webp')))
+})
+
+test('campaign artwork is shared by both catalogues and Reto entry points', () => {
+  for (const file of ['src/app/catalogo/RetoCatalogoPublico.tsx', 'src/app/catalogo/[alias]/page.tsx',
+    'src/app/login/page.tsx', 'src/app/reto-diciembre/RetoClassroom.tsx',
+    'src/app/reto-diciembre/RetoPendingDashboard.tsx', 'src/app/inicio/RetoDashboardCard.tsx']) {
+    assert.match(fs.readFileSync(path.join(root, file), 'utf8'), /<RetoDiciembreCover(?:\s|\/)/, file)
+  }
 })
