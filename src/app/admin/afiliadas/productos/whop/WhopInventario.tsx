@@ -5,7 +5,7 @@ export default function WhopInventario(){
  const [resultado,setResultado]=useState<InventoryResult|null>(null),[seleccion,setSeleccion]=useState<string[]>([]),[ocupado,setOcupado]=useState(false),[error,setError]=useState(''),lock=useRef(false)
  async function consultar(){
   if(lock.current)return;lock.current=true;setOcupado(true);setError('');setResultado(null);setSeleccion([])
-  try{const response=await fetch('/api/admin/afiliadas/productos/whop/inventory',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(25000)}),body:unknown=await response.json();if(!response.ok||!esResultadoInventario(body))throw Error();setResultado(body)}
+  try{const response=await fetch('/api/admin/afiliadas/productos/whop/inventory',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(42000)}),body:unknown=await response.json();if(!response.ok||!esResultadoInventario(body))throw Error();setResultado(body)}
   catch{setError('No pudimos completar la consulta. Volvé a intentar; no se guardó ningún dato.')}finally{lock.current=false;setOcupado(false)}
  }
  const seleccionados=resultado?.productos.filter(p=>seleccion.includes(p.productoId)).length??0
@@ -14,7 +14,7 @@ export default function WhopInventario(){
  <p className="mt-2 text-sm leading-6 text-[#655B56]">Consultá las publicaciones visibles de Whop. Elegí manualmente cuáles son productos físicos para revisar. No importamos, vinculamos ni modificamos fichas; no se habilitan compras ni comisiones.</p>
  <button type="button" onClick={consultar} disabled={ocupado} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 text-sm font-medium text-white disabled:opacity-60">{ocupado?'Consultando…':'Consultar inventario'}</button>
  {error&&<p role="alert" className="mt-4 text-sm text-[#7C1D2A]">{error}</p>}
- {resultado&&resultado.estado!=='lista'&&<p role="alert" className="mt-4 text-sm">No pudimos confirmar una lista completa ({resultado.estado}). No se muestra un inventario parcial.</p>}
+ {resultado&&resultado.estado!=='lista'&&<p role="alert" className="mt-4 text-sm">No pudimos confirmar una lista completa (diagnóstico: {resultado.estado}). No se muestra un inventario parcial.</p>}
  {resultado?.estado==='lista'&&<>
  <p role="status" className="mt-4 text-sm font-medium">{resultado.productos.length} publicaciones devueltas · {seleccionados} seleccionadas para revisión local</p>
  <p className="mt-2 text-xs leading-5 text-[#655B56]">La variante por defecto es la única consultada. Seleccionar no guarda nada y no confirma disponibilidad, producto físico, afiliación ni comisión. Las publicaciones de prueba quedan sin seleccionar hasta que las identifiques.</p>

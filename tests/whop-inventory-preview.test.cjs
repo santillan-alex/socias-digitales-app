@@ -14,10 +14,10 @@ const active={id,title:'MujerBlack',route:'mujerblack',status:'active'}
 const run=async(pages,extra={})=>{const calls=[];const out=await server.leerInventarioWhop({...env,...extra},async(url,options)=>{calls.push([url,options]);return calls.length===1?json(active):json(pages[calls.length-2])});return {out,calls}}
 test('25 synthetic store entries including Demo retained, pagination exact, no secret/gallery URL/metadata',async()=>{
  const ps=Array.from({length:25},(_,i)=>product(i+1))
- const {out,calls}=await run([page(ps.slice(0,10),'cursor1',25),page(ps.slice(10,20),'cursor2',25),page(ps.slice(20),null,25)])
+ const {out,calls}=await run(Array.from({length:5},(_,i)=>page(ps.slice(i*5,i*5+5),i===4?null:'cursor'+(i+1),25)))
  assert.equal(out.estado,'lista');assert.ok(domain.esResultadoInventario(out));assert.equal(out.productos.length,25);assert.equal(out.productos[1].titulo,'Demo affiliates')
- assert.equal(calls.length,4);assert.equal(calls[0][0],'https://api.whop.com/api/v1/accounts/me')
- for(const [n,[u,o]] of calls.slice(1).entries()){const url=new URL(u);assert.equal(url.origin,'https://api.whop.com');assert.equal(url.pathname,'/api/v1/products');assert.equal(url.searchParams.get('account_id'),id);assert.equal(url.searchParams.get('first'),'10');assert.equal(url.searchParams.get('visibilities'),'visible');assert.equal(url.searchParams.get('after'),n===0?null:'cursor'+n);assert.equal(o.method,'GET');assert.equal(o.redirect,'error');assert.equal(o.headers['Api-Version-Date'],'2026-11-30')}
+ assert.equal(calls.length,6);assert.equal(calls[0][0],'https://api.whop.com/api/v1/accounts/me')
+ for(const [n,[u,o]] of calls.slice(1).entries()){const url=new URL(u);assert.equal(url.origin,'https://api.whop.com');assert.equal(url.pathname,'/api/v1/products');assert.equal(url.searchParams.get('account_id'),id);assert.equal(url.searchParams.get('first'),'5');assert.equal(url.searchParams.get('visibilities'),'visible');assert.equal(url.searchParams.get('after'),n===0?null:'cursor'+n);assert.equal(o.method,'GET');assert.equal(o.redirect,'error');assert.equal(o.headers['Api-Version-Date'],'2026-11-30')}
  assert.doesNotMatch(JSON.stringify(out),/fixture-secret-only|metadata|gallery_images|cursor/)
 })
 test('invalid non-ARS, hidden or recurring default variant not selectable; photo metadata only',()=>{
@@ -34,7 +34,7 @@ test('reject wrong account, hidden/invalid IDs, credential text and bad cursor r
  assert.equal(domain.proyectarPaginaInventario(page([], 'next'),key),null)
 })
 test('duplicate row, variant, cursor, changing total or page cap invalidates whole inventory',async()=>{
- for(const pages of [[page([product(1)],'a'),page([product(1)])],[page([product(1)],'a'),page([product(2,{default_variant:product(1).default_variant})])],[page([product(1)],'a'),page([product(2)],'a')],[page([product(1)],'a',2),page([product(2)],null,3)],[page([product(1)],null,2)],Array.from({length:6},(_,i)=>page([product(i+1)],'next'+i))]){
+ for(const pages of [[page([product(1)],'a'),page([product(1)])],[page([product(1)],'a'),page([product(2,{default_variant:product(1).default_variant})])],[page([product(1)],'a'),page([product(2)],'a')],[page([product(1)],'a',2),page([product(2)],null,3)],[page([product(1)],null,2)],Array.from({length:12},(_,i)=>page([product(i+1)],'next'+i))]){
   const {out}=await run(pages);assert.equal(out.estado,'incompleto');assert.deepEqual(out.productos,[])
  }
 })
@@ -64,4 +64,18 @@ test('synthetic component render: Demo visible unselected, unsupported ARS varia
  const view=load('src/app/admin/afiliadas/productos/whop/WhopInventario.tsx',{'react':hooks,'@/lib/whop-inventory':domain})
  const html=renderToStaticMarkup(React.createElement(view.default))
  assert.match(html,/Demo affiliates/);assert.match(html,/0 seleccionadas para revisión local/);assert.match(html,/Precio ARS de pago único no comprobado/);assert.match(html,/disabled=""/);assert.doesNotMatch(html,/checked=""|Comprar|Importar ahora|whop\.com\/checkout/)
+})
+
+test('minimum query shape and specific safe diagnostics, no partial rows',async()=>{
+ const ok=await run([page([product(1,{title:'  Mochila sintética 1  '})])])
+ assert.equal(ok.out.estado,'lista');assert.equal(ok.out.productos[0].titulo,'Mochila sintética 1')
+ const u=new URL(ok.calls[1][0]);assert.deepEqual([...u.searchParams.keys()].sort(),['account_id','first','visibilities'])
+ for(const [value,state] of [[{},'estructura_invalida'],[page([product(1,{account:{id:'biz_other'}})]),'cuenta_inconsistente'],[page([product(1,{title:'abc\nxyz'})]),'fila_invalida']]){
+  const {out}=await run([value]);assert.equal(out.estado,state);assert.deepEqual(out.productos,[])
+ }
+ for(const [status,state] of [[400,'solicitud_rechazada'],[500,'proveedor_no_disponible']]){
+  let calls=0;const out=await server.leerInventarioWhop(env,async()=>++calls===1?json(active):json({error:key},status));assert.equal(out.estado,state);assert.deepEqual(out.productos,[]);assert.ok(!JSON.stringify(out).includes(key))
+ }
+ let calls=0;const out=await server.leerInventarioWhop(env,async()=>{if(++calls===1)return json(active);throw Error(key)});assert.equal(out.estado,'transporte');assert.ok(!JSON.stringify(out).includes(key))
+ calls=0;const invalid=await server.leerInventarioWhop(env,async()=>++calls===1?json(active):new Response(key,{headers:{'content-type':'text/plain'}}));assert.equal(invalid.estado,'respuesta_invalida');assert.deepEqual(invalid.productos,[]);assert.ok(!JSON.stringify(invalid).includes(key))
 })
