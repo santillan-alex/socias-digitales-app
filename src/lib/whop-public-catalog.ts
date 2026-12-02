@@ -26,7 +26,13 @@ const FOTOS_CATALOGO=[
  {productId:'prod_o60590xtnrkQr',variantId:'plan_iDBlGNGoryNLg',path:'/catalogo/mujerblack/400284140926-joss-refinada.webp'},
  {productId:'prod_4R8I3XXi9SyS4',variantId:'plan_VjGQsO70eRWVp',path:'/catalogo/mujerblack/810131235642-lip-stain-refinada.webp'},
  {productId:'prod_BXXqFBZHHsCt6',variantId:'plan_M1S1FkvnV4Q6R',path:'/catalogo/mujerblack/flawless-complexion-sticks-refinada.webp'},
- {productId:'prod_CJ3s5vm0KsCRr',variantId:'plan_psM8j7IyE5QqG',path:'/catalogo/mujerblack/192317134629-mk-jet-set-negra-refinada.webp'}
+ {productId:'prod_CJ3s5vm0KsCRr',variantId:'plan_psM8j7IyE5QqG',path:'/catalogo/mujerblack/192317134629-mk-jet-set-negra-refinada.webp'},
+ {productId:'prod_GWqv2x4FLpYbd',variantId:'plan_JAvqY4adgi7iE',path:'/catalogo/mujerblack/400285953310-julianna-black-refinada.webp'},
+ {productId:'prod_HT1hZiWdhsD7P',variantId:'plan_vjasBEpUDP5bj',path:'/catalogo/mujerblack/400278985762-brielle-camel-refinada.webp'},
+ {productId:'prod_rVsmyNRwDoEGB',variantId:'plan_FJNb6bA4hPOmP',path:'/catalogo/mujerblack/400279010036-elan-tonal-refinada.webp'},
+ {productId:'prod_Inw7bMVQV79sb',variantId:'plan_YeOprf1ceOYAO',path:'/catalogo/mujerblack/400275792554-kiara-black-refinada.webp'},
+ {productId:'prod_TfeeKEW0dMt2z',variantId:'plan_QJjoyhXypFB4l',path:'/catalogo/mujerblack/400282596862-kinley-black-refinada.webp'},
+ {productId:'prod_A4jXASr8YGrnr',variantId:'plan_ti9mVOlserYYd',path:'/catalogo/mujerblack/400280314390-mimi-white-refinada.webp'}
 ] as const
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
  const propia=FOTOS_CATALOGO.find(x=>x.productId===productId&&x.path===raw)
