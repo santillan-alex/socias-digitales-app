@@ -7,7 +7,7 @@ import {leerEspejoWhopPublico} from './whop-public-catalog-server'
 import {aliasCatalogoPersonal} from './catalogo-personal'
 import {idReto} from './reto-catalogo'
 import {esCuentaPrueba} from './test-accounts'
-import {nativeLinkInput,nativeReviewInput,nativeLinkDto,matchesNativeMirror,projectNativeLinks,type NativeLink} from './whop-personal-native-links'
+import {nativeLinkInput,nativeReviewInput,nativeLinkDto,matchesNativeMirror,projectNativeLinks,NATIVE_LINK_MAX,nativeLinkCode,type NativeLink} from './whop-personal-native-links'
 const CAMPOS='owner_id,product_id,native_url,state,consent_version,showcase_revision,revision'
 const schema=()=>process.env.SOCIAS_WHOP_NATIVE_LINKS_SCHEMA_READY==='true'
 export const nativeLinksEnabled=()=>schema()&&muestraPersonalHabilitada()&&process.env.SOCIAS_WHOP_NATIVE_LINKS_ENABLED==='true'
@@ -27,8 +27,8 @@ async function read(db:DB,ownerId:string,productId:string):Promise<NativeLink|nu
  return x
 }
 async function rows(db:DB,id:string):Promise<NativeLink[]>{
- const r=await db.from('whop_personal_native_links').select(CAMPOS).eq('owner_id',id).order('product_id').limit(61)
- if(r.error||!Array.isArray(r.data)||r.data.length>60)throw Error()
+ const r=await db.from('whop_personal_native_links').select(CAMPOS).eq('owner_id',id).order('product_id').limit(NATIVE_LINK_MAX+1)
+ if(r.error||!Array.isArray(r.data)||r.data.length>NATIVE_LINK_MAX)throw Error()
  return r.data.map(row=>{const x=nativeLinkDto(row,id);if(!x)throw Error();return x})
 }
 export async function leerMisEnlacesNativos(){
@@ -53,7 +53,9 @@ export async function guardarMiEnlaceNativo(raw:unknown):Promise<Result>{
   if(e.action==='withdraw'&&actual?.state==='retirada')return {status:200,link:actual}
   if(e.action==='submit'){
    if(!matchesNativeMirror(e.productId,e.url,await leerEspejoWhopPublico()))return {status:422}
-   if(!actual&&(await rows(db,a.id)).length>=60)return {status:409}
+   const prior=await rows(db,a.id)
+   if(!actual&&prior.length>=NATIVE_LINK_MAX)return {status:409}
+   if(prior.some(x=>x.productId!==e.productId&&x.showcaseRevision===a.muestra!.revision&&(x.state==='pendiente'||x.state==='aprobada')&&nativeLinkCode(x.url)!==nativeLinkCode(e.url)))return {status:409}
   }
   const next={native_url:e.action==='submit'?e.url:null,state:e.action==='submit'?'pendiente':'retirada',consent_version:1,showcase_revision:e.action==='submit'?a.muestra!.revision:actual!.showcaseRevision,revision:(actual?.revision??0)+1,submitted_at:new Date().toISOString(),reviewed_at:null,reviewed_by:null}
   const r=actual?await db.from('whop_personal_native_links').update(next).eq('owner_id',a.id).eq('product_id',e.productId).eq('revision',actual.revision):await db.from('whop_personal_native_links').insert({...next,owner_id:a.id,product_id:e.productId})
@@ -76,10 +78,10 @@ async function aliasActual(db:DB,id:string){
 export async function leerEnlacesNativosAdmin():Promise<{status:number;links?:Array<NativeLink&{ownerId:string;alias:string|null}>;limited?:boolean}>{
  if(!nativeLinksEnabled())return {status:403}
  try{if(!await admin())return {status:403}
-  const db=createAdminClient(),r=await db.from('whop_personal_native_links').select(CAMPOS).eq('state','pendiente').order('submitted_at').limit(101)
+  const db=createAdminClient(),r=await db.from('whop_personal_native_links').select(CAMPOS).eq('state','pendiente').order('submitted_at').limit(NATIVE_LINK_MAX+1)
   if(r.error||!Array.isArray(r.data))return {status:503}
-  const links=await Promise.all(r.data.slice(0,100).map(async row=>{if(!idReto(row.owner_id))throw Error();const l=nativeLinkDto(row,row.owner_id);if(!l||l.state!=='pendiente')throw Error();const a=await aliasActual(db,row.owner_id);return {...l,ownerId:row.owner_id,alias:a?.alias??null}}))
-  return {status:200,links,limited:r.data.length>100}
+  const links=await Promise.all(r.data.slice(0,NATIVE_LINK_MAX).map(async row=>{if(!idReto(row.owner_id))throw Error();const l=nativeLinkDto(row,row.owner_id);if(!l||l.state!=='pendiente')throw Error();const a=await aliasActual(db,row.owner_id);return {...l,ownerId:row.owner_id,alias:a?.alias??null}}))
+  return {status:200,links,limited:r.data.length>NATIVE_LINK_MAX}
  }catch{return {status:503}}
 }
 export async function revisarEnlaceNativo(raw:unknown):Promise<Result>{
@@ -93,6 +95,7 @@ export async function revisarEnlaceNativo(raw:unknown):Promise<Result>{
   if(e.decision==='aprobada'){
    const alias=await aliasActual(db,e.ownerId)
    if(!alias||alias.revision!==actual.showcaseRevision||!(await leerMuestraPersonalPublica(alias.alias))||!matchesNativeMirror(actual.productId,actual.url,await leerEspejoWhopPublico()))return {status:422}
+   if((await rows(db,e.ownerId)).some(x=>x.productId!==actual.productId&&x.showcaseRevision===actual.showcaseRevision&&(x.state==='pendiente'||x.state==='aprobada')&&nativeLinkCode(x.url)!==nativeLinkCode(actual.url)))return {status:409}
   }
   const n=actual.revision+1,r=await db.from('whop_personal_native_links').update({state:e.decision,revision:n,reviewed_by:actor,reviewed_at:new Date().toISOString()}).eq('owner_id',e.ownerId).eq('product_id',e.productId).eq('revision',e.expected).eq('state','pendiente')
   if(r.error)return {status:r.error.code==='23505'?409:503}

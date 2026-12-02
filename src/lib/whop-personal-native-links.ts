@@ -1,6 +1,8 @@
-import {enlaceProductoWhop,esMirrorPublico,mirrorId,type MirrorPublic} from './whop-public-catalog'
+import {enlaceProductoWhop,esMirrorPublico,mirrorId,WHOP_MIRROR_MAX,type MirrorPublic} from './whop-public-catalog'
 import {idReto,versionReto} from './reto-catalogo'
 export const NATIVE_CONSENT_VERSION=1
+export const NATIVE_LINK_MAX=WHOP_MIRROR_MAX
+export const NATIVE_PASTE_MAX=100000
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
 const keys=(x:Record<string,unknown>,v:string)=>Object.keys(x).sort().join(',')===v
 export function nativeProductLink(x:unknown):{url:string;productUrl:string}|null{
@@ -33,6 +35,7 @@ export function nativeLinkDto(x:unknown,ownerId:string):NativeLink|null{
 export function projectNativeLinks(rows:readonly NativeLink[],mirror:MirrorPublic,showcaseRevision:number):Record<string,string>{
  const out:Record<string,string>={}
  if(!versionReto(showcaseRevision)||!esMirrorPublico(mirror)||mirror.estado!=='lista'||new Set(rows.map(r=>r.productId)).size!==rows.length)return out
+ if(new Set(rows.filter(r=>r.state==='aprobada'&&r.showcaseRevision===showcaseRevision&&matchesNativeMirror(r.productId,r.url,mirror)).map(r=>nativeLinkCode(r.url))).size>1)return out
  for(const r of rows)if(r.state==='aprobada'&&r.showcaseRevision===showcaseRevision&&typeof r.url==='string'&&matchesNativeMirror(r.productId,r.url,mirror))out[r.productId]=r.url
  return out
 }
@@ -43,9 +46,11 @@ export function nativeLinkCode(url:unknown):string|null{
  return parsed?parsed.url.slice(parsed.url.lastIndexOf('?a=')+3):null
 }
 export function parseNativeLinkBatch(raw:unknown,products:readonly {id:string;productUrl?:string}[]):Array<{productId:string;url:string}>|null{
- if(typeof raw!=='string'||raw.length>18100)return null
- const urls=raw.trim().split(/\s+/)
- if(urls.length<1||urls.length>60)return null
+ if(typeof raw!=='string'||raw.length>NATIVE_PASTE_MAX)return null
+ // Clipboard table text may contain names/prices. Only complete literal URL tokens qualify;
+ // malformed/foreign URL-like tokens are rejected, never trimmed or interpreted as links.
+ const urls=raw.trim().split(/\s+/).filter(x=>/[:][/][/]|www\.|whop\.com/i.test(x))
+ if(urls.length<1||urls.length>NATIVE_LINK_MAX)return null
  const out:Array<{productId:string;url:string}>=[],used=new Set<string>()
  let code:string|null=null
  for(const url of urls){
@@ -57,4 +62,13 @@ export function parseNativeLinkBatch(raw:unknown,products:readonly {id:string;pr
   used.add(matches[0].id);out.push({productId:matches[0].id,url})
  }
  return out
+}
+
+export function nativeBatchCoverage(products:readonly {id:string;name:string;productUrl?:string}[],rows:readonly NativeLink[],batch:readonly {productId:string;url:string}[]|null,revision:number|null){
+ const current=products.filter(p=>mirrorId(p.id)&&enlaceProductoWhop(p.productUrl)&&products.filter(q=>q.productUrl===p.productUrl).length===1)
+ const matching=(row:{productId:string;url:string|null})=>current.some(p=>p.id===row.productId&&nativeProductLink(row.url)?.productUrl===p.productUrl)
+ const saved=rows.filter(row=>row.showcaseRevision===revision&&(row.state==='pendiente'||row.state==='aprobada')&&matching(row))
+ const codeSet=new Set([...saved.map(x=>nativeLinkCode(x.url)),...(batch??[]).map(x=>nativeLinkCode(x.url))])
+ const covered=new Set([...saved.map(x=>x.productId),...(batch??[]).map(x=>x.productId)])
+ return {total:current.length,saved:saved.length,approved:saved.filter(x=>x.state==='aprobada').length,missing:current.filter(p=>!covered.has(p.id)),mixed:codeSet.size>1}
 }

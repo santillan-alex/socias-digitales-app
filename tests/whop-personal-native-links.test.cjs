@@ -61,7 +61,28 @@ test('bulk native paste only exact distinct current product URL, one literal cod
  const a=mirror.productos[0],b={id:'prod_second',productoUrl:'https://whop.com/mujerblack/second'}
  const products=[{id:a.id,productUrl:a.productoUrl},{id:b.id,productUrl:b.productoUrl}],other=b.productoUrl+'?a=fixture'
  assert.deepEqual(rules.parseNativeLinkBatch('  '+url+'\n'+other+'  ',products),[{productId:productId,url},{productId:b.id,url:other}])
- for(const raw of [url+'\n'+url,url+'\n'+b.productoUrl+'?a=other',url+'\nhttps://whop.com/mujerblack/not-listed?a=fixture',url+'\n'+other+'&other=x','fixture','',Array(61).fill(url).join('\n')]) assert.equal(rules.parseNativeLinkBatch(raw,products),null)
+ for(const raw of [url+'\n'+url,url+'\n'+b.productoUrl+'?a=other',url+'\nhttps://whop.com/mujerblack/not-listed?a=fixture',url+'\n'+other+'&other=x','fixture','',Array(121).fill(url).join('\n')]) assert.equal(rules.parseNativeLinkBatch(raw,products),null)
  assert.equal(rules.parseNativeLinkBatch(url,[...products,{id:'prod_duplicate',productUrl:a.productoUrl}]),null)
  assert.equal(rules.matchesNativeMirror(productId,url,{...mirror,productos:[a,{...a,id:'prod_duplicate'}]}),false)
+})
+
+test('clipboard rows preserve exact literal URLs, allow 71+ items, and show missing current names',()=>{
+ const products=Array.from({length:120},(_,i)=>({id:'prod_p'+i,name:'Producto '+i,productUrl:'https://whop.com/mujerblack/p'+i}))
+ const rows=products.slice(0,75).map(p=>p.name+'\t'+p.productUrl+'?a=fixture\t$1.000').join('\n')
+ const batch=rules.parseNativeLinkBatch(rows,products)
+ assert.equal(batch.length,75);assert.equal(batch[74].url,products[74].productUrl+'?a=fixture')
+ assert.equal(rules.parseNativeLinkBatch(rows+'\nhttps://example.invalid/',products),null)
+ assert.equal(rules.parseNativeLinkBatch(rows+'\nhttps://whop.com/mujerblack/p75?a=fixture#fragment',products),null)
+ const saved={productId:products[75].id,url:products[75].productUrl+'?a=fixture',state:'aprobada',revision:2,showcaseRevision:3}
+ const coverage=rules.nativeBatchCoverage(products,[saved],batch,3)
+ assert.equal(coverage.total,120);assert.equal(coverage.approved,1);assert.equal(coverage.missing.length,44);assert.equal(coverage.missing[0].name,'Producto 76')
+ assert.equal(rules.nativeBatchCoverage(products,[{...saved,url:products[75].productUrl+'?a=other'}],batch,3).mixed,true)
+ const full=products.map(p=>p.productUrl+'?a=fixture').join('\n')
+ assert.equal(rules.parseNativeLinkBatch(full,products).length,120)
+})
+test('public native projection fails closed on mixed current approved codes',()=>{
+ const b={id:'prod_second',nombre:'Segundo',precioARS:'1000',categoria:'carteras',foto:'pendiente',productoUrl:'https://whop.com/mujerblack/second'}
+ const m={...mirror,productos:[...mirror.productos,b]}
+ const base={state:'aprobada',revision:2,showcaseRevision:3}
+ assert.deepEqual(rules.projectNativeLinks([{...base,productId,url},{...base,productId:b.id,url:b.productoUrl+'?a=other'}],m,3),{})
 })
