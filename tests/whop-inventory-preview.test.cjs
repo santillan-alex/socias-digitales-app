@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
 function load(file,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
 const account=load('src/lib/whop-connection.ts'),id=account.WHOP_EXPECTED_BUSINESS
-const domain=load('src/lib/whop-inventory.ts',{'./whop-connection':account}),probe=load('src/lib/whop-catalog-probe.ts',{'./whop-connection':account}),key='fixture-secret-only'
+const photo=load('src/lib/whop-photo.ts'),domain=load('src/lib/whop-inventory.ts',{'./whop-connection':account,'./whop-photo':photo}),probe=load('src/lib/whop-catalog-probe.ts',{'./whop-connection':account}),key='fixture-secret-only'
 const conn=load('src/lib/whop-connection-server.ts',{'server-only':{},'./admin-auth':{},'./whop-connection':account})
 const server=load('src/lib/whop-inventory-server.ts',{'server-only':{},'./whop-connection':account,'./whop-connection-server':conn,'./whop-catalog-probe':probe,'./whop-inventory':domain})
 const product=(n=1,over={})=>({id:'prod_fixture'+n,title:n===2?'Demo affiliates':'Mochila sintética '+n,visibility:'visible',account:{id},default_variant:{id:'plan_fixture'+n,visibility:'visible',billing_type:'one_time',initial_price:{amount:'20000.00',currency:'ars'}},gallery_images:[],metadata:{secret:key},...over})
@@ -78,4 +78,18 @@ test('minimum query shape and specific safe diagnostics, no partial rows',async(
  }
  let calls=0;const out=await server.leerInventarioWhop(env,async()=>{if(++calls===1)return json(active);throw Error(key)});assert.equal(out.estado,'transporte');assert.ok(!JSON.stringify(out).includes(key))
  calls=0;const invalid=await server.leerInventarioWhop(env,async()=>++calls===1?json(active):new Response(key,{headers:{'content-type':'text/plain'}}));assert.equal(invalid.estado,'respuesta_invalida');assert.deepEqual(invalid.productos,[]);assert.ok(!JSON.stringify(invalid).includes(key))
+})
+
+test('public product gallery URLs only, exact same product and no credentials or signed query',()=>{
+ const good='https://whop.com/core/images/whop/i/mujerblack/prod_fixture1/?v=abc'
+ const sample=product(1,{gallery_images:[{id:'file_fixture',content_type:'image/jpeg',url:good}]})
+ const p=domain.proyectarPaginaInventario(page([sample]),key)
+ assert.equal(p.rows[0].fotoUrl,good);assert.equal(p.rows[0].fotoHost,'whop.com')
+ for(const url of ['https://whop.com/core/images/whop/i/mujerblack/prod_other/?v=abc','https://img-v2-prod.whop.com/img?a=secret','https://evil.example/img.jpg','https://img-v2-prod.whop.com.evil.example/img.jpg','https://img-v2-prod.whop.com:123/img.jpg','https://img-v2-prod.whop.com/'+key]){
+  const img=domain.proyectarPaginaInventario(page([product(1,{gallery_images:[{id:'file_fixture',content_type:'image/jpeg',url}]})]),key).rows[0]
+  assert.equal(img.fotoUrl,undefined)
+ }
+ const unapproved='https://example-whop-bucket.s3.amazonaws.com/path.jpg?X-Amz-Signature=private'
+ const s=domain.proyectarPaginaInventario(page([product(1,{gallery_images:[{id:'file_fixture',content_type:'image/png',url:unapproved}]})]),key).rows[0]
+ assert.equal(s.fotoUrl,undefined);assert.equal(s.fotoHost,'example-whop-bucket.s3.amazonaws.com');assert.doesNotMatch(JSON.stringify(s),/Signature|path.jpg/)
 })

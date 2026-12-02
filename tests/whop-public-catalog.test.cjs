@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
 function load(file,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
-const account=load('src/lib/whop-connection.ts'),domain=load('src/lib/whop-public-catalog.ts',{'./whop-connection':account}),id=account.WHOP_EXPECTED_BUSINESS
+const photo=load('src/lib/whop-photo.ts'),account=load('src/lib/whop-connection.ts'),domain=load('src/lib/whop-public-catalog.ts',{'./whop-connection':account,'./whop-photo':photo}),id=account.WHOP_EXPECTED_BUSINESS
 const product=(n)=>({productoId:'prod_fixture'+n,titulo:n===1?'Cartera de prueba':'Labial de prueba',varianteId:'plan_fixture'+n,precioARS:'504000.00',foto:'faltante'})
 const now=new Date().toISOString(),inventory={estado:'lista',productos:[product(1),product(2),{...product(3),varianteId:null,precioARS:null}],cuenta:id,consultadoEn:now}
 const sel={revision:null,ids:['prod_fixture1','prod_fixture2'],confirmado:true}
@@ -56,8 +56,23 @@ test('admin-only route, same-origin explicit confirmation; no buyer mutation, SQ
 })
 test('public card renders real price and photo pending without checkout or commission claims',()=>{
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
- const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain}).default
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
  const {publico}=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items:domain.mirrorSelection(inventory,sel.ids)})
  const html=render(React.createElement(cards,{productos:publico.productos}))
  assert.match(html,/504.000/);assert.match(html,/Foto pendiente/);assert.doesNotMatch(html,/Comprar|href=|plan_fixture|data-whop-affiliate/)
+})
+
+test('actual public gallery reference round-trips, old snapshots remain compatible and untrusted URLs are rejected',()=>{
+ const url='https://img-v2-prod.whop.com/verified-photo.jpg'
+ const next={...inventory,productos:[{...product(1),foto:'informada',fotoUrl:url},product(2)]}
+ const items=domain.mirrorSelection(next,sel.ids)
+ assert.equal(items[0].fotoUrl,url);assert.equal(items[1].fotoUrl,undefined)
+ const {publico}=domain.mirrorSnapshot({key:'mujerblack',revision:2,observed_at:now,items})
+ assert.ok(domain.esMirrorPublico(publico));assert.equal(publico.productos[0].foto,'disponible');assert.equal(publico.productos[1].foto,'pendiente')
+ const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
+ const html=render(React.createElement(cards,{productos:publico.productos}));assert.match(html,/verified-photo.jpg/);assert.match(html,/referrerPolicy="no-referrer"/);assert.match(html,/Foto pendiente/)
+ for(const bad of [null,'https://img-v2-prod.whop.com/img?secret=123','https://example.invalid/image.png']){
+  assert.equal(domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items:[{...items[0],fotoUrl:bad}]}),null)
+ }
 })
