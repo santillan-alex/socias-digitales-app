@@ -10,7 +10,7 @@ create table public.whop_single_affiliate_connections(
  affiliate_id text,
  whop_user_id text,
  showcase_revision integer not null check(showcase_revision between 1 and 999999999),
- consent_version integer not null check(consent_version=1),
+ consent_version integer not null check(consent_version=2),
  state text not null check(state in ('pendiente','revisada','rechazada','retirada')),
  revision integer not null check(revision between 1 and 999999999),
  submitted_at timestamptz not null,

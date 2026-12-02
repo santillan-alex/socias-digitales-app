@@ -14,12 +14,12 @@ export function parseSingleReference(x:unknown):SingleReference|null{
  return code&&CODE.test(code)?{reference:x,code}:null
 }
 export const codeFromNativeLink=(url:unknown):string|null=>nativeProductLink(url)?parseSingleReference(url)?.code??null:null
-export type SingleCodeInput={action:'submit';expected:number|null;consentVersion:1;reference:string}|{action:'withdraw';expected:number}
+export type SingleCodeInput={action:'submit';expected:number|null;consentVersion:2;reference:string}|{action:'withdraw';expected:number}
 export function parseSingleCodeInput(x:unknown):SingleCodeInput|null{
  if(!obj(x))return null
  if(x.action==='withdraw'&&keys(x,'action,expected')&&versionReto(x.expected))return {action:'withdraw',expected:x.expected}
- if(x.action!=='submit'||!keys(x,'action,consentVersion,expected,reference')||x.consentVersion!==1||x.expected!==null&&!versionReto(x.expected)||!parseSingleReference(x.reference))return null
- return {action:'submit',expected:x.expected as number|null,consentVersion:1,reference:x.reference as string}
+ if(x.action!=='submit'||!keys(x,'action,consentVersion,expected,reference')||x.consentVersion!==2||x.expected!==null&&!versionReto(x.expected)||!parseSingleReference(x.reference))return null
+ return {action:'submit',expected:x.expected as number|null,consentVersion:2,reference:x.reference as string}
 }
 export type BoundAffiliate={sellerId:string;affiliateId:string;userId:string;code:string}
 export function exactAffiliateFromProvider(raw:unknown,code:string):BoundAffiliate|null{
@@ -42,7 +42,7 @@ export function singleCodeReviewInput(x:unknown):{ownerId:string;expected:number
  return obj(x)&&keys(x,'confirmed,decision,expected,ownerId')&&x.confirmed===true&&idReto(x.ownerId)&&versionReto(x.expected)&&(x.decision==='revisada'||x.decision==='rechazada')?{ownerId:x.ownerId,expected:x.expected,decision:x.decision}:null
 }
 export function singleCodeDto(x:unknown,ownerId:string):SingleCodeRecord|null{
- if(!obj(x)||x.owner_id!==ownerId||!idReto(ownerId)||x.seller_id!==WHOP_EXPECTED_BUSINESS||x.consent_version!==1||!versionReto(x.revision)||!versionReto(x.showcase_revision)||!['pendiente','revisada','rechazada','retirada'].includes(String(x.state)))return null
+ if(!obj(x)||x.owner_id!==ownerId||!idReto(ownerId)||x.seller_id!==WHOP_EXPECTED_BUSINESS||x.consent_version!==2||!versionReto(x.revision)||!versionReto(x.showcase_revision)||!['pendiente','revisada','rechazada','retirada'].includes(String(x.state)))return null
  const base={ownerId,state:x.state as SingleCodeState,revision:x.revision,showcaseRevision:x.showcase_revision}
  if(x.state==='retirada')return x.code===null&&x.reference===null&&x.affiliate_id===null&&x.whop_user_id===null?{...base,reference:null,binding:null}:null
  const ref=parseSingleReference(x.reference);if(!ref||ref.code!==x.code)return null

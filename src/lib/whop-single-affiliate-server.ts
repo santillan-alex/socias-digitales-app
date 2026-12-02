@@ -34,7 +34,7 @@ export async function leerMiPilotoWhop(){
  }catch{return null}
 }
 const result=(status:number,record?:SingleCodeRecord|null)=>({status,record})
-export async function leerMiCodigoWhop(){if(!schema())return {status:200,enabled:false,eligible:false,record:null,products:[]};try{const a=await own();if(!a)return {status:401,enabled:false,eligible:false,record:null,products:[]};const db=createAdminClient(),r=await record(db,a.id),enabled=singleCodeEnabled();return {status:200,enabled,eligible:a.eligible,record:r,products:[]}}catch{return {status:503,enabled:false,eligible:false,record:null,products:[]}}}
+export async function leerMiCodigoWhop(){if(!schema())return {status:200,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};try{const a=await own();if(!a)return {status:401,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};const db=createAdminClient(),r=await record(db,a.id),enabled=singleCodeEnabled();return {status:200,enabled,eligible:a.eligible,record:r,products:[],pilotAvailable:!!(enabled&&a.eligible&&r?.state==='revisada'&&r.binding&&internalPilotForOwner(a.id,r.binding.code))}}catch{return {status:503,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false}}}
 export async function guardarMiCodigoWhop(raw:unknown){
  const e=parseSingleCodeInput(raw);if(!e)return result(400);if(!schema())return result(403)
  try{const a=await own();if(!a)return result(401);if(e.action==='submit'&&(!singleCodeEnabled()||!a.eligible||!a.muestra?.publica))return result(403)
@@ -42,7 +42,7 @@ export async function guardarMiCodigoWhop(raw:unknown){
  if(e.action==='withdraw'&&!actual)return result(404);if(e.action==='withdraw'&&actual?.state==='retirada')return result(200,actual)
  const ref=e.action==='submit'?parseSingleReference(e.reference):null;if(e.action==='submit'&&(!ref||!await permiteReferencia(db,a.id,ref.reference,ref.code)))return result(422)
  const n={code:ref?.code??null,reference:ref?.reference??null,affiliate_id:null,whop_user_id:null,showcase_revision:e.action==='submit'?a.muestra!.revision:actual!.showcaseRevision,state:e.action==='submit'?'pendiente':'retirada',revision:(actual?.revision??0)+1,submitted_at:new Date().toISOString(),reviewed_at:null,reviewed_by:null}
- const r=actual?await db.from(table).update(n).eq('owner_id',a.id).eq('revision',actual.revision):await db.from(table).insert({...n,owner_id:a.id,seller_id:WHOP_EXPECTED_BUSINESS,consent_version:1})
+ const r=actual?await db.from(table).update(n).eq('owner_id',a.id).eq('revision',actual.revision):await db.from(table).insert({...n,owner_id:a.id,seller_id:WHOP_EXPECTED_BUSINESS,consent_version:2})
  if(r.error)return result(r.error.code==='23505'?409:503);const saved=await record(db,a.id);return saved?.revision===n.revision&&saved.state===n.state&&JSON.stringify(saved.reference)===JSON.stringify(ref)&&saved.binding===null?result(200,saved):result(409)
  }catch{return result(503)}
 }

@@ -8,11 +8,11 @@ const rules=load('src/lib/whop-single-affiliate.ts',{'./whop-connection':conn,'.
 const internal=load('src/lib/whop-single-affiliate-internal.ts',{'server-only':{},'./whop-connection':conn,'./whop-personal-native-links':native,'./whop-single-affiliate':rules})
 const product=(id,variant,slug)=>({productId:id,variantId:variant,title:'Foto sintética',priceARS:'20000',productoUrl:'https://whop.com/mujerblack/'+slug})
 const snapshot={key:'mujerblack',revision:7,observed_at:new Date(now).toISOString(),items:[product(A,'plan_fixtureA','cartera-a'),product(B,'plan_fixtureB','cartera-b')]}
-const reference=snapshot.items[0].productoUrl+'?a='+code,input={action:'submit',expected:null,consentVersion:1,reference}
+const reference=snapshot.items[0].productoUrl+'?a='+code,input={action:'submit',expected:null,consentVersion:2,reference}
 const api={data:[{id:'aff_fixture',company:{id:seller},status:'active',user:{id:'user_fixture',username:code}}],page_info:{has_next_page:false}}
 const binding={sellerId:seller,affiliateId:'aff_fixture',userId:'user_fixture',code}
 test('one original reference or code; provider exact active unique seller/user binding',()=>{
- assert.deepEqual(rules.parseSingleReference(reference),{reference,code});assert.deepEqual(rules.parseSingleReference(code),{reference:code,code});assert.equal(rules.parseSingleCodeInput({...input,ownerId:owner}),null)
+ assert.deepEqual(rules.parseSingleReference(reference),{reference,code});assert.deepEqual(rules.parseSingleReference(code),{reference:code,code});assert.equal(rules.parseSingleCodeInput({...input,ownerId:owner}),null);assert.equal(rules.parseSingleCodeInput({...input,consentVersion:1}),null)
  assert.equal(rules.validateReferenceInSnapshot(reference,snapshot,now).proof.variantId,'plan_fixtureA');assert.equal(rules.validateReferenceInSnapshot(reference.replace('cartera-a','missing'),snapshot,now),null)
  assert.deepEqual(rules.exactAffiliateFromProvider(api,code),binding)
  for(const x of [{...api,page_info:{has_next_page:true}},{...api,data:[...api.data,...api.data]},{...api,data:[{...api.data[0],status:'archived'}]},{...api,data:[{...api.data[0],company:{id:'biz_other'}}]},{...api,data:[{...api.data[0],user:{id:'user_fixture',username:code+'-other'}}]}])assert.equal(rules.exactAffiliateFromProvider(x,code),null)
