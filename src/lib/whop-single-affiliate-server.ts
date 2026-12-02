@@ -9,7 +9,7 @@ import {aliasCatalogoPersonal} from './catalogo-personal'
 import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {WHOP_MIRROR_KEY,mirrorSnapshot} from './whop-public-catalog'
 import {parseSingleCodeInput,parseSingleReference,validateReferenceInSnapshot,singleCodeDto,singleCodeReviewInput,type SingleCodeRecord} from './whop-single-affiliate'
-import {verificarAfiliacionWhop,diagnosticarAfiliacionWhop} from './whop-single-affiliate-provider'
+import {verificarAfiliacionWhop,diagnosticarAfiliacionWhop,diagnosticarInscripcionesProducto} from './whop-single-affiliate-provider'
 import {internalPilotForOwner,validateInternalPilotReference} from './whop-single-affiliate-internal'
 const schema=()=>process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY==='true'
 export const singleCodeEnabled=()=>schema()&&muestraPersonalHabilitada()&&process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED==='true'
@@ -52,7 +52,15 @@ export async function leerCodigosWhopAdmin(){const owner=singleCodePilotOwner();
 export async function revisarCodigoWhop(raw:unknown){const e=singleCodeReviewInput(raw);if(!e)return result(400);if(!singleCodeOwnerEnabled(e.ownerId))return result(403);try{const actor=await admin();if(!actor)return result(403);const db=createAdminClient(),actual=await record(db,e.ownerId);if(!actual)return result(404,undefined,'not_found');if(actual.state!=='pendiente'||!actual.reference||actual.revision!==e.expected||actual.revision>=999999998)return result(409,undefined,'stale')
  if(e.decision==='revisada'){const a=await ownerAlias(db,e.ownerId);if(!a||a.revision!==actual.showcaseRevision||!await leerMuestraPersonalPublica(a.alias))return result(422,undefined,'showcase_stale');if(!await permiteReferencia(db,e.ownerId,actual.reference.reference,actual.reference.code))return result(422,undefined,'reference_stale')}
  const proof=e.decision==='revisada'?await diagnosticarAfiliacionWhop(actual.reference.code):null
- if(proof&&!proof.ok)return result(422,undefined,proof.reason==='http'?'whop_http_'+proof.httpStatus:'whop_'+proof.reason)
+ if(proof&&!proof.ok){
+  // Optional exact private QA diagnostic only, never a replacement approval path.
+  const pilot=proof.reason==='no_exact_match'&&singleCodePilotOwner()===e.ownerId?internalPilotForOwner(e.ownerId,actual.reference.code):null
+  if(pilot&&process.env.SOCIAS_WHOP_SINGLE_CODE_PRODUCT_DIAGNOSTIC_ENABLED==='true'){
+   const evidence=await diagnosticarInscripcionesProducto(actual.reference.code,pilot.map(p=>p.productId))
+   if(evidence!=='disabled')return result(422,undefined,'whop_product_'+evidence)
+  }
+  return result(422,undefined,proof.reason==='http'?'whop_http_'+proof.httpStatus:'whop_'+proof.reason)
+ }
  const binding=proof?.ok?proof.binding:null
  const r=await db.from(table).update({state:e.decision,affiliate_id:binding?.affiliateId??null,whop_user_id:binding?.userId??null,revision:actual.revision+1,reviewed_at:new Date().toISOString(),reviewed_by:actor}).eq('owner_id',e.ownerId).eq('state','pendiente').eq('revision',e.expected);if(r.error)return result(r.error.code==='23505'?409:503,undefined,r.error.code==='23505'?'duplicate_binding':'db_write');const saved=await record(db,e.ownerId);return saved?.revision===actual.revision+1&&saved.state===e.decision&&JSON.stringify(saved.reference)===JSON.stringify(actual.reference)&&JSON.stringify(saved.binding)===JSON.stringify(binding)?result(200,saved):result(409,undefined,'readback')
  }catch{return result(503,undefined,'review_error')}}
