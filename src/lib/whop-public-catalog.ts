@@ -9,11 +9,11 @@ const textSafe=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s.lengt
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
 // Approved source-referenced photos for exact immutable provider product/variant pairs only.
 const FOTOS_CATALOGO=[
- {productId:'prod_eeuUeoVOKAiEu',variantId:'plan_j2uxnLCwK8EVd',path:'/catalogo/mujerblack/400289522215-bebe-black-refinada.png'},
- {productId:'prod_aBT6k6SN3eUv0',variantId:'plan_p3IVuCCRLfNxb',path:'/catalogo/mujerblack/192877938255-mk-jet-set-marron-refinada.png'},
- {productId:'prod_4wJZ6zC8BE7Kb',variantId:'plan_HJDEnjyiCyJSy',path:'/catalogo/mujerblack/400282769341-guess-rodney-refinada.png'},
- {productId:'prod_JqRcf4sErA8At',variantId:'plan_ci0roLJszWBNb',path:'/catalogo/mujerblack/400278935755-tommy-jackie-bw-refinada.png'},
- {productId:'prod_C0kIn8PxBwH0V',variantId:'plan_pY5yNeaZ54HoC',path:'/catalogo/mujerblack/400280314024-tommy-brielle-black-noir-refinada.png'}
+ {productId:'prod_eeuUeoVOKAiEu',variantId:'plan_j2uxnLCwK8EVd',path:'/catalogo/mujerblack/400289522215-bebe-black-refinada.webp'},
+ {productId:'prod_aBT6k6SN3eUv0',variantId:'plan_p3IVuCCRLfNxb',path:'/catalogo/mujerblack/192877938255-mk-jet-set-marron-refinada.webp'},
+ {productId:'prod_4wJZ6zC8BE7Kb',variantId:'plan_HJDEnjyiCyJSy',path:'/catalogo/mujerblack/400282769341-guess-rodney-refinada.webp'},
+ {productId:'prod_JqRcf4sErA8At',variantId:'plan_ci0roLJszWBNb',path:'/catalogo/mujerblack/400278935755-tommy-jackie-bw-refinada.webp'},
+ {productId:'prod_C0kIn8PxBwH0V',variantId:'plan_pY5yNeaZ54HoC',path:'/catalogo/mujerblack/400280314024-tommy-brielle-black-noir-refinada.webp'}
 ] as const
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
  const propia=FOTOS_CATALOGO.find(x=>x.productId===productId&&x.path===raw)
