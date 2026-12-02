@@ -77,14 +77,14 @@ function render(inicial, espejoInicial = emptyMirror, { search, category, loadin
   return renderToStaticMarkup(React.createElement(module.exports.default, { inicial, espejoInicial, urlCompartir: 'https://example.invalid' }))
 }
 
-test('Christmas gift guide uses the new festive welcome and verified product collage, with a working collection anchor', () => {
+test('Christmas gift guide uses the new festive welcome and one editorial scene, with a working collection anchor', () => {
   const html = render({ estado: 'lista', productos: [manual] }, { estado: 'lista', productos: [mirror], consultadoEn: null })
   assert.match(html, /Navidad · Edición diciembre/)
   assert.match(html, /Bienvenida a nuestra <em>Navidad\.<\/em>/)
-  for (const file of ['400289522215-bebe-black-refinada.webp', '400281647404-pink-mujer-refinada.webp', '400287345380-aceites-refinada.webp']) {
-    assert.ok(html.includes(file))
-    assert.ok(fs.existsSync(path.join(root, 'public/catalogo/mujerblack', file)))
-  }
+  assert.match(html, /src="\/art\/catalogo-navidad-escena-editorial-v2\.webp"/)
+  assert.ok(fs.existsSync(path.join(root, 'public/art/catalogo-navidad-escena-editorial-v2.webp')))
+  assert.match(html, /Ambientación editorial/)
+  assert.doesNotMatch(html, /sd-catalog-welcome-photos|sd-catalog-welcome-photo-main/)
   assert.doesNotMatch(html, /reto-diciembre-portada-|Team Socias × The Revolution Argentina/)
   assert.match(html, /href="\/api\/catalogo\/volver-panel"/)
   assert.equal((html.match(/<em>/g) || []).length, 1)
@@ -212,11 +212,10 @@ test('both catalogue spreads use a consistent holiday masthead, visible burgundy
 })
 
 
-test('girly festive illustrations remain behind the catalogue and the welcome scene, with reduced-motion support', () => {
+test('girly festive illustrations remain behind the catalogue and Santa uses a separate, horizontal crossing lane', () => {
   for (const [file, viewBox] of [
     ['catalogo-navidad-margen.svg', '0 0 220 650'],
     ['catalogo-navidad-guirnalda.svg', '0 0 1200 100'],
-    ['catalogo-navidad-hero-ornamentos.svg', '0 0 800 580'],
     ['catalogo-navidad-trineo.svg', '-2 -4 192 82'],
   ]) {
     const svg = fs.readFileSync(path.join(root, 'public/art', file), 'utf8')
@@ -225,18 +224,41 @@ test('girly festive illustrations remain behind the catalogue and the welcome sc
     assert.ok(css.includes(file), file)
   }
   assert.match(css, /\[data-catalogo-general\]::before,\s*\[data-catalogo-general\]::after\s*\{[^}]*background-repeat: repeat-y[^}]*pointer-events: none[^}]*z-index: -1[^}]*mask-image:/s)
-  assert.match(css, /@keyframes sd-catalog-santa-pass/)
-  assert.match(css, /animation: sd-catalog-santa-pass 4\.7s[^;]* 1 both/)
+  const hero = renderToStaticMarkup(React.createElement(Hero, { titleId: 'hero', eyebrow: 'Diciembre', description: 'Regalos', actionLabel: 'Ver productos', collectionHref: '#productos-reto' }))
+  assert.match(hero, /<\/figure><div class="sd-catalog-santa-lane" aria-hidden="true"><div class="sd-catalog-welcome-santa"/)
+  assert.doesNotMatch(hero.match(/<figure[\s\S]*?<\/figure>/)[0], /santa|trineo/)
+  assert.match(css, /\.sd-catalog-santa-lane\s*\{[^}]*grid-column:\s*1 \/ -1[^}]*overflow:\s*hidden[^}]*pointer-events:\s*none/)
+  const crossing = css.slice(css.indexOf('@keyframes sd-catalog-santa-pass')).split('@media')[0]
+  assert.match(crossing, /0%\s*\{\s*left: calc\(0px - var\(--santa-width\)\)/)
+  assert.match(crossing, /100%\s*\{\s*left: calc\(100% - var\(--santa-width\) - 12px\)/)
+  assert.doesNotMatch(crossing, /translateY|top:|bottom:/)
+  assert.match(css, /animation: sd-catalog-santa-pass 4\.4s linear[^;]* 1 both/)
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*\.sd-catalog-welcome-santa\s*\{[^}]*left: calc\(100% - var\(--santa-width\) - 12px\)/)
   assert.match(css, /prefers-reduced-motion: reduce/)
   assert.doesNotMatch(css, /\.sd-catalog-grid[^{}]*img::(?:before|after)/)
 })
 
 
-test('all above-fold hero pictures load eagerly without compositing masks or cropping the product', () => {
+test('the above-fold editorial image is one eager 4:3 scene without compositing masks or cropping the product group', () => {
   const heroImages = [...heroSource.matchAll(/<Image[^>]+\/>/g)].map(x => x[0])
-  assert.equal(heroImages.length, 3)
-  assert.ok(heroImages.every(image => /priority|loading="eager"/.test(image)))
-  const photoRule = css.slice(css.indexOf('.sd-catalog-welcome-photo img')).split('}')[0]
+  assert.equal(heroImages.length, 1)
+  assert.match(heroImages[0], /catalogo-navidad-escena-editorial-v2\.webp/)
+  assert.match(heroImages[0], /width=\{1400\} height=\{1050\}/)
+  assert.match(heroImages[0], /priority/)
+  const photoRule = css.slice(css.indexOf('.sd-catalog-welcome-scene-image img')).split('}')[0]
+  assert.match(css, /\.sd-catalog-welcome-scene-image\s*\{[^}]*aspect-ratio:\s*4 \/ 3/)
   assert.match(photoRule, /object-fit: contain/)
   assert.doesNotMatch(photoRule, /mask-image|mask-composite|clip-path/)
+  assert.match(css, /@media \(max-width: 1199px\)\s*\{\s*\[data-catalogo-general\] \.sd-catalog-welcome\s*\{[^}]*flex-direction: column/)
+})
+
+test('purchase links and checkout buttons are solid, full-width, accessible and shared on both catalogues', () => {
+  assert.match(css, /\.sd-catalog-grid :is\(article, \.sd-catalog-item\) > a,\s*\[data-catalogo-general\] \.sd-catalog-grid article > :is\(div\[aria-busy\], div\.mt-auto\) > button:first-child\s*\{[^}]*width:\s*100%[^}]*border-radius:\s*9px[^}]*background:\s*var\(--catalog-wine\)[^}]*color:\s*#fff9f2/s)
+  assert.match(css, /button:first-child:disabled\s*\{[^}]*cursor:\s*not-allowed[^}]*transform:\s*none/)
+  assert.match(css, /prefers-reduced-motion: no-preference\) and \(hover: hover\) and \(pointer: fine\)[\s\S]*transform:\s*translateY\(-1px\)/)
+  assert.match(css, /button\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--catalog-wine\) !important[^}]*color:\s*#fff9f2 !important/)
+  assert.match(css, /\[aria-label="Buscar productos"\] button\s*\{[^}]*border-radius:\s*999px[^}]*background:\s*#f6e0e4 !important/)
+  assert.match(css, /\.sd-catalog-refresh\s*\{[^}]*border-radius:\s*9px[^}]*background:\s*#f3e6d8/)
+  assert.match(css, /\.sd-catalog-header-link\s*\{[^}]*border-radius:\s*9px[^}]*background:\s*#f3e0e4/)
+  assert.match(css, /\.sd-catalog-footer a\s*\{[^}]*border-radius:\s*9px[^}]*background:\s*#f3e6d8[^}]*text-decoration:\s*none/)
 })

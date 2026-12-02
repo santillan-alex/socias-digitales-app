@@ -45,7 +45,7 @@
 [data-catalogo-general] *, [data-catalogo-general] *::before, [data-catalogo-general] *::after { box-sizing: border-box; }
 [data-catalogo-general] .sd-catalog-width { width: min(100% - 88px, 1320px); margin-inline: auto; min-width: 0; }
 [data-catalogo-general] a { text-decoration: none; }
-[data-catalogo-general] :is(a, button, input):focus-visible { outline: 2px solid var(--catalog-wine); outline-offset: 4px; }
+[data-catalogo-general] :is(a, button, input):focus-visible { outline: 2px solid var(--catalog-deep); outline-offset: 3px; }
 
 /* A running festive masthead, not a promotional popup or separate card. */
 [data-catalogo-general] .sd-holiday-ribbon {
@@ -78,7 +78,7 @@
   justify-self: end; min-width: 0; margin: 0; font-size: 12px; color: var(--catalog-wine);
   font-weight: 600; text-transform: uppercase; letter-spacing: .085em; text-align: right;
 }
-[data-catalogo-general] .sd-catalog-header-link { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; border-bottom: 1px solid #b99691; }
+[data-catalogo-general] .sd-catalog-header-link { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; padding: 9px 14px; border: 1px solid #e3c8ce; border-radius: 9px; background: #f3e0e4; }
 [data-catalogo-general] .sd-catalog-header-link::after { content: '↘'; font-size: 17px; font-weight: 400; }
 
 /* Christmas front cover: a single editorial spread, type on velvet / real products on paper. */
@@ -110,7 +110,7 @@
 [data-catalogo-general] .sd-catalog-welcome-lead { max-width: 430px; margin: 22px 0 0; color: #fff4e8; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.7; }
 [data-catalogo-general] .sd-catalog-welcome-action {
   min-height: 48px; margin-top: 26px; display: inline-flex; align-items: center; justify-content: space-between; gap: 22px;
-  padding: 11px 23px; background: #f9ebd8; border: 1px solid #f9ebd8; border-radius: 2px;
+  padding: 11px 23px; background: #f9ebd8; border: 1px solid #f9ebd8; border-radius: 9px;
   color: var(--catalog-deep); font: 600 14px/1.3 var(--font-dm-sans), sans-serif; cursor: pointer;
 }
 [data-catalogo-general] .sd-catalog-welcome-action:focus-visible { outline-color: #f1c7d1; }
@@ -120,47 +120,40 @@
   font-size: 10px; letter-spacing: .09em; text-transform: uppercase;
 }
 [data-catalogo-general] .sd-catalog-welcome-scene {
-  margin: 0; position: relative; isolation: isolate; min-width: 0; min-height: 420px; overflow: hidden;
-  background: radial-gradient(ellipse at 42% 49%, #f4efe9 0%, #f4efe9 63%, #f0dfdc 100%);
+  margin: 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden;
+  background: var(--catalog-cream);
 }
-[data-catalogo-general] .sd-catalog-welcome-scene::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; opacity: .88; pointer-events: none;
-  background: url('/art/catalogo-navidad-hero-ornamentos.svg') right center / 100% 100% no-repeat;
+[data-catalogo-general] .sd-catalog-welcome-scene-image {
+  position: relative; width: 100%; min-width: 0; aspect-ratio: 4 / 3; flex: none; overflow: hidden;
 }
-[data-catalogo-general] .sd-catalog-welcome-santa {
-  position: absolute; z-index: 0; pointer-events: none; top: 5%; left: 7%; width: clamp(92px, 13vw, 168px); aspect-ratio: 188 / 76;
-  background: url('/art/catalogo-navidad-trineo.svg') center / contain no-repeat; opacity: .52; transform: translateX(30%);
+[data-catalogo-general] .sd-catalog-welcome-scene-image img {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; object-position: center;
 }
-[data-catalogo-general] .sd-catalog-welcome-photos {
-  position: absolute; z-index: 1; inset: 14% 25% 12% 6%; display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px;
-  align-items: center; justify-items: center;
-}
-[data-catalogo-general] .sd-catalog-welcome-photo { width: 100%; min-width: 0; aspect-ratio: 1; }
-[data-catalogo-general] .sd-catalog-welcome-photo img {
-  display: block; width: 100%; height: 100%; object-fit: contain; border: 0;
-}
-[data-catalogo-general] .sd-catalog-welcome-photo-main { grid-row: 1 / 3; grid-column: 1; transform: rotate(-2deg); }
-[data-catalogo-general] .sd-catalog-welcome-photo-pink { grid-row: 1; grid-column: 2; max-height: 100%; width: auto; max-width: 100%; transform: rotate(2deg); }
-[data-catalogo-general] .sd-catalog-welcome-photo-beauty { grid-row: 2; grid-column: 2; max-height: 100%; width: auto; max-width: 100%; transform: rotate(-1.5deg); }
 [data-catalogo-general] .sd-catalog-welcome-caption {
-  position: absolute; z-index: 2; bottom: 4%; left: 6%; margin: 0; font-size: 10px; letter-spacing: .12em;
-  text-transform: uppercase; font-weight: 600; color: var(--catalog-wine); line-height: 1.5;
+  margin: 0; padding: 9px 16px; flex: none; font-size: 10px; letter-spacing: .12em;
+  text-transform: uppercase; font-weight: 600; color: var(--catalog-wine); line-height: 1.5; text-align: right;
 }
 [data-catalogo-general] .sd-catalog-welcome-caption span { color: var(--catalog-rose); margin-left: 6px; }
+[data-catalogo-general] .sd-catalog-santa-lane {
+  --santa-width: clamp(108px, 12.8vw, 174px);
+  position: relative; grid-column: 1 / -1; min-width: 0; height: clamp(55px, 6.5vw, 82px); overflow: hidden;
+  border-top: 1px solid var(--catalog-line); background: var(--catalog-paper); pointer-events: none;
+}
+[data-catalogo-general] .sd-catalog-welcome-santa {
+  position: absolute; bottom: 5px; left: calc(100% - var(--santa-width) - 12px); width: var(--santa-width); aspect-ratio: 192 / 82;
+  background: url('/art/catalogo-navidad-trineo.svg') center / contain no-repeat; opacity: .85;
+}
 @keyframes sd-catalog-santa-pass {
-  0% { transform: translateX(-115%) translateY(15%); opacity: 0; }
-  15% { opacity: .68; }
-  75% { opacity: .64; }
-  100% { transform: translateX(238%) translateY(-5%); opacity: .48; }
+  0% { left: calc(0px - var(--santa-width)); }
+  100% { left: calc(100% - var(--santa-width) - 12px); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-catalogo-general] .sd-catalog-welcome-santa { animation: sd-catalog-santa-pass 4.7s ease-in-out .25s 1 both; }
+  [data-catalogo-general] .sd-catalog-welcome-santa { animation: sd-catalog-santa-pass 4.4s linear .12s 1 both; }
 }
 
 [data-catalogo-general] .sd-catalog-primary {
   min-height: 48px; display: inline-flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px 23px;
-  border: 1px solid var(--catalog-wine); border-radius: 2px; background: var(--catalog-wine); color: #fff9f2;
+  border: 1px solid var(--catalog-wine); border-radius: 9px; background: var(--catalog-wine); color: #fff9f2;
   font: 500 14px/1.35 var(--font-dm-sans), sans-serif; cursor: pointer;
 }
 [data-catalogo-general] a.sd-catalog-primary::after { content: '↘'; font-size: 18px; font-weight: 400; line-height: 1; }
@@ -181,7 +174,7 @@
 [data-catalogo-general] .sd-catalog-personal-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
 [data-catalogo-general][data-catalogo-personal] .sd-catalog-collection-heading { padding-bottom: 18px; border-bottom: 1px solid var(--catalog-line); margin-bottom: 26px; }
 
-/* Search and category index: fine rules / underlined tabs, never layered buttons. */
+/* Search and category index: softly filled, compact controls with real tap targets. */
 [data-catalogo-general] [aria-label="Buscar productos"] {
   margin: 0; padding: 14px 0; border-block: 1px solid var(--catalog-line); display: flex; align-items: center;
   justify-content: space-between; gap: 20px; min-width: 0;
@@ -190,24 +183,25 @@
 [data-catalogo-general] [aria-label="Buscar productos"] label { display: flex; align-items: center; gap: 10px; color: var(--catalog-muted); font-size: 13px; font-weight: 500; }
 [data-catalogo-general] [aria-label="Buscar productos"] input {
   margin: 0; padding: 10px 12px; min-width: 0; min-height: 46px; width: 100%; border: 1px solid #bdaba0;
-  border-radius: 2px; background: transparent; color: var(--catalog-ink); font-size: 16px; line-height: 1.3;
+  border-radius: 9px; background: #fffaf4; color: var(--catalog-ink); font-size: 16px; line-height: 1.3;
 }
 [data-catalogo-general] [aria-label="Buscar productos"] input::placeholder { color: #846f65; font-size: 14px; }
 [data-catalogo-general] [aria-label="Buscar productos"] [role="group"] {
-  margin: 0; padding-bottom: 0; display: flex; flex-wrap: wrap; overflow: visible; gap: 4px 16px;
+  margin: 0; padding-bottom: 0; display: flex; flex-wrap: wrap; overflow: visible; gap: 6px;
 }
 [data-catalogo-general] [aria-label="Buscar productos"] button {
-  min-height: 44px; padding: 10px 1px 8px; border: 0 !important; border-bottom: 2px solid transparent !important;
-  border-radius: 0; background: transparent !important; font-size: 14px; font-weight: 500; color: var(--catalog-muted) !important; white-space: nowrap;
+  min-height: 44px; padding: 9px 13px; border: 1px solid #e9cbd2 !important;
+  border-radius: 999px; background: #f6e0e4 !important; font-size: 14px; font-weight: 500; color: var(--catalog-wine) !important; white-space: nowrap;
+  cursor: pointer;
 }
 [data-catalogo-general] [aria-label="Buscar productos"] button[aria-pressed="true"] {
-  border-bottom-color: var(--catalog-wine) !important; color: var(--catalog-wine) !important; font-weight: 600;
+  border-color: var(--catalog-wine) !important; background: var(--catalog-wine) !important; color: #fff9f2 !important; font-weight: 600;
 }
 [data-catalogo-general] .sd-catalog-results {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 21px;
   color: var(--catalog-muted); font-size: 13px; font-variant-numeric: tabular-nums;
 }
-[data-catalogo-general] .sd-catalog-refresh { min-height: 44px; padding: 8px 0 8px 12px; border: 0; background: transparent; color: var(--catalog-wine); font-size: 13px; text-underline-offset: 4px; text-decoration: underline; cursor: pointer; }
+[data-catalogo-general] .sd-catalog-refresh { min-height: 44px; padding: 9px 14px; border: 1px solid #dfcabb; border-radius: 9px; background: #f3e6d8; color: var(--catalog-wine); font-size: 13px; font-weight: 600; cursor: pointer; }
 [data-catalogo-general] .sd-catalog-refresh:disabled { opacity: .55; cursor: wait; }
 
 /* Product spread. One square image plane per item; no box under a box. */
@@ -232,19 +226,23 @@
 [data-catalogo-general] .sd-catalog-grid article > p.mt-auto {
   padding-top: 12px; font: 600 17px/1.45 var(--font-dm-sans), sans-serif; color: var(--catalog-wine); font-variant-numeric: tabular-nums;
 }
-/* General link, manual personal link and checkout button share one restrained editorial action. */
+/* General link, manual personal link and checkout button share one strong, filled action. */
 [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a,
-[data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child {
-  min-height: 44px; margin-top: 13px; padding: 8px 1px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  border: 0; border-top: 1px solid #d5c1b7; border-radius: 0; background: transparent; color: var(--catalog-wine);
-  font: 600 13px/1.3 var(--font-dm-sans), sans-serif; text-align: left;
+[data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child {
+  min-height: 46px; width: 100%; margin-top: 13px; padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border: 1px solid var(--catalog-wine); border-radius: 9px; background: var(--catalog-wine); color: #fff9f2;
+  font: 600 13px/1.3 var(--font-dm-sans), sans-serif; text-align: left; cursor: pointer; text-decoration: none;
 }
 [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a::after,
 [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child::after {
   content: '↗'; font-size: 18px; font-weight: 400; flex: none; line-height: 1;
 }
-[data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child { margin-top: 0; }
-[data-catalogo-general] .sd-catalog-grid article > div:last-child > button:not(:disabled) { color: var(--catalog-wine); }
+[data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child { margin-top: 0; }
+[data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child:disabled {
+  background: #93676f; border-color: #93676f; color: #fff9f2; opacity: 1; cursor: not-allowed; transform: none;
+}
+[data-catalogo-general] .sd-catalog-grid article > div[aria-busy="true"] > button:first-child:disabled { cursor: progress; }
+[data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:not(:first-child) { color: var(--catalog-wine); }
 [data-catalogo-general] .sd-catalog-grid > .sd-catalog-item > p:last-child, [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] p {
   font-size: 11px; color: var(--catalog-muted); line-height: 1.5;
 }
@@ -264,14 +262,17 @@
 [data-catalogo-general] .sd-catalog-footer img { width: 128px; height: auto; }
 [data-catalogo-general] .sd-catalog-footer p, [data-catalogo-general] .sd-catalog-footer a { color: var(--catalog-muted); font-size: 13px; line-height: 1.5; }
 [data-catalogo-general] .sd-catalog-footer > p:not(.sd-catalog-footer-edition) { flex: 1 1 250px; max-width: 800px; margin: 0; }
-[data-catalogo-general] .sd-catalog-footer a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; color: var(--catalog-wine); }
+[data-catalogo-general] .sd-catalog-footer a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 13px; border: 1px solid #dfcabb; border-radius: 9px; background: #f3e6d8; text-decoration: none; color: var(--catalog-wine); }
 
+@media (max-width: 1199px) {
+  [data-catalogo-general] .sd-catalog-welcome { display: flex; flex-direction: column; min-height: 0; }
+  [data-catalogo-general] .sd-catalog-welcome-copy { padding: 32px; }
+}
 @media (max-width: 1050px) {
   [data-catalogo-general] .sd-catalog-width { width: calc(100% - 56px); }
   [data-catalogo-general] [aria-label="Buscar productos"] { align-items: stretch; flex-direction: column; gap: 11px; }
   [data-catalogo-general] [aria-label="Buscar productos"] > div:first-child { width: 100%; flex-basis: auto; }
   [data-catalogo-general] .sd-catalog-grid { column-gap: 18px; }
-  [data-catalogo-general] .sd-catalog-welcome-copy { padding: 32px; }
 }
 @media (max-width: 699px) {
   [data-catalogo-general] .sd-catalog-width { width: calc(100% - 32px); }
@@ -295,10 +296,7 @@
   [data-catalogo-general] .sd-catalog-welcome-lead { font-size: 14px; margin-top: 16px; line-height: 1.55; }
   [data-catalogo-general] .sd-catalog-welcome-action { min-height: 46px; margin-top: 19px; font-size: 13px; padding: 10px 18px; }
   [data-catalogo-general] .sd-catalog-welcome-signature { margin-top: 18px; padding-top: 10px; font-size: 9px; }
-  [data-catalogo-general] .sd-catalog-welcome-scene { min-height: 0; aspect-ratio: 1.32; }
-  [data-catalogo-general] .sd-catalog-welcome-photos { inset: 13% 26% 13% 5%; gap: 5px; }
-  [data-catalogo-general] .sd-catalog-welcome-santa { top: 3%; width: 90px; }
-  [data-catalogo-general] .sd-catalog-welcome-caption { font-size: 8px; bottom: 3.5%; left: 5%; letter-spacing: .08em; }
+  [data-catalogo-general] .sd-catalog-welcome-caption { padding: 7px 12px; font-size: 9px; letter-spacing: .08em; }
   [data-catalogo-general] .sd-catalog-primary { min-height: 46px; font-size: 13px; padding: 12px 19px; }
   [data-catalogo-general] .sd-catalog-shop { margin-top: 36px; }
   [data-catalogo-general] .sd-catalog-collection-heading { align-items: flex-start; flex-direction: column; gap: 10px; margin-bottom: 20px; }
@@ -309,17 +307,18 @@
   [data-catalogo-general] [aria-label="Buscar productos"] { padding-block: 13px 9px; gap: 8px; }
   [data-catalogo-general] [aria-label="Buscar productos"] label { display: block; }
   [data-catalogo-general] [aria-label="Buscar productos"] input { margin-top: 7px; }
-  [data-catalogo-general] [aria-label="Buscar productos"] [role="group"] { gap: 2px 12px; }
-  [data-catalogo-general] [aria-label="Buscar productos"] button { font-size: 12px; }
+  [data-catalogo-general] [aria-label="Buscar productos"] [role="group"] { gap: 6px; }
+  [data-catalogo-general] [aria-label="Buscar productos"] button { font-size: 12px; padding-inline: 12px; }
   [data-catalogo-general] .sd-catalog-results { font-size: 12px; gap: 4px; padding: 8px 0 16px; }
-  [data-catalogo-general] .sd-catalog-refresh { font-size: 12px; }
+  [data-catalogo-general] .sd-catalog-refresh { font-size: 12px; padding-inline: 11px; }
   [data-catalogo-general] .sd-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 25px 13px; }
   [data-catalogo-general] .sd-catalog-grid > article:not(.sd-catalog-empty), [data-catalogo-general] .sd-catalog-grid > .sd-catalog-item { padding-bottom: 12px; }
   [data-catalogo-general] .sd-catalog-grid article > p:first-of-type { margin-top: 11px; font-size: 9px; letter-spacing: .08em; }
   [data-catalogo-general] .sd-catalog-grid article :is(h2, h3) { font-size: 12px; line-height: 1.45; letter-spacing: .015em; }
   [data-catalogo-general] .sd-catalog-grid article > p.mt-auto { padding-top: 9px; font-size: 14px; }
   [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a,
-  [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child { margin-top: 9px; font-size: 12px; gap: 4px; }
+  [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child { margin-top: 9px; font-size: 12px; padding-inline: 11px; gap: 5px; }
+  [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child { margin-top: 0; }
   [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a::after,
   [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child::after { font-size: 15px; }
   [data-catalogo-general] .sd-catalog-footer { margin-top: 45px; padding-top: 17px; gap: 12px; }
@@ -332,21 +331,40 @@
   [data-catalogo-general] .sd-catalog-logo img { width: 112px; }
   [data-catalogo-general] .sd-catalog-grid article :is(h2, h3) { font-size: 16px; }
   [data-catalogo-general] .sd-catalog-grid article > p:first-of-type { font-size: 11px; }
-  [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a { font-size: 14px; }
+  [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a,
+  [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child { font-size: 14px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-catalogo-general] :is(a, button) { transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out; }
+  [data-catalogo-general] :is(a, button) { transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out, transform 160ms ease-out; }
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-catalogo-general] .sd-catalog-welcome-action:hover { background: #f5ced8; border-color: #f5ced8; }
+  [data-catalogo-general] .sd-catalog-primary:hover,
+  [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a:hover,
+  [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child:not(:disabled):hover { background: var(--catalog-deep); border-color: var(--catalog-deep); color: #fff9f2; text-decoration: none; }
+  [data-catalogo-general] [aria-label="Buscar productos"] button:not([aria-pressed="true"]):hover { background: #f0ced8 !important; border-color: #d7aebc !important; }
+  [data-catalogo-general] [aria-label="Buscar productos"] button[aria-pressed="true"]:hover { background: var(--catalog-deep) !important; border-color: var(--catalog-deep) !important; }
+  [data-catalogo-general] .sd-catalog-header-link:hover { background: #efd0d9; border-color: #d7aebc; }
+  [data-catalogo-general] .sd-catalog-refresh:not(:disabled):hover,
+  [data-catalogo-general] .sd-catalog-footer a:hover { background: #eddbca; border-color: #cba99b; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-  [data-catalogo-general] .sd-catalog-welcome-action:hover { background: #f5ced8; border-color: #f5ced8; }
-  [data-catalogo-general] .sd-catalog-primary:hover { background: var(--catalog-deep); border-color: var(--catalog-deep); }
+  [data-catalogo-general] :is(.sd-catalog-welcome-action, .sd-catalog-primary, .sd-catalog-header-link):hover,
   [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a:hover,
-  [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child:hover { color: var(--catalog-deep); border-top-color: var(--catalog-wine); }
-  [data-catalogo-general] [aria-label="Buscar productos"] button:not([aria-pressed="true"]):hover { border-bottom-color: var(--catalog-line) !important; color: var(--catalog-wine) !important; }
+  [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child:not(:disabled):hover,
+  [data-catalogo-general] .sd-catalog-refresh:not(:disabled):hover, [data-catalogo-general] .sd-catalog-footer a:hover { transform: translateY(-1px); }
+  [data-catalogo-general] :is(.sd-catalog-welcome-action, .sd-catalog-primary, .sd-catalog-header-link):active,
+  [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a:active,
+  [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child:not(:disabled):active,
+  [data-catalogo-general] .sd-catalog-refresh:not(:disabled):active, [data-catalogo-general] .sd-catalog-footer a:active { transform: translateY(0); }
 }
+[data-catalogo-general] .sd-catalog-welcome-action:active { background: #f0c4cf; border-color: #f0c4cf; }
+[data-catalogo-general] .sd-catalog-primary:active,
+[data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a:active,
+[data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child:not(:disabled):active { background: var(--catalog-deep); border-color: var(--catalog-deep); color: #fff9f2; }
 /* Never animate/scale the product photography. Reviewed optical fit remains identical on hover. */
 @media (prefers-reduced-motion: reduce) {
-  [data-catalogo-general] .sd-catalog-welcome-santa { transform: translateX(150%); opacity: .52; }
+  [data-catalogo-general] .sd-catalog-welcome-santa { left: calc(100% - var(--santa-width) - 12px); }
   [data-catalogo-general] *, [data-catalogo-general] *::before, [data-catalogo-general] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }

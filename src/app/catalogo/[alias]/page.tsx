@@ -11,7 +11,7 @@ import ManualNativeMirrorCards from '@/components/reto-catalogo/ManualNativeMirr
 import WhopMirrorCards from '@/components/reto-catalogo/WhopMirrorCards'
 import { ImagenProductoReto } from '@/components/reto-catalogo/RetoCatalogoCompartido'
 import { RETO_NOMBRES_CATEGORIA } from '@/lib/reto-catalogo'
-export const metadata={title:'Catálogo personal · Socias Digitales',robots:{index:false,follow:false},referrer:'no-referrer',openGraph:{images:[{url:'/art/reto-diciembre-editorial.webp',width:1200,height:800,alt:'Selección editorial de regalos de diciembre'}]}}
+export const metadata={title:'Catálogo personal · Socias Digitales',robots:{index:false,follow:false},referrer:'no-referrer',openGraph:{images:[{url:'/art/catalogo-navidad-escena-editorial-v2.webp',width:1400,height:1050,alt:'Ambientación editorial navideña con una selección de regalos'}]}}
 export const dynamic='force-dynamic'
 export default async function CatalogoPersonalPage({params}:{params:Promise<{alias:string}>}){
  const {alias}=await params,resultado=await leerMuestraConEspejo(alias,leerMuestraPersonalPublica,leerEspejoWhopPublico)

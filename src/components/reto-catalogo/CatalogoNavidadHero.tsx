@@ -8,8 +8,8 @@ type CatalogoNavidadHeroProps = {
   actionLabel: string
 }
 
-// A gift editorial made with existing, verified catalogue photography.
-// The festive ornament scene is purely decorative and never covers a product photo.
+// The gift scene is editorial ambience, not a replacement for the actual product
+// photographs shown in the catalogue below. The festive crossing stays outside it.
 export default function CatalogoNavidadHero({ titleId, eyebrow, description, collectionHref, actionLabel }: CatalogoNavidadHeroProps) {
   return (
     <section aria-labelledby={titleId} className="sd-catalog-welcome">
@@ -20,21 +20,15 @@ export default function CatalogoNavidadHero({ titleId, eyebrow, description, col
         {collectionHref && <a href={collectionHref} className="sd-catalog-welcome-action">{actionLabel}</a>}
         <p className="sd-catalog-welcome-signature">La guía de regalos <span aria-hidden="true">·</span> Diciembre 2026</p>
       </div>
-      <figure className="sd-catalog-welcome-scene" aria-label="Selección de productos del catálogo de Navidad">
-        <div className="sd-catalog-welcome-santa" aria-hidden="true" />
-        <div className="sd-catalog-welcome-photos">
-          <div className="sd-catalog-welcome-photo sd-catalog-welcome-photo-main">
-            <Image src="/catalogo/mujerblack/400289522215-bebe-black-refinada.webp" alt="Cartera Bebe negra con cadena dorada" width={1254} height={1254} sizes="(max-width: 699px) 53vw, 32vw" priority />
-          </div>
-          <div className="sd-catalog-welcome-photo sd-catalog-welcome-photo-pink">
-            <Image src="/catalogo/mujerblack/400281647404-pink-mujer-refinada.webp" alt="Billetera Tommy Hilfiger rosa" width={1254} height={1254} sizes="(max-width: 699px) 34vw, 18vw" loading="eager" />
-          </div>
-          <div className="sd-catalog-welcome-photo sd-catalog-welcome-photo-beauty">
-            <Image src="/catalogo/mujerblack/400287345380-aceites-refinada.webp" alt="Set de aceites labiales" width={1254} height={1254} sizes="(max-width: 699px) 34vw, 18vw" loading="eager" />
-          </div>
+      <figure className="sd-catalog-welcome-scene">
+        <div className="sd-catalog-welcome-scene-image">
+          <Image src="/art/catalogo-navidad-escena-editorial-v2.webp" alt="Ambientación navideña editorial con una selección de regalos" width={1400} height={1050} sizes="(max-width: 1199px) 94vw, 55vw" priority />
         </div>
-        <figcaption className="sd-catalog-welcome-caption">Detalles para regalar y regalarte <span aria-hidden="true">✦</span></figcaption>
+        <figcaption className="sd-catalog-welcome-caption">Ambientación editorial <span aria-hidden="true">✦</span></figcaption>
       </figure>
+      <div className="sd-catalog-santa-lane" aria-hidden="true">
+        <div className="sd-catalog-welcome-santa" />
+      </div>
     </section>
   )
 }
