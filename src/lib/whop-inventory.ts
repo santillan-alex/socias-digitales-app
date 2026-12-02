@@ -1,7 +1,7 @@
 import { WHOP_EXPECTED_BUSINESS } from './whop-connection'
 import {fotoHostValido,hostFotoWhop,whopFotoPublica} from './whop-photo'
 export const INVENTORY_PAGE_SIZE=5
-export const INVENTORY_MAX_PAGES=12
+export const INVENTORY_MAX_PAGES=24
 export const INVENTORY_MAX_ROWS=INVENTORY_PAGE_SIZE*INVENTORY_MAX_PAGES
 export const INVENTORY_STATES=['lista','deshabilitado','cuenta_no_verificada','no_autorizado','sin_permiso','limite','incompleto','solicitud_rechazada','proveedor_no_disponible','respuesta_invalida','estructura_invalida','fila_invalida','cuenta_inconsistente','transporte','error'] as const
 export type InventoryState=typeof INVENTORY_STATES[number]

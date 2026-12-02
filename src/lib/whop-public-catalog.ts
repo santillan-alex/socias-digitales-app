@@ -2,7 +2,7 @@ import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {whopFotoPublica} from './whop-photo'
 import type {InventoryRow,InventoryResult} from './whop-inventory'
 export const WHOP_MIRROR_KEY='mujerblack'
-export const WHOP_MIRROR_MAX=60
+export const WHOP_MIRROR_MAX=120
 export const WHOP_MIRROR_TTL=48*60*60*1000
 const PROD=/^prod_[A-Za-z0-9]{1,80}$/,PLAN=/^plan_[A-Za-z0-9]{1,80}$/,PRICE=/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0{0,4})?$/
 const textSafe=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s.length<=160&&s.trim()===s&&!/[\u0000-\u001f\u007f-\u009f]/.test(s)

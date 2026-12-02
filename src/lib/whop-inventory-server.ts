@@ -23,6 +23,7 @@ export async function leerInventarioWhop(env:Env=process.env,transporte:typeof f
    url.searchParams.set('account_id',WHOP_EXPECTED_BUSINESS)
    url.searchParams.set('visibilities','visible')
    url.searchParams.set('first',String(INVENTORY_PAGE_SIZE))
+   url.searchParams.set('include_total_count','true')
    if(next)url.searchParams.set('after',next)
    let r:Response
    try{r=await transporte(url.toString(),{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.any([deadline,AbortSignal.timeout(8000)]),headers:{Authorization:'Bearer '+token,'Api-Version-Date':WHOP_PRODUCT_VERSION,Accept:'application/json'}})}catch{return result('transporte')}
