@@ -48,7 +48,17 @@ const FOTOS_CATALOGO=[
  {productId:'prod_CL6rUdW4g1QYR',variantId:'plan_pGxW7t75heNnV',path:'/catalogo/mujerblack/400284138169-ashlyn-refinada.webp'},
  {productId:'prod_ebU8r3yVmGICD',variantId:'plan_0oKQaoGfGmvBx',path:'/catalogo/mujerblack/400280314062-bea-black-noir-refinada.webp'},
  {productId:'prod_9tabL8v5V1VSB',variantId:'plan_6gRSd3sxnRNBd',path:'/catalogo/mujerblack/400284137933-bea-white-refinada.webp'},
- {productId:'prod_tlyQ5DhBQDnES',variantId:'plan_rExrBvjb7q1GT',path:'/catalogo/mujerblack/400280312242-darby-black-refinada.webp'}
+ {productId:'prod_tlyQ5DhBQDnES',variantId:'plan_rExrBvjb7q1GT',path:'/catalogo/mujerblack/400280312242-darby-black-refinada.webp'},
+ {productId:'prod_VnGl8apauUcmE',variantId:'plan_JIx8zoC4DiYXP',path:'/catalogo/mujerblack/400282596800-mimi-greige-refinada.webp'},
+ {productId:'prod_0Ixw5bRhpX4KB',variantId:'plan_iTYNNoKKrfTCo',path:'/catalogo/mujerblack/400279013587-thelma-black-refinada.webp'},
+ {productId:'prod_urZ5UZXxanAaC',variantId:'plan_GtOOvp7nMKAhw',path:'/catalogo/mujerblack/400280312266-alexis-camel-refinada.webp'},
+ {productId:'prod_4FlUYs4Ruvlyi',variantId:'plan_sV3CfLckeC32i',path:'/catalogo/mujerblack/400279009801-cream-bp-refinada.webp'},
+ {productId:'prod_qpaNcBxqRgpTv',variantId:'plan_xeUwAkHU2XAec',path:'/catalogo/mujerblack/400280314260-elore-navy-refinada.webp'},
+ {productId:'prod_TMRIqyLy6i5FF',variantId:'plan_FIdSRQ6hOcmwK',path:'/catalogo/mujerblack/667560325327-vs-black-fuente.webp'},
+ {productId:'prod_TXBv4EIBSTunP',variantId:'plan_GV1wPMUHtIswv',path:'/catalogo/mujerblack/400280314109-rowan-nav-fuente.webp'},
+ {productId:'prod_7qYu7FWgiShMM',variantId:'plan_ENs6p6c2l7iZA',path:'/catalogo/mujerblack/400281647404-pink-mujer-refinada.webp'},
+ {productId:'prod_6A16rXphByDMN',variantId:'plan_wmwbfXVeiSKm4',path:'/catalogo/mujerblack/400285132807-guess-shopper-black-refinada.webp'},
+ {productId:'prod_Rgteqltk13R9t',variantId:'plan_4QVHGUgopRAeG',path:'/catalogo/mujerblack/400285949702-nanette-refinada.webp'}
 ] as const
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
  const propia=FOTOS_CATALOGO.find(x=>x.productId===productId&&x.path===raw)

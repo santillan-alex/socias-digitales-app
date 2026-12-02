@@ -55,7 +55,7 @@ test('future mocked provider cannot leak withdrawn consent/archived product; exa
 })
 test('schema draft no direct mutability, tombstone, CAS, service-only RPC; private UI never shares URL',()=>{
  const sql=read('supabase/catalogo-personal-proposed.sql');assert.match(sql,/on delete set null/);assert.match(sql,/revoke all.*from public,anon,authenticated,service_role/);assert.match(sql,/security invoker/);assert.match(sql,/revision=p_esperado/);assert.doesNotMatch(sql,/security definer|grant.*to anon|grant (insert|update|delete).*to authenticated/)
- const view=read('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx');assert.match(view,/No se publica nada ahora/);assert.match(view,/guardado\.consentimiento\?'Retirar autorización anterior':'Alias reservado'/);assert.doesNotMatch(view,/Comprar en Whop|clipboard|app\.sociasdigitales\.com\/catalogo|Actualizar opciones de muestra|Tu alias público|type="checkbox"/)
+ const view=read('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx');assert.match(view,/Reservar el alias por sí solo no autoriza su publicación/);assert.match(view,/guardado\.consentimiento\?'Retirar autorización anterior':'Alias reservado'/);assert.doesNotMatch(view,/Comprar en Whop|clipboard|app\.sociasdigitales\.com\/catalogo|Actualizar opciones de muestra|Tu alias público|type="checkbox"/)
 })
 
 test('revision CAS protects interrupted authorization; owner can withdraw while disabled or unconfirmed',async()=>{
@@ -130,4 +130,13 @@ test('pure Farmasi loses new commerce only; historical withdrawals remain, indep
  const profile={tipo_usuario:'gratuito',socias_farmaci_habilitada:true}, actual={owner_id:owner,slug:'maria',consentimiento_publico:true,revision:1,muestra_publica:true,revision_muestra:1,version_consentimiento_muestra:3};
  const n=server({actual,profile,showcase:true});assert.equal((await n.leerMiCatalogoPersonal()).elegible,false);assert.equal((await n.leerMiMuestra()).elegible,false);assert.equal(await n.leerMuestraPersonalPublica('maria'),null);assert.equal((await n.guardarMiMuestra({publica:false,revision:1,consentVersion:3})).status,200);assert.equal((await n.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:1})).status,200);
  for(const o of [{afiliada:true},{reto:'aprobada'}]){const a=server({profile,...o});assert.equal((await a.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:null})).status,200)}
+});
+
+test('catalogue navigation is always visible at the top and status reflects own reserved alias',()=>{
+ const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
+ const mod=load('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{'next/link':{default:({href,children,...p})=>React.createElement('a',{href,className:p.className},children)},'@/lib/catalogo-personal':rules});
+ for(const [alias,eligible,expected] of [[null,true,'Alias por reservar'],[{alias:'mi-tienda',consentimiento:false,revision:1},true,'Alias reservado'],[null,false,'Acceso no habilitado']]){
+  const mark=renderToStaticMarkup(React.createElement(mod.default,{inicial:{estado:'lista',elegible:eligible,alias,urlPropuesta:null},enlacesHabilitados:false}));
+  assert.match(mark,/<nav[^>]+aria-label="Volver a la plataforma"/);assert.match(mark,/href="\/inicio"[^>]*>.*Volver a mi inicio/);assert.ok(mark.indexOf('<nav')<mark.indexOf('<h1'));assert.equal((mark.match(/href="\/inicio"/g)||[]).length,1);assert.ok(mark.includes(expected));assert.doesNotMatch(mark,/Sin publicación ni compras atribuidas|No se publica nada ahora|En preparación/);
+ }
 });

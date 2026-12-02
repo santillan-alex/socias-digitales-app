@@ -7,7 +7,7 @@ test('affiliate CTA uses the verified official merchant portal and remains comme
   assert.ok(source.includes('target="_blank" rel="noopener noreferrer"'))
   assert.ok(source.includes('Afiliarme a Flor en Whop'))
  }
- assert.match(personal,/\{elegible&&<section[^\n]+https:\/\/whop\.com\/mujerblack\/affiliates/)
+ assert.match(personal,/\{elegible&&<section aria-label="Afiliación Whop"[^>]*>[\s\S]*?href="https:\/\/whop\.com\/mujerblack\/affiliates"/)
  assert.ok(personal.includes("elegible=inicial.estado==='lista'&&inicial.elegible"))
  assert.ok(hub.indexOf("if(!info.elegible)")<hub.indexOf("https://whop.com/mujerblack/affiliates"))
  assert.ok(hub.includes("Gestionar autorización anterior"))

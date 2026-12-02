@@ -1,0 +1,50 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup:render}=require('react-dom/server'),path=require('node:path')
+function load(file,deps={}){const m={exports:{}},source=fs.readFileSync(path.resolve(__dirname,'..',file),'utf8');new Function('require','module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
+const Link=({children,prefetch:_p,...props})=>React.createElement('a',props,children),Image=({priority:_p,...props})=>React.createElement('img',props)
+const manual={id:'manual-one',categoria:'carteras',nombre:'Ficha manual',marca:'Marca',descripcion:'Detalle',opciones:'Color negro'}
+const p1={id:'prod_fixtureA',nombre:'Cartera de muestra',precioARS:'10000',categoria:'carteras',foto:'pendiente'}
+const p2={id:'prod_fixtureB',nombre:'Producto sin enlace',precioARS:'20000',categoria:'otras',foto:'pendiente'}
+const mirror=(productos=[p1,p2])=>({estado:'lista',productos,consultadoEn:'2026-12-02T00:00:00Z'})
+const rules={nativeProductLink:x=>typeof x==='string'&&/^https:\/\/whop\.com\/mujerblack\/[a-z-]+\?a=fixture$/.test(x)}
+const mirrorCards=({productos,comprasGenerales})=>{assert.notEqual(comprasGenerales,true);return React.createElement(React.Fragment,null,...productos.map(p=>React.createElement('article',{key:p.id},React.createElement('h2',null,p.nombre))))}
+const manualCards=load('src/components/reto-catalogo/ManualNativeMirrorCards.tsx',{'./WhopMirrorCards':{default:mirrorCards},'@/lib/whop-personal-native-links':rules}).default
+function publicPage({result={catalogo:{alias:'mi-tienda',productos:[manual]},espejo:mirror()},links={},calls=[]}={}){
+ return load('src/app/catalogo/[alias]/page.tsx',{
+  'next/navigation':{notFound:()=>{throw Error('notFound')}},'next/image':{default:Image},
+  '@/lib/catalogo-personal-server':{leerMuestraPersonalPublica:()=>{}},'@/lib/whop-public-catalog-server':{leerEspejoWhopPublico:()=>{}},
+  '@/lib/catalogo-personal-espejo':{leerMuestraConEspejo:async alias=>{assert.equal(alias,'mi-tienda');calls.push('showcase');return result}},
+  '@/lib/whop-personal-native-links-server':{leerEnlacesNativosPublicos:async alias=>{assert.equal(alias,'mi-tienda');calls.push('links');return links}},
+  '@/components/reto-catalogo/ManualNativeMirrorCards':{default:manualCards},'@/components/reto-catalogo/WhopMirrorCards':{default:mirrorCards},
+  '@/components/reto-catalogo/RetoCatalogoCompartido':{ImagenProductoReto:({producto,admin})=>{assert.equal(admin,false);return React.createElement('div',null,producto.id)}},
+  '@/lib/reto-catalogo':{RETO_NOMBRES_CATEGORIA:{carteras:'Carteras'}}
+ })
+}
+async function markup(mod){return render(await mod.default({params:Promise.resolve({alias:'mi-tienda'})}))}
+test('public denial still terminates before reading affiliate links',async()=>{const calls=[],m=publicPage({result:null,calls});await assert.rejects(()=>markup(m),/notFound/);assert.deepEqual(calls,['showcase'])})
+test('single public grid preserves every actual product and never inserts general purchase CTA',async()=>{
+ const html=await markup(publicPage());assert.match(html,/Selección de mi-tienda/);assert.match(html,/href="#productos-personales"/);assert.match(html,/3 productos/);assert.match(html,/Ficha manual/);assert.match(html,/Cartera de muestra/);assert.match(html,/Producto sin enlace/);assert.match(html,/Catálogo informativo, sin compra en línea/);assert.equal((html.match(/grid-cols-1/g)||[]).length,1);assert.doesNotMatch(html,/href="https:\/\/whop|compras atribuidas/)
+})
+test('reviewed personal href is preserved exactly; missing and rejected links have no purchase action',async()=>{
+ const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',links={[p1.id]:url,[p2.id]:'https://example.invalid/invalid'};const html=await markup(publicPage({links}));assert.match(html,new RegExp('href="'+url.replace('?','\\?')+'"'));assert.match(html,/rel="noopener noreferrer sponsored"/);assert.match(html,/aria-label="Comprar Cartera de muestra"/);assert.doesNotMatch(html,/example\.invalid|Comprar Producto sin enlace/);assert.match(html,/Sin enlace de compra/);assert.match(html,/Precio final y stock en Whop/);assert.match(html,/atribución no verificada/)
+})
+test('incomplete public reads do not manufacture total counts or stock; empty state remains honest',async()=>{
+ const error=await markup(publicPage({result:{catalogo:{alias:'mi-tienda',productos:[manual]},espejo:{estado:'error',productos:[],consultadoEn:null}}}));assert.match(error,/No pudimos consultar el catálogo común/);assert.match(error,/Ficha manual/);assert.doesNotMatch(error,/>1 producto<|Flor todavía no publicó productos/)
+ const empty=await markup(publicPage({result:{catalogo:{alias:'mi-tienda',productos:[]},espejo:mirror([])}}));assert.match(empty,/Flor todavía no publicó productos/);assert.doesNotMatch(empty,/href="#productos-personales"|>0 productos</)
+})
+const aliasRules={aliasCatalogoPersonal:x=>typeof x==='string'&&x.length>=3,esAliasPersonal:x=>Boolean(x)}
+const Private=load('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{'next/link':{default:Link},'@/lib/catalogo-personal':aliasRules}).default
+const preview=props=>render(React.createElement(Private,props))
+test('private view preserves top navigation, committed alias states, eligibility and affiliate CTA',()=>{
+ const granted=preview({inicial:{estado:'lista',alias:null,elegible:true},enlacesHabilitados:true});assert.match(granted,/Volver a mi inicio/);assert.ok(granted.indexOf('<nav')<granted.indexOf('<h1'));assert.match(granted,/Alias por reservar/);assert.match(granted,/Afiliarme a Flor en Whop/);assert.match(granted,/Reservar el alias por sí solo no autoriza su publicación/)
+ const farmasi=preview({inicial:{estado:'lista',alias:null,elegible:false}});assert.match(farmasi,/Acceso no habilitado/);assert.doesNotMatch(farmasi,/whop\.com\/mujerblack|Ver catálogo común|<input/)
+ const previously=preview({inicial:{estado:'lista',alias:{alias:'mi-tienda',consentimiento:true,revision:1},elegible:false}});assert.match(previously,/Retirar autorización anterior/);assert.doesNotMatch(previously,/whop\.com\/mujerblack/)
+ const saved=preview({inicial:{estado:'lista',alias:{alias:'mi-tienda',consentimiento:false,revision:1},elegible:true}});assert.match(saved,/Alias reservado/);assert.ok(!saved.includes('>Alias reservado</button>'));assert.match(saved,/disabled=""[^>]*value="mi-tienda"/)
+ const fail=preview({inicial:{estado:'error'}});assert.match(fail,/role="alert"/);assert.doesNotMatch(fail,/whop\.com\/mujerblack|<input/)
+})
+const Muestra=load('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx').default
+test('public showcase link remains gated by saved opt-in, eligibility and feature state',()=>{
+ for(const [publica,elegible,habilitada,allowed] of [[false,true,true,false],[true,true,false,false],[true,false,true,false],[true,true,true,true]]){
+ const html=render(React.createElement(Muestra,{inicial:{alias:'mi-tienda',publica,revision:1},elegible,habilitada,enlacesHabilitados:true}));assert.equal(html.includes('href="https://app.sociasdigitales.com/catalogo/mi-tienda"'),allowed);assert.match(html,/Guardar autorización de muestra/);assert.match(html,/sin atribución comercial/)
+ }
+})
