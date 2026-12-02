@@ -23,7 +23,7 @@ export interface StudentNavigationData {
 }
 
 export interface StudentNavigationItem {
-  id: 'inicio' | 'estrategia' | 'programa' | 'farmasi' | 'conocer-socias' | 'perfil' | 'comunidad' | 'notificaciones' | 'afiliadas' | 'mi-dia' | 'metricas' | 'resultados' | 'logros'
+  id: 'inicio' | 'estrategia' | 'programa' | 'farmasi' | 'conocer-socias' | 'perfil' | 'comunidad' | 'notificaciones' | 'afiliadas' | 'mis-ventas' | 'mi-dia' | 'metricas' | 'resultados' | 'logros'
   nombre: string
   href: string
   icono: 'inicio' | 'lanzamiento' | 'clases' | 'perfil' | 'comunidad' | 'notificaciones' | 'checklist' | 'resultados' | 'logros' | 'productos'
@@ -37,6 +37,7 @@ const principales: readonly StudentNavigationItem[] = [
   { id: 'programa', nombre: 'Programa', href: '/clases', icono: 'clases', rutas: ['/clases', '/classroom'], espacio: 'general' },
   { id: 'farmasi', nombre: 'Socias Farmasi', href: '/classroom?espacio=farmasi', icono: 'clases', rutas: ['/classroom'], espacio: 'farmasi' },
   { id: 'afiliadas', nombre: 'Afiliadas', href: '/afiliadas', icono: 'productos', rutas: ['/afiliadas'] },
+  { id: 'mis-ventas', nombre: 'Mis ventas', href: '/afiliadas/ventas', icono: 'resultados', rutas: ['/afiliadas/ventas'] },
   { id: 'perfil', nombre: 'Mi perfil', href: '/perfil', icono: 'perfil', rutas: ['/perfil', '/cuenta'] },
   { id: 'comunidad', nombre: 'Comunidad', href: '/comunidad', icono: 'comunidad', rutas: ['/comunidad'] },
   { id: 'notificaciones', nombre: 'Notificaciones', href: '/notificaciones', icono: 'notificaciones', rutas: ['/notificaciones'] },
@@ -56,7 +57,7 @@ export function seccionesPrincipalesEstudiante(datos: StudentNavigationData): re
     if (seccion.id === 'programa' && (datos.afiliadas || datos.farmasi) && !datos.formacion) return false
     if (seccion.id === 'farmasi') return datos.farmasi === true
     if (seccion.id === 'conocer-socias') return datos.conocerSocias === true
-    if (seccion.id === 'afiliadas') return datos.afiliadas === true
+    if (seccion.id === 'afiliadas' || seccion.id === 'mis-ventas') return datos.afiliadas === true
     if (seccion.id === 'comunidad') return datos.comunidad
     return true
   })
@@ -84,6 +85,7 @@ export function seccionesMovilesEstudiante(datos: StudentNavigationData): readon
 export function activoSeccionEstudiante(pathname: string, seccion: Pick<StudentNavigationItem, 'rutas' | 'espacio'>, search?: string): boolean {
   const ruta = pathname.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/'
   if (!seccion.rutas.some(base => ruta === base || ruta.startsWith(`${base}/`))) return false
+  if (ruta === '/afiliadas/ventas' && !seccion.rutas.includes('/afiliadas/ventas')) return false
   const espacios = new URLSearchParams((search ?? pathname.split('?')[1] ?? '').split('#')[0]).getAll('espacio')
   // Coincide con la página: un parámetro repetido no selecciona el aula Farmasi.
   const esFarmasi = espacios.length === 1 && espacios[0] === 'farmasi'

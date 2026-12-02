@@ -186,14 +186,14 @@ export default function ProductosAdmin({ productos, cotizacion, errorCarga = fal
       <nav className="bg-white shadow-sm px-6 py-4 flex flex-wrap gap-3 justify-between items-center">
         <div className="min-w-0 flex flex-wrap items-center gap-3">
           <a href="/admin" className="text-gray-400 hover:text-gray-600 text-sm">← Admin</a>
-          <h1 className="break-words text-lg font-bold text-rose-600">Catálogo de Productos</h1>
+          <h1 className="break-words text-lg font-bold text-rose-600">Productos internos</h1>
         </div>
         <button type="button" disabled={Boolean(ocupada) || errorCarga} onClick={abrirNuevo}
           className="min-h-11 bg-rose-500 hover:bg-rose-600 text-white text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50">
           + Nuevo producto
         </button>
       </nav>
-      <AdminSectionMenu /><div className="mx-auto max-w-5xl px-4 pt-5"><a href="/admin/afiliadas/productos" className="inline-flex min-h-11 items-center rounded-full border border-[#E7DDD5] bg-[#FFFDFA] px-5 py-3 text-sm font-semibold text-[#294A38]">Productos para Afiliadas →</a></div>
+      <AdminSectionMenu /><div className="mx-auto max-w-5xl px-4 pt-5"><p className="max-w-2xl text-sm leading-6 text-[#655B56]">Registros internos de Socias. No son el inventario de Whop ni se modifican automáticamente con sus ventas.</p><div className="mt-3 flex flex-wrap gap-2"><a href="/admin/afiliadas/productos/whop" className="inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Inventario Whop · Reto →</a><a href="/admin/afiliadas/productos" className="inline-flex min-h-11 items-center rounded-full border border-[#E7DDD5] bg-[#FFFDFA] px-5 py-3 text-sm font-semibold text-[#294A38]">Productos internos de afiliadas →</a></div></div>
 
       <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
         {errorCarga && <p role="alert" className="rounded-xl border border-[#EC9BB6] bg-[#F4CAD8] p-4 text-sm">No pudimos cargar el catálogo completo. <button type="button" onClick={() => router.refresh()} className="min-h-11 font-semibold underline">Reintentar</button></p>}

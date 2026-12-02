@@ -4,6 +4,7 @@ import { leerMuestraPersonalPublica } from '@/lib/catalogo-personal-server'
 import { leerEspejoWhopPublico } from '@/lib/whop-public-catalog-server'
 import { leerMuestraConEspejo } from '@/lib/catalogo-personal-espejo'
 import {leerEnlacesNativosPublicos} from '@/lib/whop-personal-native-links-server'
+import {checkoutPublicProducts} from '@/lib/whop-single-checkout-server'
 import ManualNativeMirrorCards from '@/components/reto-catalogo/ManualNativeMirrorCards'
 import WhopMirrorCards from '@/components/reto-catalogo/WhopMirrorCards'
 import { ImagenProductoReto } from '@/components/reto-catalogo/RetoCatalogoCompartido'
@@ -14,7 +15,7 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
  const {alias}=await params,resultado=await leerMuestraConEspejo(alias,leerMuestraPersonalPublica,leerEspejoWhopPublico)
  if(!resultado)notFound()
  const {catalogo,espejo}=resultado
- const enlacesPersonales=await leerEnlacesNativosPublicos(alias),hayEnlaces=espejo.productos.some(p=>Boolean(enlacesPersonales[p.id]))
+ const [enlacesPersonales,checkoutIds]=await Promise.all([leerEnlacesNativosPublicos(alias),checkoutPublicProducts(alias,espejo.productos.map(p=>p.id))]),hayCheckout=checkoutIds.length>0,hayEnlaces=!hayCheckout&&espejo.productos.some(p=>Boolean(enlacesPersonales[p.id]))
  const totalProductos=catalogo.productos.length+espejo.productos.length
  return <main className="min-h-screen min-w-0 bg-[#FFFDFA] pb-12 text-[#211C19]">
   <header className="mx-auto flex min-w-0 max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8 sm:py-5">
@@ -50,11 +51,11 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
       {p.descripcion&&<p className="mt-2 whitespace-pre-wrap break-words text-sm leading-5 text-[#746A64]">{p.descripcion}</p>}
       {p.opciones&&<p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#655B56]">{p.opciones}</p>}
      </article>)}
-     {hayEnlaces?<ManualNativeMirrorCards productos={espejo.productos} enlaces={enlacesPersonales}/>:<WhopMirrorCards productos={espejo.productos}/>}
+     {hayCheckout?<WhopMirrorCards productos={espejo.productos} checkoutAlias={alias} checkoutProductIds={checkoutIds}/>:hayEnlaces?<ManualNativeMirrorCards productos={espejo.productos} enlaces={enlacesPersonales}/>:<WhopMirrorCards productos={espejo.productos}/>}
     </div>}
    </section>
    <footer className="mt-10 flex flex-col gap-2 border-t border-[#E7DDD5] pt-5 text-xs leading-5 text-[#655B56]">
-    <p>{hayEnlaces?'Precio final y stock en Whop. Enlaces aportados por la titular; atribución no verificada.':'Catálogo informativo, sin compra en línea.'}</p>
+    <p>{hayCheckout?'Comprá en Whop. Comprobamos disponibilidad y enlace antes de continuar; el pago y stock final se gestionan en Whop. La titular puede recibir una comisión.':hayEnlaces?'Precio final y stock en Whop. Enlaces aportados por la titular; atribución no verificada.':'Catálogo informativo, sin compra en línea.'}</p>
    </footer>
   </div>
  </main>

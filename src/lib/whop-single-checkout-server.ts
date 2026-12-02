@@ -1,10 +1,9 @@
 import 'server-only'
 import {createAdminClient} from './supabase/admin'
 import {idReto,versionReto} from './reto-catalogo'
-import {esCuentaPrueba} from './test-accounts'
 import {aliasCatalogoPersonal} from './catalogo-personal'
 import {leerMuestraPersonalPublica} from './catalogo-personal-server'
-import {singleCodeEnabled} from './whop-single-affiliate-server'
+import {singleCodeEnabled,singleCodeOwnerEnabled,singleCodeGeneralEnabled} from './whop-single-affiliate-server'
 import {singleCodeDto,type BoundAffiliate} from './whop-single-affiliate'
 import {verificarAfiliacionWhop} from './whop-single-affiliate-provider'
 import {WHOP_MIRROR_KEY} from './whop-public-catalog'
@@ -14,13 +13,13 @@ type DB=ReturnType<typeof createAdminClient>
 const cache='whop_single_checkout_cache',fields='cache_key,owner_id,seller_id,affiliate_id,whop_user_id,code,product_id,variant_id,state,checkout_id,purchase_url'
 /** No publication or creation unless root explicitly releases commercial QA gate. */
 export function checkoutSingleEnabled(alias:string,env:Record<string,string|undefined>=process.env){
- return aliasCatalogoPersonal(alias)&&singleCodeEnabled()&&env.SOCIAS_WHOP_CHECKOUT_CONFIG_CACHE_SCHEMA_READY==='true'&&env.SOCIAS_WHOP_CHECKOUT_CONFIG_PROVIDER_ENABLED==='true'&&env.SOCIAS_WHOP_CHECKOUT_CONFIG_RATE_LIMIT_READY==='true'&&(env.SOCIAS_WHOP_CHECKOUT_CONFIG_VERIFIED_ROLLOUT==='true'||env.SOCIAS_WHOP_CHECKOUT_CONFIG_PILOT_ALIAS===alias)
+ return aliasCatalogoPersonal(alias)&&singleCodeEnabled()&&env.SOCIAS_WHOP_CHECKOUT_CONFIG_CACHE_SCHEMA_READY==='true'&&env.SOCIAS_WHOP_CHECKOUT_CONFIG_PROVIDER_ENABLED==='true'&&env.SOCIAS_WHOP_CHECKOUT_CONFIG_RATE_LIMIT_READY==='true'&&(env.SOCIAS_WHOP_CHECKOUT_CONFIG_VERIFIED_ROLLOUT==='true'&&singleCodeGeneralEnabled()||env.SOCIAS_WHOP_CHECKOUT_CONFIG_PILOT_ALIAS===alias)
 }
 type Target={ownerId:string;revision:number;showcaseRevision:number;binding:BoundAffiliate;tuple:CheckoutTuple}
 async function bindingForAlias(db:DB,alias:string){
  if(!await leerMuestraPersonalPublica(alias))return null
  const a=await db.from('catalogo_personal_aliases').select('owner_id,slug,muestra_publica,revision_muestra,version_consentimiento_muestra').eq('slug',alias).maybeSingle(),id=a.data?.owner_id
- if(a.error||a.data?.slug!==alias||!idReto(id)||esCuentaPrueba(id)||a.data.muestra_publica!==true||a.data.version_consentimiento_muestra!==3||!versionReto(a.data.revision_muestra))return null
+ if(a.error||a.data?.slug!==alias||!idReto(id)||!singleCodeOwnerEnabled(id)||a.data.muestra_publica!==true||a.data.version_consentimiento_muestra!==3||!versionReto(a.data.revision_muestra))return null
  const r=await db.from('whop_single_affiliate_connections').select('owner_id,seller_id,code,reference,affiliate_id,whop_user_id,showcase_revision,consent_version,state,revision').eq('owner_id',id).maybeSingle()
  if(r.error)return null;const d=singleCodeDto(r.data,id)
  return d?.state==='revisada'&&d.binding&&d.showcaseRevision===a.data.revision_muestra?{ownerId:id,revision:d.revision,showcaseRevision:d.showcaseRevision,binding:d.binding}:null
@@ -62,4 +61,10 @@ export async function prepararCheckoutPersonal(alias:unknown,raw:unknown):Promis
   const checked=cached(saved.data,key,t);if(saved.error||checked?.state!=='ready'||checked.checkout.id!==created.id||checked.checkout.url!==created.url||!await sameTarget(db,alias,e.productId,t))return {status:503}
   return {status:200,url:created.url}
  }catch{return {status:503}}
+}
+
+/** Public cards are enabled only after general rollout; no provider calls on render. */
+export async function checkoutPublicProducts(alias:string,productIds:readonly string[]):Promise<string[]>{
+ if(process.env.SOCIAS_WHOP_CHECKOUT_CONFIG_VERIFIED_ROLLOUT!=='true'||!singleCodeGeneralEnabled()||!checkoutSingleEnabled(alias))return [];
+ try{const db=createAdminClient();const [binding,r]=await Promise.all([bindingForAlias(db,alias),db.from('whop_catalogo_public_snapshot').select('key,revision,observed_at,items').eq('key',WHOP_MIRROR_KEY).maybeSingle()]);if(!binding||r.error)return [];return [...new Set(productIds)].slice(0,60).filter(id=>!!checkoutTuple(r.data,id))}catch{return []}
 }

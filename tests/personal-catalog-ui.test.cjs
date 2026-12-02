@@ -15,6 +15,7 @@ function publicPage({result={catalogo:{alias:'mi-tienda',productos:[manual]},esp
   '@/lib/catalogo-personal-server':{leerMuestraPersonalPublica:()=>{}},'@/lib/whop-public-catalog-server':{leerEspejoWhopPublico:()=>{}},
   '@/lib/catalogo-personal-espejo':{leerMuestraConEspejo:async alias=>{assert.equal(alias,'mi-tienda');calls.push('showcase');return result}},
   '@/lib/whop-personal-native-links-server':{leerEnlacesNativosPublicos:async alias=>{assert.equal(alias,'mi-tienda');calls.push('links');return links}},
+  '@/lib/whop-single-checkout-server':{checkoutPublicProducts:async()=>[]},
   '@/components/reto-catalogo/ManualNativeMirrorCards':{default:manualCards},'@/components/reto-catalogo/WhopMirrorCards':{default:mirrorCards},
   '@/components/reto-catalogo/RetoCatalogoCompartido':{ImagenProductoReto:({producto,admin})=>{assert.equal(admin,false);return React.createElement('div',null,producto.id)}},
   '@/lib/reto-catalogo':{RETO_NOMBRES_CATEGORIA:{carteras:'Carteras'}}

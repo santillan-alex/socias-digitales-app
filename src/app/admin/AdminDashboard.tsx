@@ -191,6 +191,7 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
         <main className="min-w-0 space-y-4 px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#294A38]">Vista general</p><h1 className="mt-2 font-serif text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Panel de Flor</h1></div>
+            <a href="/admin/pedidos" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Consultar ventas y envíos Whop</a>
           </div>
 
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -198,7 +199,7 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
               { label: 'Usuarias', value: stats.totalAlumnas, note: `+${stats.nuevasMes} este mes`, tone: 'bg-[#F4CAD8] border-transparent' },
               { label: 'Alumnas activas', value: stats.activas, note: `${activasPct}% del total`, tone: 'bg-[#EC9BB6] border-transparent' },
               { label: 'Solicitudes de acceso', value: stats.solicitudesTotal, note: stats.solicitudesTotal == null ? 'Sin comprobar' : 'Todas las inscripciones pendientes', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/solicitudes' },
-              { label: 'Ventas del mes', value: stats.ventasMes, note: 'Registradas en la plataforma', tone: 'bg-[#294A38] text-white border-transparent' },
+              { label: 'Ventas registradas', value: stats.ventasMes, note: 'Este mes · registro interno, no incluye las ventas Whop', tone: 'bg-[#294A38] text-white border-transparent' },
             ].map(kpi => {
               const contenido = <><p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-65">{kpi.label}</p><p className="mt-3 font-impact text-4xl font-semibold tracking-[-0.04em]">{kpi.value ?? '—'}</p><p className="mt-2 text-xs font-medium opacity-65">{kpi.note}</p></>
               const clase = `rounded-[22px] border p-5 ${kpi.tone}`

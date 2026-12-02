@@ -5,7 +5,7 @@ export type AdminNavigationSection = typeof ADMIN_SECTIONS[number]
 export const ADMIN_NAVIGATION_GROUPS = [
   { id: 'personas', nombre: 'Alumnas y accesos', rutas: ['/admin/alumnas', '/admin/solicitudes', '/admin/modulos-accesos', '/admin/socias', '/admin/afiliadas', '/admin/desafio', '/admin/reto-diciembre', '/admin/encuesta', '/admin/invitar', '/admin/equipo'] },
   { id: 'formacion', nombre: 'Formación y comunidad', rutas: ['/admin/classroom', '/admin/agenda', '/admin/lanzamiento', '/admin/comunidad', '/admin/notificaciones'] },
-  { id: 'productos', nombre: 'Productos y catálogos', rutas: ['/admin/productos', '/admin/reto-catalogo', '/admin/afiliadas/productos', '/admin/afiliadas/productos/whop', '/admin/catalogos-personales', '/admin/pedidos'] },
+  { id: 'productos', nombre: 'Productos y catálogos', rutas: ['/admin/afiliadas/productos/whop', '/admin/reto-catalogo', '/admin/catalogos-personales', '/admin/productos', '/admin/afiliadas/productos'] },
   { id: 'negocio', nombre: 'Negocio y herramientas', rutas: ['/admin/recursos', '/admin/ranking-general', '/admin/resultados', '/admin/metricas', '/admin/checklist'] },
 ] as const
 export function seccionAdminActiva(pathname: string): AdminNavigationSection['href'] | null {
