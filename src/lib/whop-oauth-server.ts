@@ -93,7 +93,9 @@ export async function completarConexionWhop(request:Request,env:Env=process.env,
  try{
   const config=configuration(env);if(!config)return {status:404}
   const url=new URL(request.url),q=url.searchParams
-  if(url.origin!==origin||url.pathname!=='/api/whop/callback'||url.hash||[...q.keys()].some(k=>!['code','state','iss','error','error_description'].includes(k))||[...new Set(q.keys())].some(k=>q.getAll(k).length!==1)||q.has('iss')&&q.get('iss')!==issuer)return {status:400}
+  // Whop may append its opaque tracking value. It is bounded and ignored;
+  // only the session-bound state and authenticated provider reads prove identity.
+  if(url.origin!==origin||url.pathname!=='/api/whop/callback'||url.hash||[...q.keys()].some(k=>!['code','state','iss','error','error_description','_swuid'].includes(k))||[...new Set(q.keys())].some(k=>q.getAll(k).length!==1)||q.has('iss')&&q.get('iss')!==issuer||q.has('_swuid')&&!/^[\x21-\x7e]{1,512}$/.test(q.get('_swuid')??''))return {status:400}
   const state=q.get('state'),code=q.get('code')
   if(!b64(state)||!code||code.length>2048||/[\x00-\x20\x7f]/.test(code)||q.has('error'))return {status:400}
   const session=await owner(env);if(!session)return {status:401}
