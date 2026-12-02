@@ -45,7 +45,7 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
      {catalogo.productos.map(p=><article key={p.id} className="flex h-full min-w-0 flex-col border-b border-[#E7DDD5] pb-4">
       <ImagenProductoReto producto={p} admin={false} className="!rounded-[20px] !border-0 !bg-[#F5F1ED] !p-0 overflow-hidden"/>
       <p className="mt-3 text-xs font-medium text-[#294A38]">{RETO_NOMBRES_CATEGORIA[p.categoria]}</p>
-      <h3 className="mt-2 break-words text-base font-medium leading-tight sm:text-lg">{p.nombre}</h3>
+      <h3 className="mt-2 break-words text-base font-medium uppercase leading-tight sm:text-lg">{p.nombre}</h3>
       {p.marca&&<p className="mt-1 break-words text-xs text-[#746A64]">{p.marca}</p>}
       {p.descripcion&&<p className="mt-2 whitespace-pre-wrap break-words text-sm leading-5 text-[#746A64]">{p.descripcion}</p>}
       {p.opciones&&<p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#655B56]">{p.opciones}</p>}
