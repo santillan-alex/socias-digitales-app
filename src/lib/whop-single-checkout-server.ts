@@ -5,10 +5,10 @@ import {aliasCatalogoPersonal} from './catalogo-personal'
 import {leerMuestraPersonalPublica} from './catalogo-personal-server'
 import {singleCodeEnabled,singleCodeOwnerEnabled,singleCodeGeneralEnabled} from './whop-single-affiliate-server'
 import {singleCodeDto,type BoundAffiliate} from './whop-single-affiliate'
-import {verificarAfiliacionWhop,verificarPermisoProductoWhop} from './whop-single-affiliate-provider'
+import {verificarAfiliacionWhop,diagnosticarPermisoProductoWhop} from './whop-single-affiliate-provider'
 import {WHOP_MIRROR_KEY,WHOP_MIRROR_MAX} from './whop-public-catalog'
 import {checkoutTuple,parseCheckoutBuy,personalNativeProductURL,type CheckoutTuple,type ProviderCheckout} from './whop-single-checkout'
-import {checkoutKey,createProviderCheckout,retrieveProviderCheckout,verifyCurrentCheckoutProduct,verifyCurrentNativeProduct} from './whop-single-checkout-provider'
+import {checkoutKey,createProviderCheckout,retrieveProviderCheckout,verifyCurrentCheckoutProduct,diagnosticarProductoNativo} from './whop-single-checkout-provider'
 type DB=ReturnType<typeof createAdminClient>
 const cache='whop_single_checkout_cache',fields='cache_key,owner_id,seller_id,affiliate_id,whop_user_id,code,product_id,variant_id,state,checkout_id,purchase_url'
 /** No publication or creation unless root explicitly releases commercial QA gate. */
@@ -44,7 +44,7 @@ function cached(r:unknown,key:string,t:Target):{state:'pending'}|{state:'ready';
 }
 async function sameTarget(db:DB,alias:string,productId:string,prior:Target){const t=await target(db,alias,productId);return checkoutSingleEnabled(alias)&&t&&JSON.stringify(t)===JSON.stringify(prior)}
 /** Explicit single-product click only; no provider writes on GET, page render, or cache hit. */
-export async function prepararCheckoutPersonal(alias:unknown,raw:unknown):Promise<{status:number;url?:string;mode?:'native'}>{
+export async function prepararCheckoutPersonal(alias:unknown,raw:unknown):Promise<{status:number;url?:string;mode?:'native';diagnostic?:string}>{
  const e=parseCheckoutBuy(raw);if(!aliasCatalogoPersonal(alias)||!e)return {status:400}
  if(nativeSingleCatalogEnabled(alias))return prepararEnlaceNativoPersonal(alias,e.productId)
  if(!checkoutSingleEnabled(alias))return {status:403}
@@ -72,13 +72,13 @@ export async function prepararCheckoutPersonal(alias:unknown,raw:unknown):Promis
 
 /** The browser supplies only productId. Beneficiary, route and code stay server-owned.
  * All Whop requests in this mode are reads; retrying cannot create a charge or checkout. */
-async function prepararEnlaceNativoPersonal(alias:string,productId:string):Promise<{status:number;url?:string;mode?:'native'}>{
+async function prepararEnlaceNativoPersonal(alias:string,productId:string):Promise<{status:number;url?:string;mode?:'native';diagnostic?:string}>{
  try{
   const db=createAdminClient(),t=await target(db,alias,productId);if(!t)return {status:404}
   const limit=await db.rpc('reserve_whop_single_checkout_rate',{p_owner:t.ownerId,p_product_id:productId})
   if(limit.error)return {status:503};if(limit.data!==true)return {status:429}
-  const [authorized,current]=await Promise.all([verificarPermisoProductoWhop(t.binding,productId),verifyCurrentNativeProduct(t.tuple)])
-  if(!authorized||!current)return {status:422}
+  const [authorized,current]=await Promise.all([diagnosticarPermisoProductoWhop(t.binding,productId),diagnosticarProductoNativo(t.tuple)])
+  if(!authorized.ok||!current.ok)return {status:422,diagnostic:!authorized.ok?'permission_'+authorized.reason:'product_'+current.reason}
   const again=await target(db,alias,productId)
   if(!nativeSingleCatalogEnabled(alias)||!again||JSON.stringify(again)!==JSON.stringify(t))return {status:409}
   const url=personalNativeProductURL(t.tuple,t.binding)

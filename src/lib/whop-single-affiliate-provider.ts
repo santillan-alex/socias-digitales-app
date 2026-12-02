@@ -92,7 +92,21 @@ async function enrollments(code:string,env:Env,transporte:typeof fetch):Promise<
  return {ok:false,reason:'incomplete'}
 }
 function ownedProduct(value:unknown,id:string):value is Record<string,unknown>{return object(value)&&value.id===id&&object(value.account)&&value.account.id===WHOP_EXPECTED_BUSINESS}
-type Inspection={diagnostic:AffiliateDiagnostic;rows?:Enrollment[]}
+export type ProductPermissionDiagnostic={ok:boolean;reason:string}
+type ReadStage='source'|'enrollment'|'product'|'program'
+// Fixed stage/reason vocabulary only. Do not expose provider response bodies,
+// IDs, usernames, keys or arbitrary exception messages through diagnostics.
+function readFailure(stage:ReadStage,failure:DiagnosticFailure):string{
+ if(failure.reason==='http')return stage+(failure.httpStatus===401||failure.httpStatus===403?'_http_denied':failure.httpStatus===429?'_http_rate_limited':typeof failure.httpStatus==='number'&&failure.httpStatus>=500?'_http_unavailable':'_http')
+ if(failure.reason==='identity')return 'identity'
+ if(failure.reason==='disabled')return 'disabled'
+ if(failure.reason==='transport')return stage+'_transport'
+ if(failure.reason==='incomplete')return stage+'_incomplete'
+ if(failure.reason==='invalid_response')return stage+'_invalid_response'
+ if(failure.reason==='no_exact_match')return stage+'_missing'
+ return stage==='enrollment'?'enrollment_identity':stage+'_invalid_binding'
+}
+type Inspection={diagnostic:AffiliateDiagnostic;rows?:Enrollment[];permissionFailure?:string}
 async function inspectBinding(code:string,sourceProductId:string|undefined,env:Env,transporte:typeof fetch):Promise<Inspection>{
  if(!readEnabled(code,env))return {diagnostic:{ok:false,reason:'disabled'}}
  if(sourceProductId!==undefined&&!productOK(sourceProductId))return {diagnostic:{ok:false,reason:'invalid_binding'}}
@@ -100,22 +114,22 @@ async function inspectBinding(code:string,sourceProductId:string|undefined,env:E
   const identity=await comprobarConexionWhop(env,transporte)
   if(identity.estado!=='verificado'||identity.cuenta?.id!==WHOP_EXPECTED_BUSINESS)return {diagnostic:{ok:false,reason:'identity'}}
   const [enrolled,source]=await Promise.all([enrollments(code,env,transporte),sourceProductId?currentGET('products/'+sourceProductId,env,transporte):Promise.resolve(null)])
-  if(source&&(!source.ok||!ownedProduct(source.value,sourceProductId!)))return {diagnostic:source.ok?{ok:false,reason:'invalid_binding'}:source}
+  if(source&&(!source.ok||!ownedProduct(source.value,sourceProductId!)))return {diagnostic:source.ok?{ok:false,reason:'invalid_binding'}:source,permissionFailure:source.ok?'source_ownership':readFailure('source',source)}
   if(enrolled.ok){
    const candidates=enrolled.rows.filter(x=>sourceProductId===undefined||x.productId===sourceProductId)
-   if(sourceProductId!==undefined&&candidates.some(x=>x.status==='archived'))return {diagnostic:{ok:false,reason:'invalid_binding'},rows:enrolled.rows}
+   if(sourceProductId!==undefined&&candidates.some(x=>x.status==='archived'))return {diagnostic:{ok:false,reason:'invalid_binding'},rows:enrolled.rows,permissionFailure:'source_archived'}
    const active=candidates.filter(x=>x.status==='active').sort((a,b)=>a.productId.localeCompare(b.productId))
    const chosen=active[0]
    if(chosen){
     if(active.some(x=>x.userId!==chosen.userId)||active.filter(x=>x.productId===chosen.productId).length!==1)return {diagnostic:{ok:false,reason:'invalid_binding'},rows:enrolled.rows}
-    if(!source){const p=await currentGET('products/'+chosen.productId,env,transporte);if(!p.ok||!ownedProduct(p.value,chosen.productId))return {diagnostic:p.ok?{ok:false,reason:'invalid_binding'}:p,rows:enrolled.rows}}
+    if(!source){const p=await currentGET('products/'+chosen.productId,env,transporte);if(!p.ok||!ownedProduct(p.value,chosen.productId))return {diagnostic:p.ok?{ok:false,reason:'invalid_binding'}:p,rows:enrolled.rows,permissionFailure:p.ok?'source_ownership':readFailure('source',p)}}
     return {diagnostic:{ok:true,binding:{sellerId:WHOP_EXPECTED_BUSINESS,affiliateId:chosen.id,userId:chosen.userId,code,proofKind:'product_affiliate',proofProductId:chosen.productId}},rows:enrolled.rows}
    }
   }
   // Existing account-wide affiliates remain valid evidence. Do not manufacture one
   // from an apaf_ record, or change its commission/approval in the provider.
   const legacy=await diagnosticarAfiliacionWhop(code,env,transporte)
-  return {diagnostic:legacy.ok||enrolled.ok?legacy:enrolled,rows:enrolled.ok?enrolled.rows:undefined}
+  return {diagnostic:legacy.ok||enrolled.ok?legacy:enrolled,rows:enrolled.ok?enrolled.rows:undefined,permissionFailure:legacy.ok?undefined:!enrolled.ok?readFailure('enrollment',enrolled):readFailure('source',legacy)}
  }catch{return {diagnostic:{ok:false,reason:'transport'}}}
 }
 export async function diagnosticarVinculacionWhop(code:string,sourceProductId?:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<AffiliateDiagnostic>{
@@ -134,19 +148,33 @@ export async function verificarVinculacionWhop(binding:BoundAffiliate,env:Env=pr
 }
 /** Checks the actual target, not an inferred all-products permission from the
  * source enrollment. An archived target always wins over an open global offer. */
-export async function verificarPermisoProductoWhop(binding:BoundAffiliate,productId:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<boolean>{
- if(!productOK(productId)||!esVinculacionWhop(binding)||!readEnabled(binding.code,env))return false
+export async function diagnosticarPermisoProductoWhop(binding:BoundAffiliate,productId:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<ProductPermissionDiagnostic>{
+ if(!productOK(productId))return {ok:false,reason:'product_invalid'}
+ if(!esVinculacionWhop(binding))return {ok:false,reason:'binding_invalid'}
+ if(!readEnabled(binding.code,env))return {ok:false,reason:'disabled'}
  try{
   const checked=await inspectStored(binding,env,transporte)
-  if(!checked.diagnostic.ok||!sameBinding(checked.diagnostic.binding,binding))return false
+  if(!checked.diagnostic.ok)return {ok:false,reason:checked.permissionFailure??readFailure('source',checked.diagnostic)}
+  if(!sameBinding(checked.diagnostic.binding,binding))return {ok:false,reason:'source_changed'}
   const [p,enrolled]=await Promise.all([currentGET('products/'+productId,env,transporte),checked.rows?Promise.resolve({ok:true as const,rows:checked.rows}):enrollments(binding.code,env,transporte)])
-  if(!p.ok||!ownedProduct(p.value,productId)||!enrolled.ok)return false
+  if(!p.ok)return {ok:false,reason:readFailure('product',p)}
+  if(!ownedProduct(p.value,productId))return {ok:false,reason:'product_ownership'}
+  if(!enrolled.ok)return {ok:false,reason:readFailure('enrollment',enrolled)}
   const matching=enrolled.rows.filter(x=>x.productId===productId)
-  if(matching.some(x=>x.userId!==binding.userId||x.status!=='active')||matching.length>1)return false
-  if(matching.length===1)return true
+  if(matching.some(x=>x.userId!==binding.userId))return {ok:false,reason:'target_identity'}
+  if(matching.some(x=>x.status!=='active'))return {ok:false,reason:'target_archived'}
+  if(matching.length>1)return {ok:false,reason:'target_duplicate'}
+  if(matching.length===1)return {ok:true,reason:'enrollment_active'}
   const rate=p.value.global_affiliate_percentage
-  if(p.value.global_affiliate_status!=='enabled'||typeof rate!=='number'||!Number.isFinite(rate)||rate<=0||rate>100)return false
+  if(p.value.global_affiliate_status!=='enabled')return {ok:false,reason:'global_disabled'}
+  if(typeof rate!=='number'||!Number.isFinite(rate)||rate<=0||rate>100)return {ok:false,reason:'global_rate'}
   const program=await currentGET('accounts/'+WHOP_EXPECTED_BUSINESS+'/affiliate_program',env,transporte)
-  return program.ok&&object(program.value)&&program.value.application_required===false
- }catch{return false}
+  if(!program.ok)return {ok:false,reason:readFailure('program',program)}
+  if(!object(program.value)||typeof program.value.application_required!=='boolean')return {ok:false,reason:'program_invalid_response'}
+  if(program.value.application_required)return {ok:false,reason:'application_required'}
+  return {ok:true,reason:'global_open'}
+ }catch{return {ok:false,reason:'transport'}}
+}
+export async function verificarPermisoProductoWhop(binding:BoundAffiliate,productId:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<boolean>{
+ return (await diagnosticarPermisoProductoWhop(binding,productId,env,transporte)).ok
 }

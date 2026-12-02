@@ -19,6 +19,8 @@ function fixture(opts={}){
   const url=new URL(raw);calls.push({url,request});assert.equal(url.origin,'https://api.whop.com');assert.equal(request.method,'GET');assert.equal(request.redirect,'error');assert.equal(request.headers.Authorization,'Bearer synthetic')
   if(opts.transportError)throw Error('synthetic')
   if(opts.httpError)return Response.json({ignored:'not forwarded'},{status:opts.httpError})
+  if(opts.pathHTTP?.[url.pathname])return Response.json({ignored:'private-provider-payload'},{status:opts.pathHTTP[url.pathname]})
+  if(Object.hasOwn(opts.pathRaw??{},url.pathname))return Response.json(opts.pathRaw[url.pathname])
   if(url.pathname==='/api/v1/affiliates')return Response.json({data:opts.legacy?[{id:opts.legacyId??legacy.affiliateId,company:{id:seller},status:'active',user:{id:uid,username:code}}]:[],page_info:{has_next_page:false}})
   assert.equal(request.headers['Api-Version-Date'],'2026-12-01')
   if(url.pathname==='/api/v1/product_affiliates'){
@@ -83,4 +85,48 @@ test('disabled reads, provider failure and malformed stored binding do not grant
  for(const opts of [{httpError:403},{httpError:429},{transportError:true}]){const f=fixture(opts);assert.equal(await f.provider.verificarPermisoProductoWhop(binding,target,env,f.transport),false)}
  const f=fixture();assert.equal(await f.provider.verificarPermisoProductoWhop(binding,target,{},f.transport),false);assert.equal(f.calls.length,0)
  assert.equal(await f.provider.verificarPermisoProductoWhop({...binding,affiliateId:'aff_fake'},target,env,f.transport),false);assert.equal(f.calls.length,0)
+})
+
+test('permission diagnostic preserves boolean behavior and exposes fixed reasons without private provider data',async()=>{
+ const cases=[
+  [{legacy:true,rows:[enrollment(target)]},legacy,{ok:true,reason:'enrollment_active'}],
+  [{legacy:true,rows:[]},legacy,{ok:true,reason:'global_open'}],
+  [{identityDenied:true},legacy,{ok:false,reason:'identity'}],
+  [{legacy:true,legacyId:'aff_other'},legacy,{ok:false,reason:'source_changed'}],
+  [{legacy:true,rows:[],pathHTTP:{'/api/v1/product_affiliates':403}},legacy,{ok:false,reason:'enrollment_http_denied'}],
+  [{legacy:true,rows:[],pathHTTP:{'/api/v1/product_affiliates':429}},legacy,{ok:false,reason:'enrollment_http_rate_limited'}],
+  [{legacy:true,raw:{data:[],page_info:{has_next_page:true}}},legacy,{ok:false,reason:'enrollment_incomplete'}],
+  [{legacy:true,raw:{private:'not exposed'}},legacy,{ok:false,reason:'enrollment_invalid_response'}],
+  [{legacy:true,rows:[enrollment(source,{status:'unexpected'})]},legacy,{ok:false,reason:'enrollment_invalid_response'}],
+  [{legacy:true,pathHTTP:{['/api/v1/products/'+target]:403}},legacy,{ok:false,reason:'product_http_denied'}],
+  [{legacy:true,products:{[target]:{account:{id:'biz_other'}}}},legacy,{ok:false,reason:'product_ownership'}],
+  [{legacy:true,rows:[enrollment(target,{status:'archived'})]},legacy,{ok:false,reason:'target_archived'}],
+  [{legacy:true,rows:[enrollment(target,{user:{id:'user_other',username:code}})]},legacy,{ok:false,reason:'target_identity'}],
+  [{legacy:true,rows:[enrollment(target),enrollment(target,{id:'apaf_other'})]},legacy,{ok:false,reason:'target_duplicate'}],
+  [{legacy:true,rows:[],products:{[target]:{global_affiliate_status:'disabled'}}},legacy,{ok:false,reason:'global_disabled'}],
+  [{legacy:true,rows:[],products:{[target]:{global_affiliate_percentage:0}}},legacy,{ok:false,reason:'global_rate'}],
+  [{legacy:true,rows:[],program:{application_required:true}},legacy,{ok:false,reason:'application_required'}],
+  [{legacy:true,rows:[],program:{}},legacy,{ok:false,reason:'program_invalid_response'}],
+  [{legacy:true,rows:[],pathHTTP:{['/api/v1/accounts/'+seller+'/affiliate_program']:503}},legacy,{ok:false,reason:'program_http_unavailable'}],
+  [{pathHTTP:{['/api/v1/products/'+source]:404}},binding,{ok:false,reason:'source_http'}],
+  [{products:{[source]:{account:{id:'biz_other'}}}},binding,{ok:false,reason:'source_ownership'}],
+  [{rows:[enrollment(source,{status:'archived'})]},binding,{ok:false,reason:'source_archived'}],
+ ]
+ for(const [opts,stored,expected] of cases){
+  const f=fixture(opts),actual=await f.provider.diagnosticarPermisoProductoWhop(stored,target,env,f.transport)
+  assert.deepEqual(actual,expected,JSON.stringify(opts))
+  assert.equal(await f.provider.verificarPermisoProductoWhop(stored,target,env,f.transport),expected.ok)
+  assert.deepEqual(Object.keys(actual).sort(),['ok','reason'])
+  assert.doesNotMatch(JSON.stringify(actual),/private|synthetic|fixture-code|apaf_|aff_|user_|biz_|prod_/)
+ }
+})
+test('permission diagnostic validates inputs before reads and sanitizes transport errors',async()=>{
+ const f=fixture()
+ assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(binding,'invalid',env,f.transport),{ok:false,reason:'product_invalid'})
+ assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop({...binding,affiliateId:'aff_fake'},target,env,f.transport),{ok:false,reason:'binding_invalid'})
+ assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(binding,target,{},f.transport),{ok:false,reason:'disabled'})
+ assert.equal(f.calls.length,0)
+ const broken=fixture({transportError:true})
+ const actual=await broken.provider.diagnosticarPermisoProductoWhop(legacy,target,env,broken.transport)
+ assert.deepEqual(actual,{ok:false,reason:'source_transport'});assert.doesNotMatch(JSON.stringify(actual),/synthetic/)
 })

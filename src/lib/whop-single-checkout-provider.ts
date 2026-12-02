@@ -19,9 +19,23 @@ export async function verifyCurrentCheckoutProduct(t:CheckoutTuple,env:Env=proce
 }
 /** Read-only route/price/stock check. Affiliate authorization is checked separately. */
 export async function verifyCurrentNativeProduct(t:CheckoutTuple,env:Env=process.env,fetcher:typeof fetch=fetch){
- if(env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_CATALOG_ENABLED!=='true'||!env.WHOP_API_KEY||t.sellerId!==WHOP_EXPECTED_BUSINESS||!id(t.productId,'prod')||!id(t.variantId,'plan'))return false
+ return (await diagnosticarProductoNativo(t,env,fetcher)).ok
+}
+/** Safe operational codes only; never returns raw merchant or credential data. */
+export async function diagnosticarProductoNativo(t:CheckoutTuple,env:Env=process.env,fetcher:typeof fetch=fetch):Promise<{ok:boolean;reason:string}>{
+ if(env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_CATALOG_ENABLED!=='true'||!env.WHOP_API_KEY||t.sellerId!==WHOP_EXPECTED_BUSINESS||!id(t.productId,'prod')||!id(t.variantId,'plan'))return {ok:false,reason:'disabled'}
  const [p,v]=await Promise.all([providerRequest('products/'+t.productId,'GET',env,fetcher),providerRequest('variants/'+t.variantId,'GET',env,fetcher)])
- return isCurrentBuyable(t,p,v,false)
+ if(isCurrentBuyable(t,p,v,false))return {ok:true,reason:'ready'}
+ const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
+ if(!object(p)||!object(v))return {ok:false,reason:'provider_read'}
+ if(p.id!==t.productId||!object(p.account)||p.account.id!==t.sellerId)return {ok:false,reason:'product_identity'}
+ if(p.visibility!=='visible')return {ok:false,reason:'product_visibility'}
+ if(t.productUrl!=='https://whop.com/mujerblack/'+p.route)return {ok:false,reason:'product_route'}
+ if(!object(p.default_variant)||p.default_variant.id!==t.variantId)return {ok:false,reason:'default_variant'}
+ if(v.id!==t.variantId||!object(v.account)||v.account.id!==t.sellerId||!object(v.product)||v.product.id!==t.productId)return {ok:false,reason:'variant_identity'}
+ if(v.visibility!=='visible'||v.release_method!=='buy_now'||v.billing_type!=='one_time')return {ok:false,reason:'variant_availability'}
+ if(v.currency!=='ars'||typeof v.initial_price!=='number'||!Number.isFinite(v.initial_price)||v.initial_price!==Number(t.priceARS))return {ok:false,reason:'price'}
+ return {ok:false,reason:'stock'}
 }
 export async function retrieveProviderCheckout(t:CheckoutTuple,b:BoundAffiliate,configId:string,env:Env=process.env,fetcher:typeof fetch=fetch):Promise<ProviderCheckout|null>{
  if(!ok(env)||!id(configId,'ch'))return null
