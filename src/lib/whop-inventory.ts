@@ -5,8 +5,16 @@ export const INVENTORY_MAX_PAGES=12
 export const INVENTORY_MAX_ROWS=INVENTORY_PAGE_SIZE*INVENTORY_MAX_PAGES
 export const INVENTORY_STATES=['lista','deshabilitado','cuenta_no_verificada','no_autorizado','sin_permiso','limite','incompleto','solicitud_rechazada','proveedor_no_disponible','respuesta_invalida','estructura_invalida','fila_invalida','cuenta_inconsistente','transporte','error'] as const
 export type InventoryState=typeof INVENTORY_STATES[number]
-export type InventoryRow={productoId:string;titulo:string;varianteId:string|null;precioARS:string|null;foto:'informada'|'faltante'|'sin_comprobar';fotoUrl?:string;fotoHost?:string}
+export type InventoryRow={productoId:string;titulo:string;varianteId:string|null;precioARS:string|null;foto:'informada'|'faltante'|'sin_comprobar';fotoUrl?:string;fotoHost?:string;productoUrl?:string}
 export type InventoryResult={estado:InventoryState;cuenta:typeof WHOP_EXPECTED_BUSINESS;productos:InventoryRow[];consultadoEn:string}
+
+// Exact public store and provider-returned product route; no affiliate code is guessed.
+const PRODUCT_ROUTE=/^[a-z0-9][a-z0-9-]{0,159}$/
+export function whopProductoPublico(raw:unknown):string|null{
+ if(typeof raw!=='string'||raw.length>220)return null
+ const prefix='https://whop.com/mujerblack/',slug=raw.slice(prefix.length)
+ return raw.startsWith(prefix)&&PRODUCT_ROUTE.test(slug)?raw:null
+}
 const PROD=/^prod_[A-Za-z0-9]{1,80}$/,PLAN=/^plan_[A-Za-z0-9]{1,80}$/
 const PRECIO=/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0{0,4})?$/
 const CONTROL=/[\u0000-\u001f\u007f-\u009f]/
@@ -34,7 +42,8 @@ export function diagnosticarPaginaInventario(value:unknown,secret?:string):{pagi
   const gallery=Array.isArray(photos)&&photos.length<=100?photos.map(obj).filter(f=>f&&typeof f.content_type==='string'&&/^image\/(jpeg|png|webp|gif)$/i.test(f.content_type)&&typeof f.id==='string'&&/^file_[A-Za-z0-9]{1,80}$/.test(f.id)):[]
   const urlFoto=gallery.map(f=>whopFotoPublica(f?.url,secret,p.id as string)).find(Boolean)??null
   const host=urlFoto?hostFotoWhop(urlFoto,secret):gallery.map(f=>hostFotoWhop(f?.url,secret)).find(Boolean)??null
-  rows.push({productoId:p.id,titulo:nombre,varianteId:priceOK?v!.id as string:null,precioARS:priceOK?initial!.amount as string:null,foto,...(urlFoto?{fotoUrl:urlFoto}:{}),...(host?{fotoHost:host}:{})})
+  const productoUrl=priceOK&&account?.route==='mujerblack'&&typeof p.route==='string'&&PRODUCT_ROUTE.test(p.route)&&(!secret||!p.route.includes(secret))?whopProductoPublico('https://whop.com/mujerblack/'+p.route):null
+  rows.push({productoId:p.id,titulo:nombre,varianteId:priceOK?v!.id as string:null,precioARS:priceOK?initial!.amount as string:null,foto,...(urlFoto?{fotoUrl:urlFoto}:{}),...(host?{fotoHost:host}:{}),...(productoUrl?{productoUrl}:{})})
  }
  if(new Set(rows.map(x=>x.productoId)).size!==rows.length)return {error:'fila_invalida'}
  const total=page.total_count_capped===false&&typeof page.total_count==='number'&&Number.isSafeInteger(page.total_count)&&page.total_count>=0?page.total_count:null
@@ -47,5 +56,5 @@ export function esResultadoInventario(value:unknown):value is InventoryResult{
  const x=obj(value)
  if(!x||Object.keys(x).sort().join(',')!=='consultadoEn,cuenta,estado,productos'||x.cuenta!==WHOP_EXPECTED_BUSINESS||!(INVENTORY_STATES as readonly unknown[]).includes(x.estado)||typeof x.consultadoEn!=='string'||!Number.isFinite(Date.parse(x.consultadoEn))||!Array.isArray(x.productos)||x.productos.length>INVENTORY_MAX_ROWS)return false
  if(x.estado!=='lista')return x.productos.length===0
- return x.productos.every(v=>{const r=obj(v);return r&&Object.keys(r).every(k=>['foto','precioARS','productoId','titulo','varianteId','fotoUrl','fotoHost'].includes(k))&&(r.fotoUrl===undefined||typeof r.fotoUrl==='string'&&typeof r.productoId==='string'&&whopFotoPublica(r.fotoUrl,undefined,r.productoId)===r.fotoUrl)&&(r.fotoHost===undefined||fotoHostValido(r.fotoHost))&&(!r.fotoUrl||r.foto==='informada')&&id(r.productoId,PROD)&&title(r.titulo)&&['informada','faltante','sin_comprobar'].includes(String(r.foto))&&(r.varianteId===null&&r.precioARS===null||id(r.varianteId,PLAN)&&precio(r.precioARS))})&&new Set(x.productos.map(r=>r.productoId)).size===x.productos.length&&new Set(x.productos.flatMap(r=>r.varianteId===null?[]:[r.varianteId])).size===x.productos.filter(r=>r.varianteId!==null).length
+ return x.productos.every(v=>{const r=obj(v);return r&&Object.keys(r).every(k=>['foto','precioARS','productoId','titulo','varianteId','fotoUrl','fotoHost','productoUrl'].includes(k))&&(r.fotoUrl===undefined||typeof r.fotoUrl==='string'&&typeof r.productoId==='string'&&whopFotoPublica(r.fotoUrl,undefined,r.productoId)===r.fotoUrl)&&(r.fotoHost===undefined||fotoHostValido(r.fotoHost))&&(r.productoUrl===undefined||whopProductoPublico(r.productoUrl)===r.productoUrl&&r.varianteId!==null&&r.precioARS!==null)&&(!r.fotoUrl||r.foto==='informada')&&id(r.productoId,PROD)&&title(r.titulo)&&['informada','faltante','sin_comprobar'].includes(String(r.foto))&&(r.varianteId===null&&r.precioARS===null||id(r.varianteId,PLAN)&&precio(r.precioARS))})&&new Set(x.productos.map(r=>r.productoId)).size===x.productos.length&&new Set(x.productos.flatMap(r=>r.varianteId===null?[]:[r.varianteId])).size===x.productos.filter(r=>r.varianteId!==null).length
 }

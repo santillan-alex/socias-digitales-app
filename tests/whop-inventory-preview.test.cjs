@@ -93,3 +93,15 @@ test('public product gallery URLs only, exact same product and no credentials or
  const s=domain.proyectarPaginaInventario(page([product(1,{gallery_images:[{id:'file_fixture',content_type:'image/png',url:unapproved}]})]),key).rows[0]
  assert.equal(s.fotoUrl,undefined);assert.equal(s.fotoHost,'example-whop-bucket.s3.amazonaws.com');assert.doesNotMatch(JSON.stringify(s),/Signature|path.jpg/)
 })
+
+test('official public merchant and product routes produce a bounded direct product link, never guessed affiliate code',()=>{
+ const route='cartera-michael-kors-jet-set-negra'
+ const raw=product(1,{account:{id,route:'mujerblack'},route})
+ const parsed=domain.proyectarPaginaInventario(page([raw]),key)
+ assert.equal(parsed.rows[0].productoUrl,'https://whop.com/mujerblack/'+route)
+ for(const bad of ['../../login','foo?affiliate=bad','https://other.invalid','foo#bar','foo%2Fbar','MujerBlack']){
+  assert.equal(domain.proyectarPaginaInventario(page([{...raw,route:bad}]),key).rows[0].productoUrl,undefined)
+ }
+ assert.equal(domain.proyectarPaginaInventario(page([{...raw,account:{id,route:'otra'}}]),key).rows[0].productoUrl,undefined)
+ assert.equal(domain.proyectarPaginaInventario(page([{...raw,default_variant:null}]),key).rows[0].productoUrl,undefined)
+})

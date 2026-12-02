@@ -19,6 +19,7 @@ export const ADMIN_SECTIONS = [
   { href: '/admin/reto-catalogo', label: 'Catálogo público', icon: 'productos' },
   { href: '/admin/afiliadas/productos', label: 'Productos de afiliadas', icon: 'productos' },
   { href: '/admin/afiliadas/productos/whop', label: 'Inventario Whop', icon: 'productos' },
+  { href: '/admin/pedidos', label: 'Pedidos y envíos', icon: 'productos' },
   { href: '/admin/catalogos-personales', label: 'Catálogos personales', icon: 'productos' },
   { href: '/admin/comunidad', label: 'Comunidad', icon: 'comunidad' },
   { href: '/admin/resultados', label: 'Resultados', icon: 'resultados' },

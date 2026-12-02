@@ -35,7 +35,7 @@ export async function publicarEspejoWhop(input:unknown){
   const result=data.revision===null?await db.from('whop_catalogo_public_snapshot').insert(nuevo).select(campos).maybeSingle():await db.from('whop_catalogo_public_snapshot').update({revision,observed_at,items}).eq('key',WHOP_MIRROR_KEY).eq('revision',data.revision).select(campos).maybeSingle()
   if(result.error||!result.data)return {status:409}
   const savedRow=result.data,comprobado=mirrorSnapshot(savedRow)
-  if(!comprobado||comprobado.revision!==revision||!Array.isArray(savedRow.items)||savedRow.items.length!==items.length||items.some((x,i)=>{const y=savedRow.items[i];return !y||y.productId!==x.productId||y.variantId!==x.variantId||y.title!==x.title||y.priceARS!==x.priceARS||y.fotoUrl!==x.fotoUrl}))return {status:503}
+  if(!comprobado||comprobado.revision!==revision||!Array.isArray(savedRow.items)||savedRow.items.length!==items.length||items.some((x,i)=>{const y=savedRow.items[i];return !y||y.productId!==x.productId||y.variantId!==x.variantId||y.title!==x.title||y.priceARS!==x.priceARS||y.fotoUrl!==x.fotoUrl||y.productoUrl!==x.productoUrl}))return {status:503}
   return {status:200,revision,ids:comprobado.ids}
  }catch{return {status:503}}
 }

@@ -91,3 +91,32 @@ test('personal sample rechecks consent after mirror and never exposes private DT
  assert.equal(photo.whopFotoPublica('https://assets-2-prod.whop.com/example.webp'),'https://assets-2-prod.whop.com/example.webp')
  assert.equal(photo.whopFotoPublica('https://assets-2-prod.whop.com.example.invalid/example.webp'),null)
 })
+
+test('general catalog may link exact provider product slug, personal catalog cannot expose unaffiliated route',async()=>{
+ const url='https://whop.com/mujerblack/cartera-michael-kors-jet-set-negra'
+ const src={...inventory,productos:[{...product(1),productoUrl:url},product(2)]}
+ const items=domain.mirrorSelection(src,sel.ids)
+ const mirror=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items}).publico
+ assert.equal(mirror.productos[0].productoUrl,url);assert.ok(domain.esMirrorPublico(mirror))
+ const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
+ assert.ok(render(React.createElement(cards,{productos:mirror.productos,comprasGenerales:true})).includes('href="'+url+'"'))
+ assert.doesNotMatch(render(React.createElement(cards,{productos:mirror.productos})),/href=|Comprar|comprar/)
+ const {leerMuestraConEspejo}=load('src/lib/catalogo-personal-espejo.ts',{'./whop-public-catalog':domain})
+ const display={alias:'lucas-ventas',productos:[]}
+ assert.doesNotMatch(JSON.stringify(await leerMuestraConEspejo(display.alias,async()=>display,async()=>mirror)),/productoUrl|https:\/\/whop\.com/)
+ for(const bad of [url+'?a=lucas',url+'/checkout/plan_fixture','https://whop.com.evil.invalid/mujerblack/foo','https://whop.com/otro/foo']){
+  assert.equal(domain.mirrorSelection({...src,productos:[{...product(1),productoUrl:bad},product(2)]},sel.ids),null)
+ }
+})
+
+test('periodic reconciliation keeps approved IDs independent of availability, no new automatic product or partial refresh',()=>{
+ const sync=load('src/lib/whop-catalog-reconcile.ts',{'./whop-connection':account,'./whop-public-catalog':domain})
+ const base=sync.reconciliarCatalogoWhop(sel.ids,inventory);assert.deepEqual(base.selectedIds,sel.ids);assert.equal(base.items.length,2)
+ const missing=sync.reconciliarCatalogoWhop(sel.ids,{...inventory,productos:[product(2),product(4)]})
+ assert.deepEqual(missing.selectedIds,sel.ids);assert.deepEqual(missing.missingIds,['prod_fixture1']);assert.equal(missing.items[0].productId,'prod_fixture2')
+ const none=sync.reconciliarCatalogoWhop(sel.ids,{...inventory,productos:[]});assert.equal(none.items.length,0);assert.deepEqual(none.missingIds,sel.ids)
+ assert.equal(sync.reconciliarCatalogoWhop(sel.ids,{...inventory,estado:'error'}),null)
+ assert.equal(sync.reconciliarCatalogoWhop(sel.ids,{...inventory,cuenta:'biz_other'}),null)
+ assert.equal(sync.reconciliarCatalogoWhop(['prod_fixture1','prod_fixture1'],inventory),null)
+})
