@@ -33,3 +33,9 @@ test('Reto dark hero opts into the established platform contrast rule',()=>{
  const classroom=fs.readFileSync(path.resolve(__dirname,'../src/app/reto-diciembre/RetoClassroom.tsx'),'utf8'); const globalCss=fs.readFileSync(path.resolve(__dirname,'../src/app/globals.css'),'utf8');
  assert.match(classroom,/header className="[^"]*bg-\[\#294A38\] text-white"/); assert.match(globalCss,/\.platform-design \[class\*="bg-\[\#294A38\]"\]\[class\*="text-white"\] h1/)
 })
+
+
+test('premium festive presentation removes clipped corner stickers and enlarges one intentional satin-ribbon display',()=>{
+ const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');
+ assert.doesNotMatch(css,/article[^\n]*::before/);assert.doesNotMatch(css,/padding:(?:31|34|30)px (?:11|15|10)px/);assert.match(css,/flex:0 1 224px/);assert.match(css,/width:clamp\(88px,14vw,126px\)/);assert.match(css,/sd-holiday-bag:nth-child\(3\)\{display:none/);assert.match(source,/sizes="\(max-width: 639px\) 43vw, 224px"/)
+})
