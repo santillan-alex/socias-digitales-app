@@ -206,3 +206,19 @@ test('pending membership renders read-only dashboard preview with no module link
  assert.equal((html.match(/>Bloqueado</g)||[]).length,28)
  assert.doesNotMatch(html,/<video|<iframe|\.mp4|https:\/\//i)
 })
+
+test('approved dashboard puts catalog and compact ranking first, then exclusive classes and one subtle Academy offer',()=>{
+ const React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+ const Reto=load('src/app/reto-diciembre/RetoClassroom.tsx',{
+ 'next/link':{default:({children,href})=>React.createElement('a',{href},children)},
+ './RetoVideo':{default:({id})=>React.createElement('span',{'data-video':id})},
+ '@/components/MiCatalogoPersonalLink':{default:({panelDiciembre})=>React.createElement('section',{'data-catalogo':panelDiciembre?'dashboard':'otro'},'Mi catálogo')},
+ '@/components/RankingGeneral':{RankingGeneralAlumna:({panelDiciembre})=>React.createElement('section',{'data-ranking':panelDiciembre?'dashboard':'otro'},'Mi ranking')}
+ }).default
+ const html=renderToStaticMarkup(React.createElement(Reto,{clases:[{id:'fixture',titulo:'Clase exclusiva',descripcion:'',orden:1,activo:true}],error:false,mostrarUpgrade:true,exclusivo:true}))
+ assert.ok(html.indexOf('data-catalogo="dashboard"')<html.indexOf('data-ranking="dashboard"'))
+ assert.ok(html.indexOf('data-ranking="dashboard"')<html.indexOf('Clases de Diciembre'))
+ assert.ok(html.indexOf('Clase exclusiva')<html.indexOf('Socias Digitales Academy'))
+ assert.equal((html.match(/aria-label="Academy"/g)||[]).length,1)
+ assert.match(html,/data-video="fixture"/);assert.match(html,/href="\/perfil"/);assert.doesNotMatch(html,/Acceso bloqueado/)
+})

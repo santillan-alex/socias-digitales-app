@@ -92,3 +92,14 @@ test('USD dashboard exposes own sale intake and compact shortcuts; Flor top stay
  const top=render(await RankingGeneralFlor({}));assert.match(top,/Top afiliadas/);assert.doesNotMatch(top,/data-intake/)
  const full=render(await RankingGeneralFlor({completo:true}));assert.match(full,/data-intake="flor"/)
 })
+
+test('Diciembre dashboard keeps individual ranking and commission intake inside closed details',async()=>{
+ const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
+ const {RankingGeneralAlumna}=load('src/components/RankingGeneral.tsx',{
+ 'next/link':{default:props=>React.createElement('a',props)},'@/lib/ranking-general':rules,'@/lib/ranking-usd':{RANKING_USD_COBERTURA:'Comisiones individuales verificadas en USD'},
+ './RankingUsdComisiones':{default:()=>React.createElement('div',{'data-intake':'alumna'})},
+ '@/lib/ranking-general-server':{usarFuenteRankingUsd:()=>true,leerRankingGeneralPropio:async()=>({estado:'listo',puntos:'2550',posicion:1})}
+ })
+ const html=render(await RankingGeneralAlumna({panelDiciembre:true}))
+ assert.match(html,/Mis puntos/);assert.match(html,/Mi posición/);assert.match(html,/1 USD de comisión verificada = 1 punto/);assert.match(html,/<details[^>]*><summary[^>]*>Mis comisiones verificadas/);assert.match(html,/data-intake="alumna"/);assert.doesNotMatch(html,/<details[^>]*\bopen\b|\/inicio#mi-ranking/)
+})
