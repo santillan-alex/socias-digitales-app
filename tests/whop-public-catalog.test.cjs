@@ -1,0 +1,63 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
+function load(file,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
+const account=load('src/lib/whop-connection.ts'),domain=load('src/lib/whop-public-catalog.ts',{'./whop-connection':account}),id=account.WHOP_EXPECTED_BUSINESS
+const product=(n)=>({productoId:'prod_fixture'+n,titulo:n===1?'Cartera de prueba':'Labial de prueba',varianteId:'plan_fixture'+n,precioARS:'504000.00',foto:'faltante'})
+const now=new Date().toISOString(),inventory={estado:'lista',productos:[product(1),product(2),{...product(3),varianteId:null,precioARS:null}],cuenta:id,consultadoEn:now}
+const sel={revision:null,ids:['prod_fixture1','prod_fixture2'],confirmado:true}
+test('selected ARS products only, private source IDs not shown publicly, no invented photos',()=>{
+ const items=domain.mirrorSelection(inventory,sel.ids);assert.equal(items.length,2)
+ const snapshot=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items});assert.ok(domain.esMirrorPublico(snapshot.publico))
+ assert.equal(snapshot.publico.productos[0].precioARS,'504000.00');assert.equal(snapshot.publico.productos[1].categoria,'maquillaje')
+ assert.doesNotMatch(JSON.stringify(snapshot.publico),/variantId|plan_fixture|productId|image_url|secret/)
+ assert.equal(snapshot.publico.productos[0].foto,'pendiente')
+ for(const ids of [[],['prod_fixture3'],['prod_fixture1','prod_fixture1'],['prod_other']])assert.equal(domain.mirrorSelection(inventory,ids),null)
+ assert.equal(domain.mirrorSelection({...inventory,cuenta:'biz_other'},sel.ids),null)
+ assert.equal(domain.mirrorSelection({...inventory,estado:'error'},sel.ids),null)
+ for(const body of [{...sel,confirmado:false},{...sel,ids:['prod_a','prod_a']},{...sel,revision:0},{...sel,price:'0'}])assert.equal(domain.parseMirrorSelection(body),null)
+})
+test('stale/invalid snapshot unavailable; selected set and timestamp no partial projection',()=>{
+ const items=domain.mirrorSelection(inventory,sel.ids),stale=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:'2020-01-01T00:00:00.000Z',items})
+ assert.equal(stale.publico.estado,'error');assert.deepEqual(stale.publico.productos,[])
+ for(const x of [{key:'other',revision:1,observed_at:now,items},{key:'mujerblack',revision:1,observed_at:now,items:[...items,items[0]]},{key:'mujerblack',revision:1,observed_at:now,items:[{...items[0],priceARS:'0'}]},{key:'mujerblack',revision:1,observed_at:now,items:[{...items[0],secret:'secret'}]}])assert.equal(domain.mirrorSnapshot(x),null)
+})
+function fakeDb(initial=null){
+ let row=initial,readCount=0,writeCount=0
+ const db={from(table){assert.equal(table,'whop_catalogo_public_snapshot');let operation='select',value=null,expected
+  const chain={select(){return chain},eq(k,v){if(k==='revision')expected=v;return chain},insert(v){operation='insert';value=v;return chain},update(v){operation='update';value=v;return chain},async maybeSingle(){if(operation==='select'){readCount++;return {data:row,error:null}}
+   writeCount++;if(operation==='insert'&&row||operation==='update'&&row?.revision!==expected)return {data:null,error:{code:'conflict'}}
+   row=operation==='insert'?value:{...row,...value}
+   // Simulate PostgreSQL jsonb reordering keys on readback.
+   const data={...row,items:row.items.map(x=>({priceARS:x.priceARS,productId:x.productId,title:x.title,variantId:x.variantId}))};return {data,error:null}
+  }};return chain}}
+ return {db,counts:()=>({readCount,writeCount}),get:()=>row}
+}
+test('gate, complete provider read, atomic compare-and-set, independent public read, no provider on public page',async()=>{
+ const f=fakeDb();let calls=0,state=inventory
+ const server=load('src/lib/whop-public-catalog-server.ts',{'server-only':{},'./supabase/admin':{createAdminClient:()=>f.db},'./whop-inventory-server':{leerInventarioWhop:async()=>{calls++;return state}},'./whop-public-catalog':domain})
+ const before=process.env.SOCIAS_WHOP_ESPEJO_HABILITADO
+ try{delete process.env.SOCIAS_WHOP_ESPEJO_HABILITADO;assert.equal((await server.publicarEspejoWhop(sel)).status,404);assert.deepEqual(await server.leerEspejoWhopPublico(),domain.EMPTY_MIRROR);assert.equal(calls,0);assert.equal(f.counts().readCount,0)
+ process.env.SOCIAS_WHOP_ESPEJO_HABILITADO='true'
+ assert.equal((await server.publicarEspejoWhop(sel)).status,200);assert.equal(calls,1)
+ assert.equal((await server.leerEspejoWhopPublico()).productos.length,2);assert.equal(calls,1)
+ assert.equal((await server.publicarEspejoWhop(sel)).status,409);assert.equal(calls,1);assert.equal(f.counts().writeCount,1)
+ state={...inventory,estado:'error',productos:[]};assert.equal((await server.publicarEspejoWhop({...sel,revision:1})).status,422);assert.equal(f.counts().writeCount,1);assert.equal(f.get().revision,1)
+ state=inventory;assert.equal((await server.publicarEspejoWhop({...sel,revision:1,ids:['prod_fixture2']})).status,200);assert.equal(f.get().revision,2);assert.equal(f.get().items.length,1)
+ }finally{if(before===undefined)delete process.env.SOCIAS_WHOP_ESPEJO_HABILITADO;else process.env.SOCIAS_WHOP_ESPEJO_HABILITADO=before}
+})
+test('admin-only route, same-origin explicit confirmation; no buyer mutation, SQL grants only service',async()=>{
+ let status=403,calls=0
+ const route=load('src/app/api/admin/afiliadas/productos/whop/mirror/route.ts',{'@/lib/whop-connection-server':{autorizarChequeoWhop:async()=>({status}),whopJson:(b,s=200)=>Response.json(b,{status:s})},'@/lib/whop-public-catalog-server':{leerEstadoEspejoWhop:async()=>({status:200}),publicarEspejoWhop:async x=>{calls++;return {status:domain.parseMirrorSelection(x)?200:400}}},'@/lib/metrics':{origenMetricasPermitido:(o,u)=>o===new URL(u).origin},'@/lib/class-cover-server':{leerImagenAcotada:async r=>new Uint8Array(await r.arrayBuffer())}})
+ const url='https://example.invalid/api/admin/afiliadas/productos/whop/mirror',post=(o='https://example.invalid',input=sel)=>new Request(url,{method:'POST',headers:{origin:o,'content-type':'application/json'},body:JSON.stringify(input)})
+ assert.equal((await route.GET(new Request(url))).status,403);assert.equal((await route.POST(post())).status,403);status=200
+ assert.equal((await route.POST(post('https://other.invalid'))).status,403);assert.equal(calls,0)
+ assert.equal((await route.POST(post())).status,200);assert.equal(calls,1)
+ const sql=read('supabase/whop-public-catalog-snapshot-proposed.sql');assert.match(sql,/enable row level security/);assert.match(sql,/revoke all.*public,anon,authenticated,service_role/);assert.match(sql,/grant select,insert,update.*to service_role/);assert.doesNotMatch(sql,/grant.*to (anon|authenticated|public)|drop table|delete from/i)
+})
+test('public card renders real price and photo pending without checkout or commission claims',()=>{
+ const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain}).default
+ const {publico}=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items:domain.mirrorSelection(inventory,sel.ids)})
+ const html=render(React.createElement(cards,{productos:publico.productos}))
+ assert.match(html,/504.000/);assert.match(html,/Foto pendiente/);assert.doesNotMatch(html,/Comprar|href=|plan_fixture|data-whop-affiliate/)
+})

@@ -1,7 +1,8 @@
 'use client'
 import {useRef,useState} from 'react'
 import {esResultadoInventario,type InventoryResult} from '@/lib/whop-inventory'
-export default function WhopInventario(){
+import WhopPublicarEspejo from './WhopPublicarEspejo'
+export default function WhopInventario({espejo=false}:{espejo?:boolean}={}){
  const [resultado,setResultado]=useState<InventoryResult|null>(null),[seleccion,setSeleccion]=useState<string[]>([]),[ocupado,setOcupado]=useState(false),[error,setError]=useState(''),lock=useRef(false)
  async function consultar(){
   if(lock.current)return;lock.current=true;setOcupado(true);setError('');setResultado(null);setSeleccion([])
@@ -11,7 +12,7 @@ export default function WhopInventario(){
  const seleccionados=resultado?.productos.filter(p=>seleccion.includes(p.productoId)).length??0
  return <section aria-label="Inventario de MujerBlack" className="mt-6 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7">
  <h2 className="font-serif text-2xl">Inventario de MujerBlack · Vista previa</h2>
- <p className="mt-2 text-sm leading-6 text-[#655B56]">Consultá las publicaciones visibles de Whop. Elegí manualmente cuáles son productos físicos para revisar. No importamos, vinculamos ni modificamos fichas; no se habilitan compras ni comisiones.</p>
+ <p className="mt-2 text-sm leading-6 text-[#655B56]">Consultá las publicaciones visibles de Whop. Elegí manualmente cuáles son productos físicos para revisar. La consulta no modifica fichas manuales ni habilita compras o comisiones.</p>
  <button type="button" onClick={consultar} disabled={ocupado} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 text-sm font-medium text-white disabled:opacity-60">{ocupado?'Consultando…':'Consultar inventario'}</button>
  {error&&<p role="alert" className="mt-4 text-sm text-[#7C1D2A]">{error}</p>}
  {resultado&&resultado.estado!=='lista'&&<p role="alert" className="mt-4 text-sm">No pudimos confirmar una lista completa (diagnóstico: {resultado.estado}). No se muestra un inventario parcial.</p>}
@@ -23,7 +24,8 @@ export default function WhopInventario(){
  <p className="ml-7 mt-2 break-all text-xs text-[#655B56]">Producto {p.productoId} {p.varianteId&&' · Variante '+p.varianteId}</p>
  </article>)}</div>
  <p className="mt-4 text-xs leading-5 text-[#655B56]">No se comparan ni sustituyen automáticamente los precios locales. La ficha local de Mochila puede diferir de la publicación de Whop en moneda, precio y comisión. Revisá ambas por separado antes de decidir una vinculación.</p>
- <button type="button" onClick={()=>setSeleccion([])} className="mt-3 min-h-11 text-sm text-[#294A38] underline">Limpiar selección</button>
+ {espejo&&<button type="button" onClick={()=>setSeleccion(resultado.productos.filter(p=>p.varianteId&&p.precioARS).map(p=>p.productoId))} className="mr-4 mt-3 min-h-11 text-sm text-[#294A38] underline">Seleccionar los productos con precio ARS verificado</button>}<button type="button" onClick={()=>setSeleccion([])} className="mt-3 min-h-11 text-sm text-[#294A38] underline">Limpiar selección</button>
+ {espejo&&<WhopPublicarEspejo seleccion={seleccion}/>}
  </>}
  </section>
 }

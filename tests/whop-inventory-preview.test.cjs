@@ -53,7 +53,7 @@ test('entrypoint checks origin body and active admin, gate before provider GET',
 })
 test('UI mounts only gated admin and selection is local/no import action; mapping SQL is private read only',()=>{
  const page=read('src/app/admin/afiliadas/productos/whop/page.tsx'),ui=read('src/app/admin/afiliadas/productos/whop/WhopInventario.tsx'),sql=read('supabase/whop-product-mapping-proposed.sql')
- assert.match(page,/auth.status===200&&inventarioWhopHabilitado\(\)&&<WhopInventario\/>/);assert.match(ui,/useState<string\[\]>\(\[\]\)/);assert.match(ui,/No importamos, vinculamos ni modificamos fichas/);assert.equal((ui.match(/fetch\(/g)||[]).length,1);assert.doesNotMatch(ui,/localStorage|sessionStorage|Comprar|window\.open/)
+ assert.match(page,/auth.status===200&&inventarioWhopHabilitado\(\)&&<WhopInventario espejo=\{espejoWhopHabilitado\(\)\}\/>/);assert.match(ui,/useState<string\[\]>\(\[\]\)/);assert.match(ui,/La consulta no modifica fichas manuales/);assert.equal((ui.match(/fetch\(/g)||[]).length,1);assert.doesNotMatch(ui,/localStorage|sessionStorage|Comprar|window\.open/)
  assert.match(sql,/enable row level security/);assert.match(sql,/revoke all.*public,anon,authenticated,service_role/);assert.match(sql,/grant select.*service_role/);assert.doesNotMatch(sql,/grant (insert|update|delete)|create function/i)
 })
 test('synthetic component render: Demo visible unselected, unsupported ARS variant disabled; no buy or write controls',()=>{
@@ -61,7 +61,7 @@ test('synthetic component render: Demo visible unselected, unsupported ARS varia
  const fixture={estado:'lista',cuenta:id,consultadoEn:new Date().toISOString(),productos:[...domain.proyectarPaginaInventario(page([product(2),product(3,{default_variant:null})])).rows]}
  let call=0
  const hooks={...React,useState(initial){const n=call++;return [n===0?fixture:initial,()=>{}]},useRef:()=>({current:false})}
- const view=load('src/app/admin/afiliadas/productos/whop/WhopInventario.tsx',{'react':hooks,'@/lib/whop-inventory':domain})
+ const view=load('src/app/admin/afiliadas/productos/whop/WhopInventario.tsx',{'react':hooks,'@/lib/whop-inventory':domain,'./WhopPublicarEspejo':{default:()=>null}})
  const html=renderToStaticMarkup(React.createElement(view.default))
  assert.match(html,/Demo affiliates/);assert.match(html,/0 seleccionadas para revisión local/);assert.match(html,/Precio ARS de pago único no comprobado/);assert.match(html,/disabled=""/);assert.doesNotMatch(html,/checked=""|Comprar|Importar ahora|whop\.com\/checkout/)
 })

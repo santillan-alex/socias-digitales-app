@@ -1,0 +1,4 @@
+import {formatearARS,type MirrorItem} from '@/lib/whop-public-catalog'
+export default function WhopMirrorCards({productos}:{productos:MirrorItem[]}){
+ return <>{productos.map(p=><article key={p.id} className="flex min-w-0 flex-col rounded-[20px] border border-[#E7DDD5] bg-[#FFFDFA] p-4 sm:p-5"><div className="flex min-h-24 items-center justify-center rounded-xl bg-[#F4EFEA] px-3 text-center text-xs text-[#746A64]">Foto pendiente</div><p className="mt-3 text-xs text-[#746A64]">MujerBlack</p><h2 className="mt-2 break-words font-serif text-lg leading-tight">{p.nombre}</h2><p className="mt-3 font-medium tabular-nums text-[#294A38]">{formatearARS(p.precioARS)} <span className="text-xs font-normal">ARS</span></p><p className="mt-1 text-xs text-[#746A64]">Precio consultado en Whop.</p></article>)}</>
+}
