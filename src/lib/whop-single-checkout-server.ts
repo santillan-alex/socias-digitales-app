@@ -44,6 +44,7 @@ export async function prepararCheckoutPersonal(alias:unknown,raw:unknown):Promis
  if(!checkoutSingleEnabled(alias))return {status:403}
  try{
   const db=createAdminClient(),t=await target(db,alias,e.productId);if(!t)return {status:404}
+  const limit=await db.rpc('reserve_whop_single_checkout_rate',{p_owner:t.ownerId,p_product_id:t.tuple.productId});if(limit.error)return {status:503};if(limit.data!==true)return {status:429}
   const b=await verificarAfiliacionWhop(t.binding.code);if(!b||JSON.stringify(b)!==JSON.stringify(t.binding))return {status:422}
   if(!await verifyCurrentCheckoutProduct(t.tuple))return {status:422}
   const key=checkoutKey(t.tuple,b),read=()=>db.from(cache).select(fields).eq('cache_key',key).maybeSingle()
