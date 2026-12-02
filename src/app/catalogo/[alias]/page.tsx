@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
-import RetoDiciembreCover from '@/components/RetoDiciembreCover'
+import CatalogoNavidadHero from '@/components/reto-catalogo/CatalogoNavidadHero'
 import '../catalogo-general.css'
 import { leerMuestraPersonalPublica } from '@/lib/catalogo-personal-server'
 import { leerEspejoWhopPublico } from '@/lib/whop-public-catalog-server'
@@ -11,7 +11,7 @@ import ManualNativeMirrorCards from '@/components/reto-catalogo/ManualNativeMirr
 import WhopMirrorCards from '@/components/reto-catalogo/WhopMirrorCards'
 import { ImagenProductoReto } from '@/components/reto-catalogo/RetoCatalogoCompartido'
 import { RETO_NOMBRES_CATEGORIA } from '@/lib/reto-catalogo'
-export const metadata={title:'Catálogo personal · Socias Digitales',robots:{index:false,follow:false},referrer:'no-referrer',openGraph:{images:[{url:'/art/reto-diciembre-portada-desktop.webp',width:1600,height:750,alt:'Team Socias × The Revolution Argentina · Reto Diciembre'}]}}
+export const metadata={title:'Catálogo personal · Socias Digitales',robots:{index:false,follow:false},referrer:'no-referrer',openGraph:{images:[{url:'/art/reto-diciembre-editorial.webp',width:1200,height:800,alt:'Selección editorial de regalos de diciembre'}]}}
 export const dynamic='force-dynamic'
 export default async function CatalogoPersonalPage({params}:{params:Promise<{alias:string}>}){
  const {alias}=await params,resultado=await leerMuestraConEspejo(alias,leerMuestraPersonalPublica,leerEspejoWhopPublico)
@@ -22,25 +22,12 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
  return <main data-catalogo-general="true" className="sd-catalog" data-catalogo-personal="true">
   <div className="sd-holiday-ribbon"><span aria-hidden="true">✦</span><p>Edición especial de Navidad</p><span aria-hidden="true">✦</span></div>
   <header className="sd-catalog-header sd-catalog-width">
-   <div className="sd-catalog-logo"><Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="160px" priority/></div>
+   <a href={'/api/catalogo/volver-panel?desde='+encodeURIComponent('/catalogo/'+catalogo.alias)} className="sd-catalog-logo" aria-label="Socias Digitales · Mi espacio"><Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="160px" priority/></a>
    <p className="sd-catalog-edition">La guía de regalos <span>Diciembre · 2026</span></p>
    <p className="sd-catalog-personal-name">Catálogo personal</p>
   </header>
   <div className="sd-catalog-width">
-   <section aria-labelledby="personal-titulo" className="sd-catalog-campaign">
-    <RetoDiciembreCover priority />
-    <div className="sd-catalog-cover-caption"><span>Team Socias × The Revolution Argentina</span><span>Reto diciembre · 01</span></div>
-    <div className="sd-catalog-intro">
-     <div>
-      <p className="sd-holiday-eyebrow">Selección de {catalogo.alias}</p>
-      <h1 id="personal-titulo">Detalles que hacen la <em>diferencia.</em></h1>
-     </div>
-     <div className="sd-catalog-intro-action">
-      <p>Descubrí la selección de productos de Flor.</p>
-      {totalProductos>0&&<a href="#productos-personales" className="sd-catalog-primary">Ver productos</a>}
-     </div>
-    </div>
-   </section>
+   <CatalogoNavidadHero titleId="personal-titulo" eyebrow={`Selección de ${catalogo.alias}`} description="Descubrí la selección de productos de Flor. Detalles para sorprender, regalarte y disfrutar en estas fiestas." actionLabel="Ver productos" collectionHref={totalProductos>0?'#productos-personales':undefined} />
    <section aria-labelledby="productos-personales" className="sd-catalog-shop">
     <div className="sd-catalog-collection-heading">
      <div className="min-w-0"><p className="sd-catalog-kicker"><span aria-hidden="true">01 /</span> La selección</p><h2 id="productos-personales">La colección de diciembre.</h2></div>

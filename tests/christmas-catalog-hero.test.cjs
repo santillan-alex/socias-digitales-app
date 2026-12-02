@@ -26,6 +26,13 @@ new Function('require', 'module', 'exports', ts.transpileModule(coverSource, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
 }).outputText)(name => Object.hasOwn(coverDependencies, name) ? coverDependencies[name] : require(name), coverModule, coverModule.exports)
 const Cover = coverModule.exports.default
+const heroSource = fs.readFileSync(path.join(root, 'src/components/reto-catalogo/CatalogoNavidadHero.tsx'), 'utf8')
+const heroModule = { exports: {} }
+new Function('require', 'module', 'exports', ts.transpileModule(heroSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+}).outputText)(name => name === 'next/image' ? { default: ({ priority: _priority, ...props }) => React.createElement('img', props) } : require(name), heroModule, heroModule.exports)
+const Hero = heroModule.exports.default
+
 const manual = { id: 'manual', nombre: 'Cartera artesanal', categoria: 'carteras' }
 const mirror = { id: 'mirror', nombre: 'Maquillaje de muestra', categoria: 'maquillaje', productoUrl: 'https://whop.com/mujerblack/maquillaje-de-muestra' }
 
@@ -44,7 +51,7 @@ function render(inicial, espejoInicial = emptyMirror, { search, category, loadin
   const modules = {
     react: ReactWithState,
     './catalogo-general.css': {},
-    '@/components/RetoDiciembreCover': { default: Cover },
+    '@/components/reto-catalogo/CatalogoNavidadHero': { default: Hero },
     'next/image': { default: ({ priority: _priority, ...props }) => React.createElement('img', props) },
     '@/components/reto-catalogo/WhopMirrorCards': {
       default: ({ productos, comprasGenerales }) => productos.map(product => React.createElement('article', { key: product.id, 'data-public-product': product.id },
@@ -70,14 +77,16 @@ function render(inicial, espejoInicial = emptyMirror, { search, category, loadin
   return renderToStaticMarkup(React.createElement(module.exports.default, { inicial, espejoInicial, urlCompartir: 'https://example.invalid' }))
 }
 
-test('Christmas gift guide uses the provided responsive campaign cover, one italic accent and a working collection anchor', () => {
+test('Christmas gift guide uses the new festive welcome and verified product collage, with a working collection anchor', () => {
   const html = render({ estado: 'lista', productos: [manual] }, { estado: 'lista', productos: [mirror], consultadoEn: null })
   assert.match(html, /Navidad · Edición diciembre/)
-  assert.match(html, /src="\/art\/reto-diciembre-portada-desktop.webp"/)
-  assert.match(html, /srcSet="\/art\/reto-diciembre-portada-mobile.webp"/)
-  assert.match(html, /media="\(max-width: 639px\)"/)
-  assert.match(html, /Team Socias × The Revolution Argentina/)
-  assert.match(html, /<em>diferencia\.<\/em>/)
+  assert.match(html, /Bienvenida a nuestra <em>Navidad\.<\/em>/)
+  for (const file of ['400289522215-bebe-black-refinada.webp', '400281647404-pink-mujer-refinada.webp', '400287345380-aceites-refinada.webp']) {
+    assert.ok(html.includes(file))
+    assert.ok(fs.existsSync(path.join(root, 'public/catalogo/mujerblack', file)))
+  }
+  assert.doesNotMatch(html, /reto-diciembre-portada-|Team Socias × The Revolution Argentina/)
+  assert.match(html, /href="\/api\/catalogo\/volver-panel"/)
   assert.equal((html.match(/<em>/g) || []).length, 1)
   assert.match(html, /href="#productos-reto"/)
   assert.match(html, /id="productos-reto"/)
@@ -163,11 +172,16 @@ test('campaign cover keeps the complete supplied artwork visible at both aspect 
   assert.ok(fs.existsSync(path.join(root, 'public/art/reto-diciembre-portada-mobile.webp')))
 })
 
-test('campaign artwork remains shared by both catalogues and external Reto entry points', () => {
-  for (const file of ['src/app/catalogo/RetoCatalogoPublico.tsx', 'src/app/catalogo/[alias]/page.tsx',
-    'src/app/login/page.tsx', 'src/app/inicio/RetoDashboardCard.tsx']) {
+test('campaign artwork is removed from both public catalogues without modifying external Reto entry points', () => {
+  for (const file of ['src/app/catalogo/RetoCatalogoPublico.tsx', 'src/app/catalogo/[alias]/page.tsx']) {
+    const view = fs.readFileSync(path.join(root, file), 'utf8')
+    assert.match(view, /<CatalogoNavidadHero(?:\s|\/)/, file)
+    assert.doesNotMatch(view, /RetoDiciembreCover|reto-diciembre-portada-/)
+  }
+  for (const file of ['src/app/login/page.tsx', 'src/app/inicio/RetoDashboardCard.tsx']) {
     assert.match(fs.readFileSync(path.join(root, file), 'utf8'), /<RetoDiciembreCover(?:\s|\/)/, file)
   }
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'src/app/catalogo/page.tsx'), 'utf8'), /reto-diciembre-portada-/)
 })
 
 
@@ -186,7 +200,7 @@ test('both catalogue spreads use a consistent holiday masthead, visible burgundy
   for (const view of [source, personal]) {
     assert.match(view, /className="sd-holiday-ribbon"/)
     assert.match(view, /Edición especial de Navidad/)
-    assert.match(view, /className="sd-catalog-cover-caption"/)
+    assert.match(view, /<CatalogoNavidadHero(?:\s|\/)/)
     assert.match(view, /La colección de diciembre\./)
     assert.doesNotMatch(view, /envío gratis|envío gratuito|envío sin cargo/i)
   }
@@ -195,4 +209,24 @@ test('both catalogue spreads use a consistent holiday masthead, visible burgundy
   assert.match(css, /\.sd-catalog-grid article > div:first-child\s*\{[^}]*border-radius:\s*2px/)
   assert.doesNotMatch(css, /:hover[^{}]*img\s*\{[^}]*transform/)
   assert.match(css, /\.sd-catalog-grid article > div:first-child img\s*\{[^}]*object-fit:\s*contain/)
+})
+
+
+test('girly festive illustrations remain behind the catalogue and the welcome scene, with reduced-motion support', () => {
+  for (const [file, viewBox] of [
+    ['catalogo-navidad-margen.svg', '0 0 220 650'],
+    ['catalogo-navidad-guirnalda.svg', '0 0 1200 100'],
+    ['catalogo-navidad-hero-ornamentos.svg', '0 0 800 580'],
+    ['catalogo-navidad-trineo.svg', '-2 -4 192 82'],
+  ]) {
+    const svg = fs.readFileSync(path.join(root, 'public/art', file), 'utf8')
+    assert.ok(svg.includes('viewBox="' + viewBox + '"'))
+    assert.doesNotMatch(svg, /<script|<image|<foreignObject|<text[ >]|onload=/i)
+    assert.ok(css.includes(file), file)
+  }
+  assert.match(css, /\[data-catalogo-general\]::before,\s*\[data-catalogo-general\]::after\s*\{[^}]*background-repeat: repeat-y[^}]*pointer-events: none[^}]*z-index: -1[^}]*mask-image:/s)
+  assert.match(css, /@keyframes sd-catalog-santa-pass/)
+  assert.match(css, /animation: sd-catalog-santa-pass 4\.7s[^;]* 1 both/)
+  assert.match(css, /prefers-reduced-motion: reduce/)
+  assert.doesNotMatch(css, /\.sd-catalog-grid[^{}]*img::(?:before|after)/)
 })

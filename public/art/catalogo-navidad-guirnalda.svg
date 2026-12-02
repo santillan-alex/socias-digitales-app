@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="100" viewBox="0 0 1200 100" role="presentation" fill="none">
+  <defs>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A65B6B" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#731E31" stop-opacity=".045"/>
+    </linearGradient>
+    <g id="tinyStar" stroke="#B4945E" stroke-width="1.35" stroke-linejoin="round">
+      <path d="M0-7Q1-1 7 0Q1 1 0 7Q-1 1-7 0Q-1-1 0-7Z"/>
+    </g>
+    <g id="bow" stroke="#731E31" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-4-1C-11-9-30-16-33-7C-36 2-16 6-4 2M4-1C15-13 31-14 32-6C33 1 19 6 4 2" stroke-width="1.8" fill="url(#ribbon)"/>
+      <path d="M-4-1c-8-5-18-7-24-6m32 6c8-5 17-6 24-7" stroke="#9C5064" stroke-width=".9"/>
+      <path d="M-3 3c-2 6-9 17-14 21l13-5 5-12m4-4c4 8 11 13 14 20l1-8C12 10 9 6 6 3" fill="url(#ribbon)" stroke-width="1.4"/>
+      <path d="M-4-3q4-3 8 0l1 5Q0 5-5 2Z" stroke-width="1.4" fill="#A65B6B" fill-opacity=".17"/>
+    </g>
+    <g id="miniBauble" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-3-13h6v4h-6Zm1-1v-3q2-4 4 0v3" stroke="#B4945E" stroke-width="1.25"/>
+      <path d="M-8-9c-10 12-6 24 8 28C14 15 18 3 8-9Z" stroke="#731E31" stroke-width="1.55" fill="#A65B6B" fill-opacity=".07"/>
+      <path d="M0-9c-6 7-6 20 0 28M0-9c6 7 6 20 0 28M-12 2q12 6 24 0M-11 10q11 5 22 0" stroke="#9C5064" stroke-width=".9"/>
+      <path d="M-2 5l2-4 2 4 4 2-4 2-2 4-2-4-4-2Z" stroke="#B4945E" stroke-width=".8"/>
+    </g>
+  </defs>
+  <!-- Two understated corner garlands leave the entire central masthead clear. -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-6 8C57 39 117 61 181 45C204 39 235 23 263 7" stroke="#B4945E" stroke-width="1.4"/>
+    <path d="M-4 19C50 55 124 72 191 48C211 40 239 24 267 14" stroke="#A65B6B" stroke-width=".9" stroke-dasharray="2 4.5"/>
+    <path d="M24 22q12-4 20 5q-12 5-20-5Zm33 16q13-3 19 7q-14 3-19-7Zm96 12q10-8 20-3q-9 8-20 3Zm45-11q10-9 20-7q-6 11-20 7Z" stroke="#B4945E" stroke-width="1.05" fill="#D9BB83" fill-opacity=".08"/>
+    <g transform="translate(97 47) rotate(-7)"><use href="#bow"/></g>
+    <path d="M38 30v21M171 48v25M229 27v13" stroke="#B4945E" stroke-width="1.05"/>
+    <g transform="translate(38 68) rotate(-7)"><use href="#miniBauble"/></g>
+    <g transform="translate(171 82)"><use href="#tinyStar"/></g>
+    <g transform="translate(229 47) scale(.68)"><use href="#tinyStar"/></g>
+    <circle cx="135" cy="51" r="2.2" fill="#9C5064"/>
+    <circle cx="198" cy="38" r="1.65" fill="#B4945E"/>
+
+    <path d="M1206 7C1143 43 1085 59 1025 44C997 37 967 23 936 7" stroke="#B4945E" stroke-width="1.4"/>
+    <path d="M1204 19C1151 55 1078 73 1012 48C991 41 964 24 932 14" stroke="#A65B6B" stroke-width=".9" stroke-dasharray="2 4.5"/>
+    <path d="M1176 22q-12-4-20 5q12 5 20-5Zm-33 16q-13-3-19 7q14 3 19-7Zm-96 12q-10-8-20-3q9 8 20 3Zm-45-11q-10-9-20-7q6 11 20 7Z" stroke="#B4945E" stroke-width="1.05" fill="#D9BB83" fill-opacity=".08"/>
+    <g transform="translate(1106 47) rotate(9)"><use href="#bow"/></g>
+    <path d="M1163 30v18M1029 45v25M970 27v13" stroke="#B4945E" stroke-width="1.05"/>
+    <g transform="translate(1163 65) rotate(7)"><use href="#miniBauble"/></g>
+    <g transform="translate(1029 81)"><use href="#tinyStar"/></g>
+    <g transform="translate(970 47) scale(.68)"><use href="#tinyStar"/></g>
+    <circle cx="1064" cy="50" r="2.2" fill="#9C5064"/>
+    <circle cx="1001" cy="37" r="1.65" fill="#B4945E"/>
+  </g>
+</svg>

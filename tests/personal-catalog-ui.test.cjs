@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup:render}=require('react-dom/server'),path=require('node:path')
 function load(file,deps={}){const m={exports:{}},source=fs.readFileSync(path.resolve(__dirname,'..',file),'utf8');new Function('require','module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
 const Link=({children,prefetch:_p,...props})=>React.createElement('a',props,children),Image=({priority:_p,...props})=>React.createElement('img',props)
+const Hero=load('src/components/reto-catalogo/CatalogoNavidadHero.tsx',{'next/image':{default:Image}}).default
 const manual={id:'manual-one',categoria:'carteras',nombre:'Ficha manual',marca:'Marca',descripcion:'Detalle',opciones:'Color negro'}
 const p1={id:'prod_fixtureA',nombre:'Cartera de muestra',precioARS:'10000',categoria:'carteras',foto:'pendiente'}
 const p2={id:'prod_fixtureB',nombre:'Producto sin enlace',precioARS:'20000',categoria:'otras',foto:'pendiente'}
@@ -11,7 +12,7 @@ const mirrorCards=({productos,comprasGenerales})=>{assert.notEqual(comprasGenera
 const manualCards=load('src/components/reto-catalogo/ManualNativeMirrorCards.tsx',{'./WhopMirrorCards':{default:mirrorCards},'@/lib/whop-personal-native-links':rules}).default
 function publicPage({result={catalogo:{alias:'mi-tienda',productos:[manual]},espejo:mirror()},links={},calls=[]}={}){
  return load('src/app/catalogo/[alias]/page.tsx',{
-  '../catalogo-general.css':{},'@/components/RetoDiciembreCover':{default:()=>React.createElement('div',{'data-campaign-cover':true})},
+  '../catalogo-general.css':{},'@/components/reto-catalogo/CatalogoNavidadHero':{default:Hero},
   'next/navigation':{notFound:()=>{throw Error('notFound')}},'next/image':{default:Image},
   '@/lib/catalogo-personal-server':{leerMuestraPersonalPublica:()=>{}},'@/lib/whop-public-catalog-server':{leerEspejoWhopPublico:()=>{}},
   '@/lib/catalogo-personal-espejo':{leerMuestraConEspejo:async alias=>{assert.equal(alias,'mi-tienda');calls.push('showcase');return result}},
@@ -25,7 +26,7 @@ function publicPage({result={catalogo:{alias:'mi-tienda',productos:[manual]},esp
 async function markup(mod){return render(await mod.default({params:Promise.resolve({alias:'mi-tienda'})}))}
 test('public denial still terminates before reading affiliate links',async()=>{const calls=[],m=publicPage({result:null,calls});await assert.rejects(()=>markup(m),/notFound/);assert.deepEqual(calls,['showcase'])})
 test('single public grid preserves every actual product and never inserts general purchase CTA',async()=>{
- const html=await markup(publicPage());assert.match(html,/Selección de mi-tienda/);assert.match(html,/href="#productos-personales"/);assert.match(html,/3 productos/);assert.match(html,/Ficha manual/);assert.match(html,/Cartera de muestra/);assert.match(html,/Producto sin enlace/);assert.match(html,/Catálogo informativo, sin compra en línea/);assert.equal((html.match(/class="sd-catalog-grid"/g)||[]).length,1);assert.doesNotMatch(html,/href="https:\/\/whop|compras atribuidas/)
+ const html=await markup(publicPage());assert.match(html,/Selección de mi-tienda/);assert.match(html,/Bienvenida a nuestra/);assert.match(html,/href="\/api\/catalogo\/volver-panel\?desde=%2Fcatalogo%2Fmi-tienda"/);assert.doesNotMatch(html,/reto-diciembre-portada-/);assert.match(html,/href="#productos-personales"/);assert.match(html,/3 productos/);assert.match(html,/Ficha manual/);assert.match(html,/Cartera de muestra/);assert.match(html,/Producto sin enlace/);assert.match(html,/Catálogo informativo, sin compra en línea/);assert.equal((html.match(/class="sd-catalog-grid"/g)||[]).length,1);assert.doesNotMatch(html,/href="https:\/\/whop|compras atribuidas/)
 })
 test('reviewed personal href is preserved exactly; missing and rejected links have no purchase action',async()=>{
  const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',links={[p1.id]:url,[p2.id]:'https://example.invalid/invalid'};const html=await markup(publicPage({links}));assert.match(html,new RegExp('href="'+url.replace('?','\\?')+'"'));assert.match(html,/rel="noopener noreferrer sponsored"/);assert.match(html,/aria-label="Comprar Cartera de muestra"/);assert.doesNotMatch(html,/example\.invalid|Comprar Producto sin enlace/);assert.match(html,/Sin enlace de compra/);assert.match(html,/Precio final y stock en Whop/);assert.match(html,/atribución no verificada/)

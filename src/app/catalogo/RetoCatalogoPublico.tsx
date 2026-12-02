@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
-import RetoDiciembreCover from '@/components/RetoDiciembreCover'
+import CatalogoNavidadHero from '@/components/reto-catalogo/CatalogoNavidadHero'
 import './catalogo-general.css'
 import WhopMirrorCards from '@/components/reto-catalogo/WhopMirrorCards'
 import {EMPTY_MIRROR,esMirrorPublico,filtrarEspejoWhop,type MirrorPublic} from '@/lib/whop-public-catalog'
@@ -47,7 +47,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
     <main data-catalogo-general="true" className="sd-catalog">
       <div className="sd-holiday-ribbon"><span aria-hidden="true">✦</span><p>Edición especial de Navidad</p><span aria-hidden="true">✦</span></div>
       <header className="sd-catalog-header sd-catalog-width">
-        <a href="/catalogo" className="sd-catalog-logo" aria-label="Socias Digitales · Catálogo">
+        <a href="/api/catalogo/volver-panel" className="sd-catalog-logo" aria-label="Socias Digitales · Mi espacio">
           <Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="160px" priority />
         </a>
         <p className="sd-catalog-edition">La guía de regalos <span>Diciembre · 2026</span></p>
@@ -56,22 +56,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
       </header>
 
       <div className="sd-catalog-width">
-        <section aria-labelledby="navidad-catalogo" className="sd-catalog-campaign">
-          <RetoDiciembreCover priority />
-          <div className="sd-catalog-cover-caption"><span>Team Socias × The Revolution Argentina</span><span>Reto diciembre · 01</span></div>
-          <div className="sd-catalog-intro">
-            <div>
-              <p className="sd-holiday-eyebrow">Navidad · Edición diciembre</p>
-              <h1 id="navidad-catalogo">Regalos que hacen la <em>diferencia.</em></h1>
-            </div>
-            <div className="sd-catalog-intro-action">
-              <p>Maquillaje, carteras, perfumes y lencería. Una selección para regalar o regalarte en estas fiestas.</p>
-              {(catalogo.estado === 'lista' || espejo.productos.length > 0) &&
-                <a href="#productos-reto" className="sd-catalog-primary">Encontrá tu regalo</a>
-              }
-            </div>
-          </div>
-        </section>
+        <CatalogoNavidadHero titleId="navidad-catalogo" eyebrow="Navidad · Edición diciembre" description="Regalos que hacen la diferencia. Maquillaje, carteras, perfumes y lencería para sorprender o regalarte en estas fiestas." actionLabel="Encontrá tu regalo" collectionHref={catalogo.estado === 'lista' || espejo.productos.length > 0 ? '#productos-reto' : undefined} />
 
         {catalogo.estado === 'error' && !espejo.productos.length ? (
           <section className="sd-catalog-empty">

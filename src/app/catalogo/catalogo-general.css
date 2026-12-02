@@ -10,10 +10,37 @@
   --catalog-muted: #74635c;
   --catalog-line: #d8c9bb;
   background: var(--catalog-paper);
+  position: relative;
+  isolation: isolate;
   color: var(--catalog-ink);
   min-height: 100dvh;
   padding-bottom: max(30px, env(safe-area-inset-bottom));
   font-family: var(--font-dm-sans), sans-serif;
+}
+
+/* Translucent stationery-style Christmas ornaments sit on paper, behind content.
+   The product photographs and the supplied campaign artwork are never overlaid. */
+[data-catalogo-general]::before,
+[data-catalogo-general]::after {
+  content: '';
+  position: absolute;
+  inset-block: 112px 0;
+  width: clamp(86px, 13vw, 205px);
+  background-image: url('/art/catalogo-navidad-margen.svg');
+  background-size: 100% auto;
+  background-repeat: repeat-y;
+  background-position: top 110px left 0;
+  pointer-events: none;
+  z-index: -1;
+  mask-image: linear-gradient(to right, #000 0%, #000 12%, rgba(0, 0, 0, .35) 35%, transparent 85%);
+  opacity: .43;
+}
+[data-catalogo-general]::before { left: 0; }
+[data-catalogo-general]::after {
+  right: 0;
+  transform: scaleX(-1);
+  background-position: top 385px left 0;
+  opacity: .38;
 }
 [data-catalogo-general] *, [data-catalogo-general] *::before, [data-catalogo-general] *::after { box-sizing: border-box; }
 [data-catalogo-general] .sd-catalog-width { width: min(100% - 88px, 1320px); margin-inline: auto; min-width: 0; }
@@ -29,7 +56,12 @@
 [data-catalogo-general] .sd-holiday-ribbon p { margin: 0; text-transform: uppercase; letter-spacing: .21em; font-size: 10px; line-height: 1.5; font-weight: 500; }
 [data-catalogo-general] .sd-holiday-ribbon span { font-size: 14px; line-height: 1; color: var(--catalog-gold); }
 [data-catalogo-general] .sd-catalog-header {
-  min-height: 96px; display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 25px;
+  min-height: 96px; display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 25px; position: relative; isolation: isolate;
+}
+[data-catalogo-general] .sd-catalog-header::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: url('/art/catalogo-navidad-guirnalda.svg') center top / min(68%, 900px) auto no-repeat;
+  opacity: .53;
 }
 [data-catalogo-general] .sd-catalog-logo { display: flex; align-items: center; min-height: 44px; min-width: 0; }
 [data-catalogo-general] .sd-catalog-logo img { width: 155px; max-width: 100%; height: auto; }
@@ -49,33 +81,85 @@
 [data-catalogo-general] .sd-catalog-header-link { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; border-bottom: 1px solid #b99691; }
 [data-catalogo-general] .sd-catalog-header-link::after { content: '↘'; font-size: 17px; font-weight: 400; }
 
-/* One intact editorial cover at its original aspect; the typography is part of the spread. */
-[data-catalogo-general] .sd-catalog-campaign { border-top: 1px solid var(--catalog-wine); margin: 0; padding-top: 5px; }
-[data-catalogo-general] .sd-catalog-campaign > picture { border-radius: 0; }
-[data-catalogo-general] .sd-catalog-cover-caption {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 11px 0;
-  color: var(--catalog-muted); text-transform: uppercase; font-size: 10px; letter-spacing: .105em; line-height: 1.5;
-  border-bottom: 1px solid var(--catalog-line);
+/* Christmas front cover: a single editorial spread, type on velvet / real products on paper. */
+[data-catalogo-general] .sd-catalog-welcome {
+  display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); min-height: clamp(420px, 36vw, 520px);
+  padding-top: 5px; border-top: 1px solid var(--catalog-wine); border-bottom: 1px solid var(--catalog-line);
 }
-[data-catalogo-general] .sd-catalog-cover-caption span:last-child { text-align: right; white-space: nowrap; color: var(--catalog-wine); }
-[data-catalogo-general] .sd-catalog-intro {
-  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: clamp(32px, 6vw, 94px);
-  padding: clamp(39px, 5.4vw, 82px) 0; align-items: end; border-bottom: 3px double var(--catalog-wine);
+[data-catalogo-general] .sd-catalog-welcome-copy {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-width: 0; padding: clamp(34px, 4.1vw, 68px); overflow: hidden;
+  background: radial-gradient(ellipse at 85% 8%, #8e3549 0%, transparent 56%), linear-gradient(120deg, #3e0a18, #63182e 78%);
+  color: #fff8ed;
 }
-[data-catalogo-general] .sd-holiday-eyebrow {
-  display: flex; align-items: center; gap: 9px; margin: 0 0 20px; font-size: 11px; text-transform: uppercase;
-  font-weight: 600; letter-spacing: .15em; color: var(--catalog-wine); overflow-wrap: anywhere;
+[data-catalogo-general] .sd-catalog-welcome-copy::before {
+  content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0 0 auto; height: 110px;
+  opacity: .42; background: url('/art/catalogo-navidad-guirnalda.svg') center top / 122% auto no-repeat;
+  filter: brightness(1.9) saturate(.65);
 }
-[data-catalogo-general] .sd-holiday-eyebrow::before {
-  content: '✦'; flex: 0 0 auto; font-size: 17px; line-height: 1; color: var(--catalog-rose);
+[data-catalogo-general] .sd-catalog-welcome-kicker {
+  margin: 0 0 20px; display: flex; gap: 10px; align-items: center; color: #ecd8ac; font-size: 11px;
+  line-height: 1.5; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; overflow-wrap: anywhere;
 }
-[data-catalogo-general] .sd-catalog-intro h1 {
-  margin: 0; max-width: 780px; color: var(--catalog-deep); font-family: var(--font-playfair), Georgia, serif;
-  font-size: clamp(38px, 4.6vw, 69px); font-weight: 500; letter-spacing: -.05em; line-height: 1.04; overflow-wrap: normal;
+[data-catalogo-general] .sd-catalog-welcome-kicker span { color: #eabf86; flex: 0 0 auto; font-size: 17px; line-height: 1; }
+[data-catalogo-general] .sd-catalog-welcome h1 {
+  margin: 0; font-family: var(--font-playfair), Georgia, serif; font-size: clamp(42px, 4.8vw, 78px); line-height: 1.04;
+  letter-spacing: -.045em; font-weight: 500; color: #fff9ee;
 }
-[data-catalogo-general] .sd-catalog-intro h1 em { color: var(--catalog-rose); font-weight: 500; }
-[data-catalogo-general] .sd-catalog-intro-action { display: flex; align-items: flex-start; gap: 24px; justify-content: flex-end; flex-direction: column; padding-bottom: 3px; }
-[data-catalogo-general] .sd-catalog-intro-action p { max-width: 430px; margin: 0; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.7; color: var(--catalog-ink); }
+[data-catalogo-general] .sd-catalog-welcome h1 em { display: block; color: #f3c4d1; font-weight: 500; }
+[data-catalogo-general] .sd-catalog-welcome-lead { max-width: 430px; margin: 22px 0 0; color: #fff4e8; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.7; }
+[data-catalogo-general] .sd-catalog-welcome-action {
+  min-height: 48px; margin-top: 26px; display: inline-flex; align-items: center; justify-content: space-between; gap: 22px;
+  padding: 11px 23px; background: #f9ebd8; border: 1px solid #f9ebd8; border-radius: 2px;
+  color: var(--catalog-deep); font: 600 14px/1.3 var(--font-dm-sans), sans-serif; cursor: pointer;
+}
+[data-catalogo-general] .sd-catalog-welcome-action:focus-visible { outline-color: #f1c7d1; }
+[data-catalogo-general] .sd-catalog-welcome-action::after { content: '↘'; font-size: 19px; font-weight: 400; line-height: 1; }
+[data-catalogo-general] .sd-catalog-welcome-signature {
+  margin: 27px 0 0; padding-top: 13px; border-top: 1px solid #efc4ce55; color: #edc7ce;
+  font-size: 10px; letter-spacing: .09em; text-transform: uppercase;
+}
+[data-catalogo-general] .sd-catalog-welcome-scene {
+  margin: 0; position: relative; isolation: isolate; min-width: 0; min-height: 420px; overflow: hidden;
+  background: radial-gradient(ellipse at 42% 49%, #f5efe8 0%, #f5efe8 47%, #f0dfdc 100%);
+}
+[data-catalogo-general] .sd-catalog-welcome-scene::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; opacity: .88; pointer-events: none;
+  background: url('/art/catalogo-navidad-hero-ornamentos.svg') right center / 100% 100% no-repeat;
+}
+[data-catalogo-general] .sd-catalog-welcome-santa {
+  position: absolute; z-index: 0; pointer-events: none; top: 5%; left: 7%; width: clamp(92px, 13vw, 168px); aspect-ratio: 188 / 76;
+  background: url('/art/catalogo-navidad-trineo.svg') center / contain no-repeat; opacity: .52; transform: translateX(30%);
+}
+[data-catalogo-general] .sd-catalog-welcome-photos {
+  position: absolute; z-index: 1; inset: 14% 25% 12% 6%; display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px;
+  align-items: center; justify-items: center;
+}
+[data-catalogo-general] .sd-catalog-welcome-photo { width: 100%; min-width: 0; aspect-ratio: 1; }
+[data-catalogo-general] .sd-catalog-welcome-photo img {
+  display: block; width: 100%; height: 100%; object-fit: contain; border: 0;
+  mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 3%, #000 97%, transparent 100%);
+  mask-composite: intersect;
+}
+[data-catalogo-general] .sd-catalog-welcome-photo-main { grid-row: 1 / 3; grid-column: 1; transform: rotate(-2deg); }
+[data-catalogo-general] .sd-catalog-welcome-photo-pink { grid-row: 1; grid-column: 2; max-height: 100%; width: auto; max-width: 100%; transform: rotate(2deg); }
+[data-catalogo-general] .sd-catalog-welcome-photo-beauty { grid-row: 2; grid-column: 2; max-height: 100%; width: auto; max-width: 100%; transform: rotate(-1.5deg); }
+[data-catalogo-general] .sd-catalog-welcome-caption {
+  position: absolute; z-index: 2; bottom: 4%; left: 6%; margin: 0; font-size: 10px; letter-spacing: .12em;
+  text-transform: uppercase; font-weight: 600; color: var(--catalog-wine); line-height: 1.5;
+}
+[data-catalogo-general] .sd-catalog-welcome-caption span { color: var(--catalog-rose); margin-left: 6px; }
+@keyframes sd-catalog-santa-pass {
+  0% { transform: translateX(-115%) translateY(15%); opacity: 0; }
+  15% { opacity: .68; }
+  75% { opacity: .64; }
+  100% { transform: translateX(238%) translateY(-5%); opacity: .48; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-catalogo-general] .sd-catalog-welcome-santa { animation: sd-catalog-santa-pass 4.7s ease-in-out .25s 1 both; }
+}
+
 [data-catalogo-general] .sd-catalog-primary {
   min-height: 48px; display: inline-flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px 23px;
   border: 1px solid var(--catalog-wine); border-radius: 2px; background: var(--catalog-wine); color: #fff9f2;
@@ -189,9 +273,15 @@
   [data-catalogo-general] [aria-label="Buscar productos"] { align-items: stretch; flex-direction: column; gap: 11px; }
   [data-catalogo-general] [aria-label="Buscar productos"] > div:first-child { width: 100%; flex-basis: auto; }
   [data-catalogo-general] .sd-catalog-grid { column-gap: 18px; }
+  [data-catalogo-general] .sd-catalog-welcome-copy { padding: 32px; }
 }
 @media (max-width: 699px) {
   [data-catalogo-general] .sd-catalog-width { width: calc(100% - 32px); }
+  [data-catalogo-general]::before, [data-catalogo-general]::after { inset-block-start: 99px; width: 88px; opacity: .32; }
+  [data-catalogo-general]::before { background-position: top 145px left 0; }
+  [data-catalogo-general]::after { background-position: top 288px left 0; }
+  [data-catalogo-general] .sd-catalog-header::before { background-size: 55% auto; opacity: .30; }
+
   [data-catalogo-general] .sd-holiday-ribbon { min-height: 32px; gap: 10px; }
   [data-catalogo-general] .sd-holiday-ribbon p { font-size: 9px; letter-spacing: .13em; }
   [data-catalogo-general] .sd-catalog-header { min-height: 75px; gap: 12px; display: flex; justify-content: space-between; }
@@ -199,12 +289,18 @@
   [data-catalogo-general] .sd-catalog-edition { margin-left: auto; text-align: right; font-size: 18px; }
   [data-catalogo-general] .sd-catalog-edition span { margin-top: 5px; font-size: 9px; letter-spacing: .09em; }
   [data-catalogo-general] .sd-catalog-header-link, [data-catalogo-general] .sd-catalog-personal-name { display: none; }
-  [data-catalogo-general] .sd-catalog-cover-caption { padding-block: 9px; font-size: 8px; letter-spacing: .045em; gap: 8px; }
-  [data-catalogo-general] .sd-catalog-intro { grid-template-columns: 1fr; align-items: start; gap: 22px; padding: 32px 0 35px; }
-  [data-catalogo-general] .sd-holiday-eyebrow { margin-bottom: 14px; font-size: 10px; letter-spacing: .1em; }
-  [data-catalogo-general] .sd-catalog-intro h1 { font-size: clamp(35px, 9.7vw, 49px); }
-  [data-catalogo-general] .sd-catalog-intro-action { gap: 19px; padding-bottom: 0; }
-  [data-catalogo-general] .sd-catalog-intro-action p { font-size: 15px; }
+  [data-catalogo-general] .sd-catalog-welcome { display: flex; flex-direction: column; min-height: 0; }
+  [data-catalogo-general] .sd-catalog-welcome-copy { padding: 30px 24px 27px; }
+  [data-catalogo-general] .sd-catalog-welcome-copy::before { height: 60px; opacity: .30; }
+  [data-catalogo-general] .sd-catalog-welcome-kicker { font-size: 10px; margin-bottom: 12px; letter-spacing: .1em; }
+  [data-catalogo-general] .sd-catalog-welcome h1 { font-size: clamp(38px, 10.5vw, 54px); }
+  [data-catalogo-general] .sd-catalog-welcome-lead { font-size: 14px; margin-top: 16px; line-height: 1.55; }
+  [data-catalogo-general] .sd-catalog-welcome-action { min-height: 46px; margin-top: 19px; font-size: 13px; padding: 10px 18px; }
+  [data-catalogo-general] .sd-catalog-welcome-signature { margin-top: 18px; padding-top: 10px; font-size: 9px; }
+  [data-catalogo-general] .sd-catalog-welcome-scene { min-height: 0; aspect-ratio: 1.32; }
+  [data-catalogo-general] .sd-catalog-welcome-photos { inset: 13% 26% 13% 5%; gap: 5px; }
+  [data-catalogo-general] .sd-catalog-welcome-santa { top: 3%; width: 90px; }
+  [data-catalogo-general] .sd-catalog-welcome-caption { font-size: 8px; bottom: 3.5%; left: 5%; letter-spacing: .08em; }
   [data-catalogo-general] .sd-catalog-primary { min-height: 46px; font-size: 13px; padding: 12px 19px; }
   [data-catalogo-general] .sd-catalog-shop { margin-top: 36px; }
   [data-catalogo-general] .sd-catalog-collection-heading { align-items: flex-start; flex-direction: column; gap: 10px; margin-bottom: 20px; }
@@ -236,7 +332,6 @@
   [data-catalogo-general] .sd-catalog-grid { grid-template-columns: 1fr; }
   [data-catalogo-general] .sd-catalog-edition { font-size: 16px; }
   [data-catalogo-general] .sd-catalog-logo img { width: 112px; }
-  [data-catalogo-general] .sd-catalog-cover-caption { font-size: 7.5px; }
   [data-catalogo-general] .sd-catalog-grid article :is(h2, h3) { font-size: 16px; }
   [data-catalogo-general] .sd-catalog-grid article > p:first-of-type { font-size: 11px; }
   [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a { font-size: 14px; }
@@ -246,6 +341,7 @@
   [data-catalogo-general] :is(a, button) { transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out; }
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  [data-catalogo-general] .sd-catalog-welcome-action:hover { background: #f5ced8; border-color: #f5ced8; }
   [data-catalogo-general] .sd-catalog-primary:hover { background: var(--catalog-deep); border-color: var(--catalog-deep); }
   [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a:hover,
   [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child:hover { color: var(--catalog-deep); border-top-color: var(--catalog-wine); }
@@ -253,5 +349,6 @@
 }
 /* Never animate/scale the product photography. Reviewed optical fit remains identical on hover. */
 @media (prefers-reduced-motion: reduce) {
+  [data-catalogo-general] .sd-catalog-welcome-santa { transform: translateX(150%); opacity: .52; }
   [data-catalogo-general] *, [data-catalogo-general] *::before, [data-catalogo-general] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
