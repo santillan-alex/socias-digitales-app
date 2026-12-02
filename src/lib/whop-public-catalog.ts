@@ -10,6 +10,16 @@ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Ar
 // Approved source-referenced square photos for exact immutable provider product/variant pairs only.
 // Prefer these for consistent public framing without altering the native private photo.
 const FOTOS_CATALOGO=[
+ // Original product photos recovered from the owner inventory, paired with the exact existing visible ARS plans.
+ {productId:'prod_rtrCmQglqxH4H',variantId:'plan_sqU2A2uZG6INp',path:'/catalogo/mujerblack/guess-monedero-black-fuente.webp'},
+ {productId:'prod_jLBWm6HMGl1LY',variantId:'plan_MGuX1qqxmDBDq',path:'/catalogo/mujerblack/guess-set-lock-charms-fuente.webp'},
+ {productId:'prod_Up17Et2IQMYHo',variantId:'plan_R4NYi7auPyPnh',path:'/catalogo/mujerblack/tommy-navy-rose-intense-fuente.webp'},
+ {productId:'prod_sK0B6IOARFmnY',variantId:'plan_RuaPk2YthRhob',path:'/catalogo/mujerblack/guess-set-white-hearts-fuente.webp'},
+ {productId:'prod_qM1TuTJKtgrai',variantId:'plan_vNjOyMNLtvSIv',path:'/catalogo/mujerblack/667559211358-vs-floral-white-l-fuente.webp'},
+ {productId:'prod_JFQPZqWj27ENC',variantId:'plan_mlZf91JFlI8PV',path:'/catalogo/mujerblack/667559208426-vs-cotton-lace-black-l-fuente.webp'},
+ {productId:'prod_GN9Uy6SkF8VCl',variantId:'plan_cZINAGp7cgVL6',path:'/catalogo/mujerblack/vs-cotton-lace-purple-m-fuente.webp'},
+ {productId:'prod_qO7vMGcgH1KKG',variantId:'plan_ggzTnVyfJscAZ',path:'/catalogo/mujerblack/667560232069-vs-lace-lines-white-l-fuente.webp'},
+ {productId:'prod_FgZitY5ZxNjv0',variantId:'plan_beXPZh5nY2F1D',path:'/catalogo/mujerblack/667559401469-vs-thongless-deep-green-l-fuente.webp'},
  // Original stock-sheet photos for UPC 211552692 (backpack, not Minnie crossbody)
  // and 400278986660 (KHAKI Tonal; provider title reads KHANI).
  {productId:'prod_i2oGaNFqsHrCX',variantId:'plan_3RuGlGC9WzlV8',path:'/catalogo/mujerblack/211552692-minnie-mochila-fuente.webp'},
@@ -112,12 +122,14 @@ const normalizeCategory=(s:string)=>s.trim().normalize('NFD').replace(/\p{Diacri
 // Exact product identities corroborated by SKU/title reconciliation despite shorter provider labels.
 const VERIFIED_SHORT_BAG_IDS=new Set(['prod_urZ5UZXxanAaC','prod_qpaNcBxqRgpTv','prod_F9RjUgBXPeFKs'])
 const VERIFIED_SHORT_MAKEUP_IDS=new Set(['prod_CoxsvFBRzl9uy'])
+const VERIFIED_LINGERIE_IDS=new Set(['prod_FgZitY5ZxNjv0','prod_qO7vMGcgH1KKG','prod_GN9Uy6SkF8VCl','prod_JFQPZqWj27ENC','prod_qM1TuTJKtgrai'])
+const VERIFIED_PERFUME_IDS=new Set(['prod_OU4tFQW2tVVOS','prod_2e60K7Xp3PBXR','prod_Doj8EOR4H9stb'])
 export function mirrorCategory(title:string,productId?:string):WhopMirrorCategory{
  const t=normalizeCategory(title)
- if(/\b(perfumes?|parfum|fragrance|fragancia|colonia|eau de toilette)\b/.test(t))return 'perfumes'
+ if(productId!==undefined&&VERIFIED_PERFUME_IDS.has(productId)||/\b(perfumes?|parfum|fragrance|fragancia|colonia|eau de toilette)\b/.test(t))return 'perfumes'
  if(/\b(labial(?:es)?|labios|makeup|lip|mascara|complexion|gloss|cosmeticos?|maquillaje)\b/.test(t)||productId!==undefined&&VERIFIED_SHORT_MAKEUP_IDS.has(productId))return 'maquillaje'
- if(/\b(carteras?|mochilas?|billeteras?|bolsos?|crossbody|crossbag|totes?|bags?|backpacks?|handbags?|wallets?|purses?)\b/.test(t)||productId!==undefined&&VERIFIED_SHORT_BAG_IDS.has(productId))return 'carteras'
- if(/\b(ropa interior|lenceria|corpin(?:o|os)|bombachas?|bralettes?|panties|panty|bras?)\b/.test(t))return 'ropa-interior'
+ if(/\b(carteras?|mochilas?|billeteras?|monederos?|bolsos?|crossbody|crossbag|crossbodybags?|totes?|totebags?|shoulderbags?|bags?|backpacks?|handbags?|wallets?|purses?)\b/.test(t)||productId!==undefined&&VERIFIED_SHORT_BAG_IDS.has(productId))return 'carteras'
+ if(productId!==undefined&&VERIFIED_LINGERIE_IDS.has(productId)||/\b(ropa interior|lenceria|corpin(?:o|os)|bombachas?|bralettes?|panties|panty|bras?)\b/.test(t))return 'ropa-interior'
  return 'otras'
 }
 export function filtrarEspejoWhop(productos:readonly MirrorItem[],busqueda:string,categoria:WhopMirrorCategory|'todas'){

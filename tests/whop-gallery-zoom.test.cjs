@@ -159,4 +159,11 @@ test('ordinary approved local photos request responsive thumbnails and fall back
  states.length=0
  const native=foto({...p,fotoUrl:'https://assets-2-prod.whop.com/public/uploads/other/image.webp'}).props.children
  assert.equal(native.props.srcSet,undefined)
+ states.length=0
+ const uploadUrl='https://assets-2-prod.whop.com/public/uploads/2026-12-03/1f60c548-76c8-48b2-90be-942376dd339c/image.webp'
+ const nativeUpload=foto({...p,fotoUrl:uploadUrl}).props.children
+ assert.ok(nativeUpload.props.srcSet.includes(encodeURIComponent(uploadUrl)+'&w=384&q=75 384w'))
+ states.length=0
+ const differentHost=foto({...p,fotoUrl:uploadUrl.replace('assets-2-prod.whop.com','other.example.com')}).props.children
+ assert.equal(differentHost.props.srcSet,undefined)
 })

@@ -14,11 +14,13 @@ const recoveredPhotoPairs=[
  {product:'prod_i2oGaNFqsHrCX',variant:'plan_3RuGlGC9WzlV8',path:'/catalogo/mujerblack/211552692-minnie-mochila-fuente.webp',sha:'1e93151e3c0e9510c0f1ad64c6e277e45a5d7c15',bytes:112628,w:1000,h:1000},
  {product:'prod_VWby8t5ZMQEvt',variant:'plan_Sethtqos6tJi2',path:'/catalogo/mujerblack/400278986660-khaki-tonal-fuente.webp',sha:'3f0a652f8617fcc882ca17cb47c777783db96a0b',bytes:110796,w:1000,h:1000}
 ]
-const allPhotos=[...photos,newestPhoto,cb11Photo,...recoveredPhotoPairs]
-const allPairs=[...publicPairs,...additionalPairs,newestPair]
+const nineRecoveredPhotos=[{"product":"prod_rtrCmQglqxH4H","variant":"plan_sqU2A2uZG6INp","path":"/catalogo/mujerblack/guess-monedero-black-fuente.webp","sha":"70cdbcbfa447d185497f503fce7cfce2df819c5d","bytes":85148,"w":1000,"h":1000},{"product":"prod_jLBWm6HMGl1LY","variant":"plan_MGuX1qqxmDBDq","path":"/catalogo/mujerblack/guess-set-lock-charms-fuente.webp","sha":"353f5e28eed9a41bcff8941b24ccf4d7988d84ef","bytes":64438,"w":1000,"h":1000},{"product":"prod_Up17Et2IQMYHo","variant":"plan_R4NYi7auPyPnh","path":"/catalogo/mujerblack/tommy-navy-rose-intense-fuente.webp","sha":"d371483b50c90d8c68c1430e9b872a9723fd63d8","bytes":78398,"w":1000,"h":1000},{"product":"prod_sK0B6IOARFmnY","variant":"plan_RuaPk2YthRhob","path":"/catalogo/mujerblack/guess-set-white-hearts-fuente.webp","sha":"07fad9002b79e8fedcf95e6feee5e43608a870d2","bytes":64156,"w":1000,"h":1000},{"product":"prod_qM1TuTJKtgrai","variant":"plan_vNjOyMNLtvSIv","path":"/catalogo/mujerblack/667559211358-vs-floral-white-l-fuente.webp","sha":"ba2f84ca9d9599d7ef072ebcd38ac158a6e5780e","bytes":161406,"w":1000,"h":1000},{"product":"prod_JFQPZqWj27ENC","variant":"plan_mlZf91JFlI8PV","path":"/catalogo/mujerblack/667559208426-vs-cotton-lace-black-l-fuente.webp","sha":"c8715d10c0c0658b78b64b1c1f34cd6aa3836587","bytes":162030,"w":1000,"h":1000},{"product":"prod_GN9Uy6SkF8VCl","variant":"plan_cZINAGp7cgVL6","path":"/catalogo/mujerblack/vs-cotton-lace-purple-m-fuente.webp","sha":"740f9642c3f0c8e899f1e2837d76afe25387a479","bytes":188692,"w":1000,"h":1000},{"product":"prod_qO7vMGcgH1KKG","variant":"plan_ggzTnVyfJscAZ","path":"/catalogo/mujerblack/667560232069-vs-lace-lines-white-l-fuente.webp","sha":"00059f937b9a1bf403423c0d4b304bc3503a84e4","bytes":159920,"w":1000,"h":1000},{"product":"prod_FgZitY5ZxNjv0","variant":"plan_beXPZh5nY2F1D","path":"/catalogo/mujerblack/667559401469-vs-thongless-deep-green-l-fuente.webp","sha":"59f2b2c46309e60fb5bfcb50e678c9773932ac73","bytes":175846,"w":1000,"h":1000}]
+const nineRecoveredPairs=[{"productId":"prod_rtrCmQglqxH4H","variantId":"plan_sqU2A2uZG6INp","title":"MONEDERO GUESS BLACK","priceARS":"123000"},{"productId":"prod_jLBWm6HMGl1LY","variantId":"plan_MGuX1qqxmDBDq","title":"SET GUESS LOCK CHARMS","priceARS":"65000"},{"productId":"prod_Up17Et2IQMYHo","variantId":"plan_R4NYi7auPyPnh","title":"BILLETERA TOMMY HILFIGER NAVY ROSE INTENSE","priceARS":"131000"},{"productId":"prod_sK0B6IOARFmnY","variantId":"plan_RuaPk2YthRhob","title":"SET GUESS WHITE HEARTS","priceARS":"65000"},{"productId":"prod_qM1TuTJKtgrai","variantId":"plan_vNjOyMNLtvSIv","title":"VS COTTON PANTY FLORAL WHITE L","priceARS":"35000"},{"productId":"prod_JFQPZqWj27ENC","variantId":"plan_mlZf91JFlI8PV","title":"VS COTTON-LACE PANTY BLACK L","priceARS":"35000"},{"productId":"prod_GN9Uy6SkF8VCl","variantId":"plan_cZINAGp7cgVL6","title":"VS COTTON-LACE PANTY PURPLE M","priceARS":"35000"},{"productId":"prod_qO7vMGcgH1KKG","variantId":"plan_ggzTnVyfJscAZ","title":"VS LACE LINES WHITE L","priceARS":"35000"},{"productId":"prod_FgZitY5ZxNjv0","variantId":"plan_beXPZh5nY2F1D","title":"VS THONG-LESS DEEP GREEN V AJUSTABLE L","priceARS":"35000"}]
+const allPhotos=[...photos,newestPhoto,cb11Photo,...recoveredPhotoPairs,...nineRecoveredPhotos]
+const allPairs=[...publicPairs,...additionalPairs,newestPair,...nineRecoveredPairs]
 const now=new Date().toISOString()
 const project=items=>domain.mirrorSnapshot({key:'mujerblack',revision:4,observed_at:now,items})
-test('all fifty-four source photos use exact immutable pairs and verified WebP assets; no cross-product inheritance',()=>{
+test('all sixty-three source photos use exact immutable pairs and verified WebP assets; no cross-product inheritance',()=>{
  for(const p of allPhotos){
   const item=allPairs.find(x=>x.productId===p.product&&x.variantId===p.variant)
   assert.ok(item)
@@ -81,3 +83,14 @@ test('reviewed source for Chloe and Joss keeps the exact pair and accepts old ca
   assert.equal(project([{...exact,fotoUrl:previousPath}]),null)
  }
 })
+
+
+test('nine newly visible products use recovered owner-inventory squares and accurate categories',()=>{
+ const result=project(nineRecoveredPairs).publico;
+ assert.equal(result.productos.length,9);
+ assert.ok(result.productos.every(p=>p.foto==='disponible'));
+ assert.equal(result.productos.filter(p=>p.categoria==='ropa-interior').length,5);
+ assert.equal(result.productos.filter(p=>p.categoria==='carteras').length,2);
+ assert.equal(result.productos.filter(p=>p.categoria==='otras').length,2);
+ for(const id of ['prod_OU4tFQW2tVVOS','prod_2e60K7Xp3PBXR','prod_Doj8EOR4H9stb']) assert.equal(domain.mirrorCategory('Producto de perfume con nombre abreviado',id),'perfumes');
+});

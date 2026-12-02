@@ -21,18 +21,23 @@ export function encuadreNativoRevisado(productId:string,url:string,width:number,
 export function encuadreFotoRevisada(productId:string,url:string,width:number,height:number){
  return encuadreNativoRevisado(productId,url,width,height)??ENCUADRES_LOCALES_REVISADOS.find(f=>f.productId===productId&&f.url===url&&f.width===width&&f.height===height)
 }
-// The approved local square photo is a stable fallback. Browsers request an
+// The approved original photo is a stable fallback. Browsers request an
 // appropriately sized optimized WebP for ordinary cards; optically reviewed
 // crops retain the exact original dimensions used by their framing assertions.
 const CATALOG_CARD_SIZES='(max-width: 359px) calc(100vw - 32px), (max-width: 699px) calc((100vw - 45px) / 2), (max-width: 1050px) calc((100vw - 92px) / 3), (max-width: 1408px) calc((100vw - 138px) / 3), 424px'
-function responsiveLocalPhoto(url:string){
+function puedeOptimizarFoto(url:string){
+ // The URL has already been validated by fotoCatalogoPublica; only immutable
+ // local gallery images or exact public Whop upload paths enter the optimizer.
+ return url.startsWith('/catalogo/mujerblack/')||/^https:\/\/assets-2-prod\.whop\.com\/public\/uploads\/\d{4}-\d{2}-\d{2}\/[a-f0-9-]{36}\/image\.(?:webp|png|jpe?g)$/i.test(url)
+}
+function responsivePhoto(url:string){
  return [256,384,640,828,1080,1200].map(w=>`/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=75 ${w}w`).join(', ')
 }
 function Foto({producto}:{producto:MirrorItem}){
  const [fallo,setFallo]=useState<string|null>(null),[medida,setMedida]=useState<{url:string;width:number;height:number}|null>(null),[falloOptimizado,setFalloOptimizado]=useState<string|null>(null)
  const url=producto.fotoUrl?fotoCatalogoPublica(producto.fotoUrl,producto.id):null
  const revisar=!!url&&[...ENCUADRES_NATIVOS_REVISADOS,...ENCUADRES_LOCALES_REVISADOS].some(f=>f.productId===producto.id&&f.url===url)
- const srcSet=url&&!revisar&&falloOptimizado!==url&&url.startsWith('/catalogo/mujerblack/')?responsiveLocalPhoto(url):undefined
+ const srcSet=url&&!revisar&&falloOptimizado!==url&&puedeOptimizarFoto(url)?responsivePhoto(url):undefined
  const encuadre=url&&medida?.url===url?encuadreFotoRevisada(producto.id,url,medida.width,medida.height):undefined
  // React hydration can attach after a cached image has fired its load event. Read the
  // same dimensions at attachment, and ignore repeat observations to avoid render loops.
