@@ -1,6 +1,6 @@
 # Reto Diciembre: recorrido nuevo y aceptación
 
-El catálogo nativo de Alex Prueba está validado en producción. Esta etapa agrega identidad Whop mediante OAuth, encuesta propia versionada, bienvenida, progreso y un registro separado de ventas brutas. El secreto de la App ya fue guardado por el usuario como variable sensible de producción, sin leer su valor. El piloto está publicado únicamente para Alex Prueba; el intercambio OAuth real todavía requiere aceptación con esa cuenta. No presentarlo como comprobado hasta cerrar ese recorrido.
+El catálogo nativo de Alex Prueba está validado en producción. Esta etapa agrega identidad Whop mediante OAuth, encuesta propia versionada, bienvenida, progreso y un registro separado de ventas brutas. El secreto de la App ya fue guardado por el usuario como variable sensible de producción, sin leer su valor. El piloto está publicado únicamente para Alex Prueba. El 02/12 se completó OAuth real en Chrome, la identidad coincidió con la afiliación y el Reto pasó de pendiente a aprobado automáticamente. Se retiró y volvió a guardar un único enlace, también con verificación automática.
 
 ## Publicación y compatibilidad
 
@@ -34,8 +34,8 @@ Las ventas manuales requieren comprobante privado y aprobación de Flor. Las pru
 ## Pendientes de aceptación real
 
 1. Retorno OAuth guardado y secreto configurado en Vercel por canal seguro: completado.
-2. Alex completó su encuesta propia 9/9 en Chrome. Se detectó y corrigió el bloqueo que exigía aprobar la cohorte antes de vincular Whop; verificar ahora pending → conexión → aprobación automática. La otra cuenta QA comprobada conserva el recorrido anterior.
-3. Autoriza su Whop, presenta un enlace y obtiene catálogo sin una segunda aprobación en Socias; comprobar retiro y reintento.
+2. Completado: encuesta propia 9/9, inscripción pendiente → identidad Whop real → aprobación automática del Reto. La otra cuenta QA comprobada conservó el recorrido anterior.
+3. Completado: retiro elimina las opciones de compra; nuevo enlace habilita 57 productos con revisión automática, CTA inmediato y copia confirmada. Dos productos distintos llegaron a Whop con el mismo código. No se realizó una compra nueva.
 4. Registrar una venta de prueba desde la app, revisarla en el panel y comprobar los totales privados y la exclusión del ranking.
 5. Cargar el video real de bienvenida y comprobar reproducción y progreso. Hasta entonces se muestra su disponibilidad pendiente.
 
@@ -48,3 +48,11 @@ Suite completa de la etapa: 1.449 pruebas, 1.424 correctas y los mismos 25 fallo
 Migraciones aditivas `20261202225130` y `20261202225541` aplicadas: activación del Reto tras prueba Whop, preparación propia de alias/consentimiento y bienvenida previa a afiliación. Las cuatro RPC tienen escritura solo de servidor; las anteriores no se sustituyen. La prueba estructural de activación pasó en Postgres real con ROLLBACK, incluidas revocación, revisión obsoleta e idempotencia. No equivale a OAuth real.
 
 En la regresión ampliada: 349 pruebas, 345 correctas y cuatro fixtures heredados de categorías/inventario ya identificados. Las suites específicas del puente pasaron 94/94, negocio y aprobación 24/24, OAuth/afiliación 41/41; los grupos se superponen. Se corrigió también la retirada de una clase durante la comprobación final de Whop.
+
+## Aceptación real del piloto
+
+Whop validado en `3f8d000661771d88375b835c5eeb241011c883bc`, preservado en las publicaciones visuales posteriores. El retorno real añadió `_swuid`: se admite únicamente ese campo opcional, único y acotado como valor opaco ignorado. No participa en autenticación ni se guarda o reenvía. OAuth real pasó después de esta corrección.
+
+Muestra: https://app.sociasdigitales.com/catalogo/alex-prueba . Conexión revisada, revisión 5, sin actor administrativo; identidad OAuth vigente y coincidente. Membresía aprobada automáticamente, sin cambios de planes o roles. Aula y negocio activos, totales separados en cero y cuenta excluida del ranking. Chrome medido a 390 px CSS sin desborde.
+
+Pendiente: video y clases reales de esta edición, aceptación del circuito de venta manual desde alumna y administración, e ingestión automática de ventas del proveedor. No se amplió el piloto.
