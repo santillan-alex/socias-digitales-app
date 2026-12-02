@@ -216,7 +216,7 @@ test('both catalogue spreads use a consistent holiday masthead, visible burgundy
 })
 
 
-test('girly festive illustrations remain behind the catalogue and Santa uses a separate, horizontal crossing lane', () => {
+test('girly festive illustrations remain behind the catalogue and Santa uses a separate full-bleed lane with a gentle float', () => {
   for (const [file, viewBox] of [
     ['catalogo-navidad-margen.svg', '0 0 220 650'],
     ['catalogo-navidad-guirnalda.svg', '0 0 1200 100'],
@@ -232,11 +232,13 @@ test('girly festive illustrations remain behind the catalogue and Santa uses a s
   assert.match(hero, /<\/figure><div class="sd-catalog-santa-lane" aria-hidden="true"><div class="sd-catalog-welcome-santa"/)
   assert.doesNotMatch(hero.match(/<figure[\s\S]*?<\/figure>/)[0], /santa|trineo/)
   assert.match(css, /\.sd-catalog-santa-lane\s*\{[^}]*grid-column:\s*1 \/ -1[^}]*overflow:\s*hidden[^}]*pointer-events:\s*none/)
-  const crossing = css.slice(css.indexOf('@keyframes sd-catalog-santa-pass')).split('@media')[0]
+  const crossing = css.slice(css.indexOf('@keyframes sd-catalog-santa-pass')).split('@keyframes sd-catalog-santa-float')[0]
   assert.match(crossing, /0%\s*\{\s*left: calc\(0px - var\(--santa-width\)\)/)
   assert.match(crossing, /100%\s*\{\s*left: 100%/)
   assert.doesNotMatch(crossing, /translateY|top:|bottom:/)
-  assert.match(css, /animation: sd-catalog-santa-pass 8s linear infinite/)
+  assert.match(css, /animation: sd-catalog-santa-pass 10s linear infinite, sd-catalog-santa-float 2\.2s ease-in-out infinite/)
+  assert.match(css, /\.sd-catalog-santa-lane\s*\{[^}]*width: 100cqw[^}]*margin-inline: calc\(\(100% - 100cqw\) \/ 2\)[^}]*margin-top:/)
+  assert.match(css, /@keyframes sd-catalog-santa-float\s*\{[\s\S]*?50% \{ transform: translateY\(-8px\); \}/)
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]*\.sd-catalog-welcome-santa\s*\{[^}]*left: calc\(100% - var\(--santa-width\) - 12px\)/)
   assert.match(css, /prefers-reduced-motion: reduce/)
   assert.doesNotMatch(css, /\.sd-catalog-grid[^{}]*img::(?:before|after)/)
