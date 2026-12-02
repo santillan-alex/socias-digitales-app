@@ -10,6 +10,8 @@ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Ar
 // Approved source-referenced square photos for exact immutable provider product/variant pairs only.
 // Prefer these for consistent public framing without altering the native private photo.
 const FOTOS_CATALOGO=[
+ // Exact inventory UPC 810131231149 confirmed on Five Below item 9120231's package barcode.
+ {productId:'prod_CoxsvFBRzl9uy',variantId:'plan_eVWaCMIfud4VE',path:'/catalogo/mujerblack/810131231149-complete-eye-essentials-fuente.webp'},
  {productId:'prod_eeuUeoVOKAiEu',variantId:'plan_j2uxnLCwK8EVd',path:'/catalogo/mujerblack/400289522215-bebe-black-refinada.webp'},
  {productId:'prod_aBT6k6SN3eUv0',variantId:'plan_p3IVuCCRLfNxb',path:'/catalogo/mujerblack/192877938255-mk-jet-set-marron-refinada.webp'},
  {productId:'prod_4wJZ6zC8BE7Kb',variantId:'plan_HJDEnjyiCyJSy',path:'/catalogo/mujerblack/400282769341-guess-rodney-refinada.webp'},
