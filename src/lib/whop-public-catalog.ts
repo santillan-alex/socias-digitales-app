@@ -32,7 +32,23 @@ const FOTOS_CATALOGO=[
  {productId:'prod_rVsmyNRwDoEGB',variantId:'plan_FJNb6bA4hPOmP',path:'/catalogo/mujerblack/400279010036-elan-tonal-refinada.webp'},
  {productId:'prod_Inw7bMVQV79sb',variantId:'plan_YeOprf1ceOYAO',path:'/catalogo/mujerblack/400275792554-kiara-black-refinada.webp'},
  {productId:'prod_TfeeKEW0dMt2z',variantId:'plan_QJjoyhXypFB4l',path:'/catalogo/mujerblack/400282596862-kinley-black-refinada.webp'},
- {productId:'prod_A4jXASr8YGrnr',variantId:'plan_ti9mVOlserYYd',path:'/catalogo/mujerblack/400280314390-mimi-white-refinada.webp'}
+ {productId:'prod_A4jXASr8YGrnr',variantId:'plan_ti9mVOlserYYd',path:'/catalogo/mujerblack/400280314390-mimi-white-refinada.webp'},
+ {productId:'prod_rZ53cccAeWhse',variantId:'plan_JKlODqykN19V6',path:'/catalogo/mujerblack/400280313829-emilia-black-refinada.webp'},
+ {productId:'prod_w8GwDT0TNTnbF',variantId:'plan_BEkoZqyaB3bvJ',path:'/catalogo/mujerblack/400280314468-joy-black-refinada.webp'},
+ {productId:'prod_U0XTBMAqMBNyi',variantId:'plan_oxWiH1lTwTmcW',path:'/catalogo/mujerblack/400280313072-kiara-basket-refinada.webp'},
+ {productId:'prod_s9UlGMBymBCQh',variantId:'plan_ONXcXJ7AYphj9',path:'/catalogo/mujerblack/400279009689-liv-white-refinada.webp'},
+ {productId:'prod_b3V8FGflPL75r',variantId:'plan_0D1ken1dKfWWJ',path:'/catalogo/mujerblack/400288083243-mckenna-bw-refinada.webp',preferida:true},
+ {productId:'prod_lVaSh7Oi8pbbx',variantId:'plan_l7Sg7FurftUyh',path:'/catalogo/mujerblack/400284138053-minka-refinada.webp'},
+ {productId:'prod_DsQkhThpAC4jn',variantId:'plan_fWa0HdjrnuSC5',path:'/catalogo/mujerblack/400282596411-kinley-white-refinada.webp',preferida:true},
+ {productId:'prod_2qX3BTAOx8iM0',variantId:'plan_HefoBoBB5mtbC',path:'/catalogo/mujerblack/211620224-minnie-crossbody-white-refinada.webp'},
+ {productId:'prod_IidUfriGH27p1',variantId:'plan_5ugTs8w042BUc',path:'/catalogo/mujerblack/667560377913-vs-camel-refinada.webp',preferida:true},
+ {productId:'prod_HJedBjXVpyWCn',variantId:'plan_wz7nclpQ8eLJY',path:'/catalogo/mujerblack/400284137100-wendy-refinada.webp'},
+ {productId:'prod_l5EIJmpfGN0AP',variantId:'plan_d2NzYxdsA4JJy',path:'/catalogo/mujerblack/400280314246-amelia-black-refinada.webp'},
+ {productId:'prod_UDitZMZ7NlIY9',variantId:'plan_dBRxhwZ678Hij',path:'/catalogo/mujerblack/400289826054-travel-grey-refinada.webp'},
+ {productId:'prod_CL6rUdW4g1QYR',variantId:'plan_pGxW7t75heNnV',path:'/catalogo/mujerblack/400284138169-ashlyn-refinada.webp'},
+ {productId:'prod_ebU8r3yVmGICD',variantId:'plan_0oKQaoGfGmvBx',path:'/catalogo/mujerblack/400280314062-bea-black-noir-refinada.webp'},
+ {productId:'prod_9tabL8v5V1VSB',variantId:'plan_6gRSd3sxnRNBd',path:'/catalogo/mujerblack/400284137933-bea-white-refinada.webp'},
+ {productId:'prod_tlyQ5DhBQDnES',variantId:'plan_rExrBvjb7q1GT',path:'/catalogo/mujerblack/400280312242-darby-black-refinada.webp'}
 ] as const
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
  const propia=FOTOS_CATALOGO.find(x=>x.productId===productId&&x.path===raw)
@@ -68,7 +84,7 @@ export function mirrorCategory(title:string):MirrorItem['categoria']{
 export function mirrorSnapshot(raw:unknown,now=Date.now()):{revision:number;ids:string[];publico:MirrorPublic}|null{
  if(!obj(raw)||raw.key!==WHOP_MIRROR_KEY||!mirrorRevision(raw.revision)||typeof raw.observed_at!=='string'||!Array.isArray(raw.items)||raw.items.length<1||raw.items.length>WHOP_MIRROR_MAX||!raw.items.every(privateRow)||!distinct(raw.items))return null
  const at=Date.parse(raw.observed_at);if(!Number.isFinite(at)||at>now+60000)return null
- const publico:MirrorPublic=now-at>WHOP_MIRROR_TTL?invalid():{estado:'lista',consultadoEn:raw.observed_at,productos:raw.items.map(x=>{const fotoUrl=x.fotoUrl??FOTOS_CATALOGO.find(f=>f.productId===x.productId&&f.variantId===x.variantId)?.path;return {id:x.productId,nombre:x.title,precioARS:x.priceARS,categoria:mirrorCategory(x.title),foto:fotoUrl?'disponible':'pendiente',...(fotoUrl?{fotoUrl}:{}),...(x.productoUrl?{productoUrl:x.productoUrl}:{})}})}
+ const publico:MirrorPublic=now-at>WHOP_MIRROR_TTL?invalid():{estado:'lista',consultadoEn:raw.observed_at,productos:raw.items.map(x=>{const local=FOTOS_CATALOGO.find(f=>f.productId===x.productId&&f.variantId===x.variantId);const fotoUrl=local&&'preferida'in local?local.path:x.fotoUrl??local?.path;return {id:x.productId,nombre:x.title,precioARS:x.priceARS,categoria:mirrorCategory(x.title),foto:fotoUrl?'disponible':'pendiente',...(fotoUrl?{fotoUrl}:{}),...(x.productoUrl?{productoUrl:x.productoUrl}:{})}})}
  return {revision:raw.revision,ids:raw.items.map(x=>x.productId),publico}
 }
 export function esMirrorPublico(x:unknown):x is MirrorPublic{

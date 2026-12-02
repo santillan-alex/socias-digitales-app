@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
+const source=fs.readFileSync(path.join(__dirname,'../src/components/reto-catalogo/WhopMirrorCards.tsx'),'utf8')
+test('gallery zoom is limited to the four individually visually reviewed landscape source URLs',()=>{
+ const reviewed=JSON.parse(source.match(/GALERIA_HORIZONTAL_REVISADA=new Set\((\[.*?\])\)/s)[1])
+ assert.deepEqual(reviewed,["https://assets-2-prod.whop.com/public/uploads/2026-12-02/cea4ce97-3f24-4922-b332-b7ac178ef93c/image.jpg","https://assets-2-prod.whop.com/public/uploads/2026-12-02/e2b8704f-1a60-48cc-82f1-6c9c8845545e/image.png","https://assets-2-prod.whop.com/public/uploads/2026-12-02/ef1a4a99-b695-4b9c-9c32-c6e426137ddb/image.jpg","https://assets-2-prod.whop.com/public/uploads/2026-12-02/28e7bff9-acf2-42ba-8033-a63139e1d704/image.png"])
+ assert.ok(source.includes("GALERIA_HORIZONTAL_REVISADA.has(url)?' scale-[1.4]':''"))
+ assert.ok(source.includes('object-contain'))
+ assert.doesNotMatch(source,/object-cover/)
+ assert.ok(source.includes('aspect-square'))
+ assert.ok(source.includes('overflow-hidden'))
+})
