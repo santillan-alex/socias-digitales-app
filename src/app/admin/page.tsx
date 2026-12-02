@@ -32,7 +32,7 @@ export default async function AdminPage() {
     supabase.from('perfiles').select('*').not('id', 'in', FILTRO_CUENTAS_PRUEBA).order('created_at', { ascending: false }),
     supabase.from('pagos').select('monto').or(`alumna_id.is.null,alumna_id.not.in.${FILTRO_CUENTAS_PRUEBA}`).gte('fecha', inicioMes).eq('estado', 'completado'),
     supabase.from('pagos').select('monto').or(`alumna_id.is.null,alumna_id.not.in.${FILTRO_CUENTAS_PRUEBA}`).eq('estado', 'completado'),
-    supabase.from('ventas_afiliadas').select('*').not('afiliada_id', 'in', FILTRO_CUENTAS_PRUEBA).gte('fecha', inicioMes),
+    supabase.from('ventas_afiliadas').select('comision').not('afiliada_id', 'in', FILTRO_CUENTAS_PRUEBA).gte('fecha', inicioMes),
   ]).catch(() => null)
   if (!lecturas || lecturas.some(lectura => lectura.error || !Array.isArray(lectura.data))) return <AdminRecovery />
   const [{ data: perfiles }, { data: pagosDelMes }, { data: todosLosPagos }, { data: ventasAfiliadas }] = lecturas
@@ -42,8 +42,25 @@ export default async function AdminPage() {
 
   // Only read requests for the students already returned to this verified admin.
   // A failure is unknown, never proof that a particular student has no request.
-  const solicitudesFarmasi = await leerSolicitudesFarmasi({ supabase, userId: user.id, admin: true }, alumnas.map(alumna => alumna.id))
-  const bandeja = await leerSolicitudesUnificadas({ supabase, user }, 'todas', 1, true)
+  const idsAlumnas = alumnas.map(alumna => alumna.id)
+  // Independent reads after authorization and the successful student snapshot.
+  // Keep the identity-directory failure distinct from unconfirmed accounts.
+  const leerIdentidades = async (): Promise<{ identidades: Map<string, IdentidadCuenta> | null; errorDirectorio: boolean }> => {
+    if (!idsAlumnas.length) return { identidades: null, errorDirectorio: false }
+    try {
+      if (!isAdminSupabaseConfigured()) throw new Error('directory_unavailable')
+      const identidades = await identidadesDeCuentas(createAdminClient(), idsAlumnas)
+      return { identidades, errorDirectorio: false }
+    } catch {
+      console.error('admin_student_directory_read_failed')
+      return { identidades: null, errorDirectorio: true }
+    }
+  }
+  const [solicitudesFarmasi, bandeja, { identidades, errorDirectorio }] = await Promise.all([
+    leerSolicitudesFarmasi({ supabase, userId: user.id, admin: true }, idsAlumnas),
+    leerSolicitudesUnificadas({ supabase, user }, 'todas', 1, true),
+    leerIdentidades(),
+  ])
   const stats = {
     fechaReferencia: hoy.getTime(),
     totalAlumnas: alumnas?.length ?? 0,
@@ -68,16 +85,6 @@ export default async function AdminPage() {
     ? Math.round((stats.activas / stats.totalAlumnas) * 100)
     : 0
 
-  // Solo cuentas presentes en la lista ya autorizada, sin administradoras ni
-  // pruebas. Una falla del directorio no convierte cuentas en no confirmadas.
-  let identidades: Map<string, IdentidadCuenta> | null = null
-  let errorDirectorio = false
-  if (alumnas.length) {
-    try {
-      if (!isAdminSupabaseConfigured()) throw new Error('directory_unavailable')
-      identidades = await identidadesDeCuentas(createAdminClient(), alumnas.map(alumna => alumna.id))
-    } catch { errorDirectorio = true; console.error('admin_student_directory_read_failed') }
-  }
   const alumnasConCuenta = alumnas.map(alumna => ({
     ...alumna,
     socias_farmaci_habilitada: typeof alumna.socias_farmaci_habilitada === 'boolean' ? alumna.socias_farmaci_habilitada : null,
