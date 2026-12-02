@@ -1,0 +1,73 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
+function load(f,deps={}){const m={exports:{}};const t=ts.transpileModule(read(f),{reportDiagnostics:true,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});assert.equal((t.diagnostics??[]).length,0);new Function('require','module','exports',t.outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
+const account=load('src/lib/whop-connection.ts'),photos=load('src/lib/whop-photo.ts'),catalog=load('src/lib/whop-public-catalog.ts',{'./whop-connection':account,'./whop-photo':photos})
+const reconcile=load('src/lib/whop-catalog-reconcile.ts',{'./whop-connection':account,'./whop-public-catalog':catalog})
+const orders=load('src/lib/whop-orders.ts',{'./whop-connection':account}),shipping=load('src/lib/envios-catalogo.ts'),manual=load('src/lib/mujerblack-manual-envios.ts',{'./envios-catalogo':shipping})
+const now=Date.parse('2026-12-02T05:00:00.000Z'),iso=new Date(now).toISOString(),old=new Date(now-60_000).toISOString(),future=new Date(now+3600_000).toISOString(),oldOld=new Date(now-180_000).toISOString()
+const inv=(productos,estado='lista')=>({estado,productos,cuenta:account.WHOP_EXPECTED_BUSINESS,consultadoEn:iso})
+const row=(id)=>({productoId:'prod_'+id,varianteId:'plan_'+id,titulo:'Producto '+id,precioARS:'100.00'})
+const selection={revision:4,desiredIds:['prod_A','prod_B']},expected={selectionRevision:4,snapshotRevision:7}
+test('catalog reconcile remains off unless explicitly configured and never adds unselected stock',()=>{
+ assert.equal(reconcile.reconciliacionCatalogoHabilitada({}),false)
+ const p=reconcile.planReconciliacionCatalogo(selection,7,expected,inv([row('A'),row('C')]),now)
+ assert.equal(p.estado,'propuesta');assert.deepEqual(p.desiredIds,['prod_A','prod_B']);assert.deepEqual(p.items.map(i=>i.productId),['prod_A']);assert.deepEqual(p.pendientes,['prod_B'])
+ assert.deepEqual(selection,{revision:4,desiredIds:['prod_A','prod_B']})
+})
+test('reconciliation needs both revisions and complete fresh verified inventory',()=>{
+ assert.equal(reconcile.planReconciliacionCatalogo(selection,8,expected,inv([row('A')]),now).estado,'conflicto')
+ assert.equal(reconcile.planReconciliacionCatalogo({...selection,revision:5},7,expected,inv([row('A')]),now).estado,'conflicto')
+ assert.equal(reconcile.planReconciliacionCatalogo(selection,7,expected,inv([row('A')],'incompleto'),now).estado,'sin_cambio')
+ assert.equal(reconcile.planReconciliacionCatalogo(selection,7,expected,{...inv([row('A')]),consultadoEn:oldOld},now).estado,'sin_cambio')
+})
+test('empty complete inventory retains desired pending and remains explicit compatibility blocker',()=>{
+ const p=reconcile.planReconciliacionCatalogo(selection,7,expected,inv([]),now)
+ assert.equal(p.estado,'propuesta');assert.equal(p.requiereSoporteVacio,true);assert.deepEqual(p.pendientes,selection.desiredIds);assert.deepEqual(p.items,[])
+ const restored=reconcile.planReconciliacionCatalogo(selection,7,expected,inv([row('B'),row('C'),row('A')]),now)
+ assert.equal(restored.estado,'propuesta');assert.deepEqual(restored.items.map(i=>i.productId),['prod_A','prod_B'])
+})
+test('duplicate inventory or ambiguous selected variant never produces partial publication plan',()=>{
+ assert.equal(reconcile.planReconciliacionCatalogo(selection,7,expected,inv([row('A'),row('A')]),now).estado,'sin_cambio')
+ assert.equal(reconcile.planReconciliacionCatalogo(selection,7,expected,inv([row('A'),{...row('B'),varianteId:'plan_A'}]),now).estado,'sin_cambio')
+})
+const money=(amount='100.00')=>({amount,currency:'ars',decimals:2})
+const raw={account_id:account.WHOP_EXPECTED_BUSINESS,id:'pay_A',status:'paid',substatus:'succeeded',paid_at:old,updated_at:old,line_items:[{id:'li_A',product_id:'prod_A',variant_id:'plan_A',label:'Producto ficticio',sku:'SKU001',quantity:1,subtotal:money(),discount_amount:null}],shipping_address:{name:'Fixture',line1:'Synthetic Street',city:'Ciudad',state:'Provincia',postal_code:'2000',country:'AR'},customer_phone:'000000',auto_refunded:false,refunded_amount:money('0.00'),amount_charged:money(),dispute_alerted_at:null,dispute_created_at:null,checkout_configuration_id:'ch_A',shipment_id:null}
+const physical=[{productId:'prod_A',variantId:'plan_A'}],observe=(p=raw,at=iso)=>manual.observarPedidoManual(orders.proyectarPedidoWhop(p,physical),at,now)
+const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0'),evidence='a'.repeat(64),cmd=(tipo,esperada,n,extra={})=>({tipo,esperada,actionId:id(n),evidenciaDigest:evidence,...extra})
+const q={importeCentavos:1000,destinoPostal:'2000',entrega:'domicilio',pesoGramos:1000,altoCm:15,anchoCm:30,largoCm:40,cotizadaAt:old,venceAt:future}
+const get=(r)=>{assert.equal(r.estado,'propuesta');return r.registro}
+test('manual registration disabled by default; only verified unblocked physical order can be observed; no recipient PII',()=>{
+ assert.equal(manual.registroManualEnviosHabilitado({}),false)
+ const o=observe();assert.equal(o.paymentId,'pay_A');assert.equal(o.destinationPostal,'2000');assert.doesNotMatch(JSON.stringify(o),/Synthetic|Fixture|000000|name|phone/)
+ assert.equal(observe({...raw,substatus:'refunded'}),null)
+ assert.equal(observe({...raw,shipping_address:null}),null)
+ assert.equal(observe({...raw,line_items:[{...raw.line_items[0],variant_id:'plan_Z'}]}),null)
+ assert.equal(observe(raw,oldOld),null)
+})
+test('verified local sequence requires exact current quote, separate freight evidence and existing tracking',()=>{
+ const o=observe(),initial=manual.iniciarRegistroManual(o,now),quote=cmd('cotizar',0,1,{cotizacion:q})
+ const r1=get(manual.planRegistroManual(initial,o,quote,now))
+ assert.equal(r1.estado,'cotizado');assert.equal(r1.quoteRevision,1)
+ assert.equal(manual.planRegistroManual(r1,o,quote,now).estado,'repetido')
+ assert.equal(manual.planRegistroManual(r1,o,{...quote,cotizacion:{...q,importeCentavos:1}},now).estado,'conflicto')
+ assert.equal(manual.planRegistroManual(r1,o,cmd('preparar',1,2,{quoteRevision:1}),now).estado,'requiere_revision')
+ assert.equal(manual.planRegistroManual(r1,o,cmd('confirmar_flete_manual',1,2,{quoteRevision:1,importeCentavos:999}),now).estado,'requiere_revision')
+ const r2=get(manual.planRegistroManual(r1,o,cmd('confirmar_flete_manual',1,2,{quoteRevision:1,importeCentavos:1000}),now))
+ const r3=get(manual.planRegistroManual(r2,o,cmd('preparar',2,3,{quoteRevision:1}),now))
+ const r4=get(manual.planRegistroManual(r3,o,cmd('despachar',3,4,{quoteRevision:1,tracking:'TRACK123'}),now))
+ assert.equal(manual.planRegistroManual(r4,o,cmd('entregar',4,5,{quoteRevision:1,tracking:'TRACK999'}),now).estado,'requiere_revision')
+ const r5=get(manual.planRegistroManual(r4,o,cmd('entregar',4,5,{quoteRevision:1,tracking:'TRACK123'}),now))
+ assert.equal(r5.estado,'entregado');assert.equal(r5.eventos.length,5);assert.equal(initial.revision,0)
+})
+test('stale admin revision and changed verified provider order stop without writing',()=>{
+ const o=observe(),r=manual.iniciarRegistroManual(o,now),r1=get(manual.planRegistroManual(r,o,cmd('cotizar',0,1,{cotizacion:q}),now))
+ assert.equal(manual.planRegistroManual(r1,o,cmd('cotizar',0,9,{cotizacion:q}),now).estado,'conflicto')
+ const changed=observe({...raw,updated_at:iso});assert.ok(changed)
+ assert.equal(manual.planRegistroManual(r1,changed,cmd('confirmar_flete_manual',1,2,{quoteRevision:1,importeCentavos:1000}),now).estado,'requiere_revision')
+})
+test('a renewed quote never reuses old revision and missing expiry cannot advance payment or preparation',()=>{
+ const o=observe(),r=manual.iniciarRegistroManual(o,now),r1=get(manual.planRegistroManual(r,o,cmd('cotizar',0,1,{cotizacion:{...q,venceAt:null}}),now))
+ assert.equal(manual.planRegistroManual(r1,o,cmd('confirmar_flete_manual',1,2,{quoteRevision:1,importeCentavos:1000}),now).estado,'requiere_revision')
+ const r2=get(manual.planRegistroManual(r1,o,cmd('cotizar',1,3,{cotizacion:q}),now))
+ assert.equal(r2.quoteRevision,2);assert.equal(manual.planRegistroManual(r2,o,cmd('confirmar_flete_manual',2,4,{quoteRevision:1,importeCentavos:1000}),now).estado,'requiere_revision')
+})
