@@ -20,7 +20,7 @@ async function auth(admin=false){
  if(admin)return user.email_confirmed_at&&p.data.rol==='admin'&&p.data.estado==='activa'?{status:200,id:user.id,elegible:true} as const:{status:403} as const
  if(p.data.rol==='admin')return {status:403} as const
  const [a,r,b]=await Promise.all([db.from('accesos_afiliadas').select('usuaria_id,habilitada').eq('usuaria_id',user.id).maybeSingle(),db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',user.id).maybeSingle(),db.from('bienvenida_perfiles').select('usuaria_id,completado_at').eq('usuaria_id',user.id).maybeSingle()])
- const elegible=Boolean(user.email&&user.email_confirmed_at&&!a.error&&!r.error&&!b.error&&(!a.data||a.data.usuaria_id===user.id)&&(!r.data||r.data.usuaria_id===user.id)&&b.data?.usuaria_id===user.id&&b.data.completado_at&&elegibleCatalogoPersonal(p.data,a.data?.habilitada===true,r.data?.estado==='aprobada'))
+ const elegible=Boolean(user.email&&user.email_confirmed_at&&!a.error&&!r.error&&!b.error&&(!a.data||a.data.usuaria_id===user.id)&&(!r.data||r.data.usuaria_id===user.id)&&b.data?.usuaria_id===user.id&&typeof b.data.completado_at==='string'&&Number.isFinite(Date.parse(b.data.completado_at))&&elegibleCatalogoPersonal(p.data,a.data?.habilitada===true,r.data?.estado==='aprobada'))
  return {status:200,id:user.id,elegible} as const
 }
 type DB=ReturnType<typeof createAdminClient>
@@ -49,7 +49,7 @@ export async function saveMyAffiliateClaim(raw:unknown):Promise<Result>{
  if(input.kind==='withdraw'&&!actual)return {status:404}
  if(actual?.state==='retirada'&&input.kind==='withdraw')return {status:200,claim:actual}
  if(actual&&actual.revision>=999999998)return {status:409}
- const evidence=input.kind==='submit'?parseClaimLink(input.url):actual
+ const evidence=input.kind==='submit'?parseClaimLink(input.url):{code:null,productSlug:null}
  if(!evidence)return {status:400}
  const next={claimed_code:evidence.code,claimed_product_slug:evidence.productSlug,state:input.kind==='submit'?'pendiente':'retirada',consent_version:1,reviewed_at:null,reviewed_by:null,submitted_at:new Date().toISOString(),revision:(actual?.revision??0)+1}
  const mutation=actual?await db.from('whop_affiliate_claims').update(next).eq('owner_id',a.id).eq('revision',actual.revision):await db.from('whop_affiliate_claims').insert({...next,owner_id:a.id,seller_id:WHOP_EXPECTED_BUSINESS})

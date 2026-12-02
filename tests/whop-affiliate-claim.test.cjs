@@ -35,7 +35,9 @@ test('student self-submission only after consent and eligibility; no provider ca
  }
  assert.equal(rules.claimCanPublishCheckout((await s.api.readMyAffiliateClaim()).claim),false)
  assert.equal((await s.api.saveMyAffiliateClaim(input)).status,409)
- assert.equal((await s.api.saveMyAffiliateClaim({kind:'withdraw',expected:1})).claim.state,'retirada')
+ const withdrawn=await s.api.saveMyAffiliateClaim({kind:'withdraw',expected:1});assert.deepEqual(withdrawn.claim,{code:null,productSlug:null,revision:2,state:'retirada'});assert.equal(s.row.claimed_code,null);assert.equal(s.row.claimed_product_slug,null)
+ assert.equal(rules.claimDto({...s.row,claimed_code:'unexpected'},owner),null)
+ assert.equal((await s.api.saveMyAffiliateClaim({...input,expected:2})).claim.state,'pendiente')
 })
 test('admin review bounded to exact pending revision; no client-claimed verified state',async()=>{
  const s=setup();await s.api.saveMyAffiliateClaim(input)

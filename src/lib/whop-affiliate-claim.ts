@@ -1,7 +1,7 @@
 import { WHOP_EXPECTED_BUSINESS } from './whop-connection'
 export const CONSENT_WHOP_LINK_VERSION=1
 export type ClaimState='pendiente'|'revisada'|'rechazada'|'retirada'
-export type AffiliateClaim={code:string;productSlug:string;revision:number;state:ClaimState}
+export type AffiliateClaim={code:string|null;productSlug:string|null;revision:number;state:ClaimState}
 export type ClaimInput={kind:'submit';url:string;consentVersion:1;expected:number|null}|{kind:'withdraw';expected:number}
 const obj=(x:unknown):x is Record<string,unknown>=>x!==null&&typeof x==='object'&&!Array.isArray(x)
 const keys=(x:Record<string,unknown>,s:string)=>Object.keys(x).sort().join(',')===s
@@ -28,7 +28,9 @@ export function parseClaimReview(raw:unknown):{expected:number;decision:'revisad
  return obj(raw)&&keys(raw,'decision,expected')&&rev(raw.expected)&&(raw.decision==='revisada'||raw.decision==='rechazada')?{expected:raw.expected,decision:raw.decision}:null
 }
 export function claimDto(row:unknown,ownerId:string):AffiliateClaim|null{
- if(!obj(row)||row.owner_id!==ownerId||row.seller_id!==WHOP_EXPECTED_BUSINESS||!code(row.claimed_code)||!slug(row.claimed_product_slug)||!rev(row.revision)||!['pendiente','revisada','rechazada','retirada'].includes(String(row.state))||row.consent_version!==1)return null
+ if(!obj(row)||row.owner_id!==ownerId||row.seller_id!==WHOP_EXPECTED_BUSINESS||!rev(row.revision)||!['pendiente','revisada','rechazada','retirada'].includes(String(row.state))||row.consent_version!==1)return null
+ if(row.state==='retirada')return row.claimed_code===null&&row.claimed_product_slug===null?{code:null,productSlug:null,revision:row.revision,state:'retirada'}:null
+ if(!code(row.claimed_code)||!slug(row.claimed_product_slug))return null
  return {code:row.claimed_code,productSlug:row.claimed_product_slug,revision:row.revision,state:row.state as ClaimState}
 }
 /** No user-submitted link or Flor review can authorize a purchase link. */
