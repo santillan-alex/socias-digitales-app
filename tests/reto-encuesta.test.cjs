@@ -109,13 +109,14 @@ test('enabled survey flags do not change nonpilot intake, writes or completion s
  await domain.solicitarReto(owner);assert.equal(calls.at(-1),'solicitar_reto_diciembre')
  const admin=fixture({admin:true,pilot:false});assert.equal((await admin.guardarVersionEncuestaReto({action:'crear',baseId:null})).status,200)
 })
-test('test account retains own reading but is excluded from admin totals and exports',async()=>{
- const qa=accounts.CUENTAS_PRUEBA_IDS[0]
- const own=fixture({user:{id:qa,email_confirmed_at:date},actual:rawResponse({usuaria_id:qa})})
+test('explicit test accounts retain own reading but are excluded from admin totals and exports',async()=>{
+ for(const qa of accounts.CUENTAS_PRUEBA_IDS){
+  const own=fixture({user:{id:qa,email_confirmed_at:date},actual:rawResponse({usuaria_id:qa})})
+  assert.equal((await own.leerMiEncuestaReto()).status,200)
+ }
  // own Auth/profile proof must agree; QA is excluded only from reports.
  assert.doesNotMatch(read('src/lib/reto-encuesta-server.ts').split('export async function leerAdminEncuestaReto')[0],/esCuentaPrueba\(/)
- assert.equal((await own.leerMiEncuestaReto()).status,200)
- const s=fixture({admin:true,rows:[rawResponse({usuaria_id:qa,perfiles:{nombre:'QA'}}),rawResponse({perfiles:{nombre:'Ana Ejemplo'}})]}),r=await s.leerAdminEncuestaReto()
+ const s=fixture({admin:true,rows:[...accounts.CUENTAS_PRUEBA_IDS.map(qa=>rawResponse({usuaria_id:qa,perfiles:{nombre:'QA'}})),rawResponse({perfiles:{nombre:'Ana Ejemplo'}})]}),r=await s.leerAdminEncuestaReto()
  assert.equal(r.status,200);assert.equal(r.filas.length,1);assert.equal(r.filas[0].usuariaId,owner);assert.ok(s.calls.some(c=>c[0]==='exclude'&&c[2]==='usuaria_id'))
 })
 test('admin version publication is separate, CAS protected and never rewrites started response versions',async()=>{

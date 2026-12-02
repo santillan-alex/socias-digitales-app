@@ -4,6 +4,7 @@ const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
 function load(p,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
 const ownerId='11111111-1111-4111-8111-111111111111',sessionId='22222222-2222-4222-8222-222222222222',whopId='user_ownership',clientId='app_fixture',origin='https://app.sociasdigitales.com',callback=origin+'/api/whop/callback'
 const env={VERCEL_ENV:'production',SOCIAS_WHOP_OAUTH_ENABLED:'true',WHOP_OAUTH_CLIENT_ID:clientId,WHOP_OAUTH_CLIENT_SECRET:'synthetic-confidential-key',WHOP_OAUTH_REDIRECT_URI:callback}
+const experience=load('src/lib/reto-experience.ts',{'server-only':{}})
 const digest=v=>crypto.createHash('sha256').update(v).digest('hex')
 function fixture(options={}){
  const data={state:null,identity:null,lastState:null,providerCalls:[],writes:[],authReads:0},setting={owner:ownerId,session:sessionId,active:true,cohort:'aprobada',...options}
@@ -22,7 +23,7 @@ function fixture(options={}){
  }
  const admin={from:query,rpc:async(name,args)=>{assert.equal(name,'whop_oauth_session_is_active');assert.deepEqual(args,{p_owner:setting.owner,p_session:setting.session});return {data:setting.active,error:null}}}
  const session={auth:{getUser:async()=>{data.authReads++;return {data:{user:setting.noSession?null:{id:setting.owner,is_anonymous:setting.anonymous??false,email_confirmed_at:setting.unconfirmed?null:'2026-01-01T00:00:00Z'}},error:setting.authError??null}},getClaims:async()=>({data:{claims:{sub:setting.claimOwner??setting.owner,session_id:setting.session}},error:setting.claimError??null})}}
- const deps={'./reto-experience':{retoExperienciaNuevaPara:()=>!setting.nonPilot},'./reto-encuesta-access':{encuestaRetoPara:()=>!setting.surveyUnavailable},'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>session},'./supabase/admin':{createAdminClient:()=>admin},'./reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado:setting.cohort,usuariaId:setting.cohortOwner??setting.owner})}}
+ const deps={'./reto-experience':{...experience,retoExperienciaNuevaPara:()=>!setting.nonPilot},'./reto-encuesta-access':{encuestaRetoPara:()=>!setting.surveyUnavailable},'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>session},'./supabase/admin':{createAdminClient:()=>admin},'./reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado:setting.cohort,usuariaId:setting.cohortOwner??setting.owner})}}
  const api=load('src/lib/whop-oauth-server.ts',deps)
  const transport=async(raw,request)=>{
   const url=new URL(raw);data.providerCalls.push({url,request});assert.equal(url.origin,'https://api.whop.com');assert.equal(request.redirect,'error');assert.equal(request.cache,'no-store')
@@ -42,7 +43,7 @@ function fixture(options={}){
  return {api,data,setting,transport,start,callbackRequest}
 }
 async function processConfig(fn,extra={}){
- const configured={...env,SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID:undefined,...extra},old={}
+ const configured={...env,SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID:undefined,SOCIAS_WHOP_OAUTH_PILOT_OWNER_IDS:undefined,...extra},old={}
  for(const [k,v] of Object.entries(configured)){old[k]=process.env[k];if(v===undefined)delete process.env[k];else process.env[k]=v}
  try{return await fn()}finally{for(const [k,v] of Object.entries(old)){if(v===undefined)delete process.env[k];else process.env[k]=v}}
 }
@@ -79,6 +80,25 @@ test('optional owner pilot gates start, reader and callback without changing the
  await processConfig(async()=>assert.deepEqual(await f.api.leerMiIdentidadWhopVerificada(),{ownerId,userId:whopId}),{SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID:ownerId})
  await processConfig(async()=>assert.equal(await f.api.leerMiIdentidadWhopVerificada(),null),{SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID:otherPilot.SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID})
  assert.equal(f.data.identity.whop_user_id,whopId,'Pilot masking does not erase ownership or alter affiliation')
+})
+test('explicit OAuth allowlist works for both owners and fails closed before any provider call',async()=>{
+ const second='33333333-3333-4333-8333-333333333333',third='44444444-4444-4444-8444-444444444444'
+ const flags={...env,SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID:ownerId,SOCIAS_WHOP_OAUTH_PILOT_OWNER_IDS:`${ownerId},${second}`}
+ for(const id of [ownerId,second]){
+  const f=fixture({owner:id,cohort:'pendiente'}),start=await f.api.iniciarConexionWhop(flags)
+  assert.equal(start.status,303);assert.equal(f.data.state.owner_id,id);assert.equal(await f.api.whopOAuthDisponibleParaMi(flags),true)
+  const state=new URL(start.url).searchParams.get('state')
+  const restricted={...flags,SOCIAS_WHOP_OAUTH_PILOT_OWNER_IDS:ownerId,SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID:second}
+  assert.equal((await f.api.completarConexionWhop(f.callbackRequest(state),restricted,f.transport)).status,401)
+  assert.equal(f.data.providerCalls.length,0);assert.ok(f.data.state)
+  assert.equal((await f.api.completarConexionWhop(f.callbackRequest(state),flags,f.transport)).status,303)
+  await processConfig(async()=>assert.deepEqual(await f.api.leerMiIdentidadWhopVerificada(),{ownerId:id,userId:whopId}),flags)
+  assert.equal(f.setting.cohort,'pendiente')
+ }
+ for(const [id,list] of [[third,`${ownerId},${second}`],[ownerId,''],[ownerId,`${ownerId},`],[ownerId,`${ownerId},${ownerId}`],[ownerId,second],[ownerId,`${ownerId},invalid`]]){
+  const f=fixture({owner:id}),config={...flags,SOCIAS_WHOP_OAUTH_PILOT_OWNER_IDS:list}
+  assert.equal((await f.api.iniciarConexionWhop(config)).status,401);assert.equal(await f.api.whopOAuthDisponibleParaMi(config),false);assert.equal(f.data.writes.length,0)
+ }
 })
 test('callback consumes state exactly once, obtains exact Whop identity through server reads and persists no tokens or email',async()=>{
  const f=fixture(),state=await f.start(),r=await f.api.completarConexionWhop(f.callbackRequest(state),env,f.transport)

@@ -35,7 +35,12 @@ test('a cohort permission never stands in for a real reviewed Whop binding',asyn
  assert.deepEqual(await fixture({dbError:true}).m.leerMiAfiliacionReto(),{estado:'error'})
  assert.deepEqual(await fixture({throwProvider:true}).m.leerMiAfiliacionReto(),{estado:'error'})
  for(const opts of [{noIdentity:true},{foreignIdentity:true},{wrongWhopIdentity:true}]){const f=fixture(opts);assert.deepEqual(await f.m.leerMiAfiliacionReto(),{estado:'pendiente'});assert.equal(f.calls,0)}
- assert.deepEqual(await fixture({test:true,testAllowed:true,noIdentity:true}).m.leerMiAfiliacionReto(),{estado:'verificada'})
+})
+test('a commercial QA account must complete the same verified OAuth flow in the new Reto',async()=>{
+ const valid=fixture({test:true,testAllowed:true});assert.deepEqual(await valid.m.leerMiAfiliacionReto(),{estado:'verificada'});assert.equal(valid.calls,1)
+ for(const opts of [{noIdentity:true},{foreignIdentity:true},{wrongWhopIdentity:true},{identityRevoked:true}]){
+  const f=fixture({test:true,testAllowed:true,...opts});assert.deepEqual(await f.m.leerMiAfiliacionReto(),{estado:'pendiente'});assert.equal(f.calls,opts.identityRevoked?1:0)
+ }
 })
 test('live provider proof is followed by same-owner, cohort and revision rechecks',async()=>{
  const ok=fixture();assert.deepEqual(await ok.m.leerMiAfiliacionReto(),{estado:'verificada'});assert.equal(ok.calls,1);assert.equal(ok.reads,2)

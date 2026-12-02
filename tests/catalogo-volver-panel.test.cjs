@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -10,7 +11,7 @@ function load(file, deps) {
   new Function('require', 'module', 'exports', code)(name => Object.hasOwn(deps, name) ? deps[name] : require(name), m, m.exports)
   return m.exports
 }
-const catalog = load('src/lib/catalogo-personal.ts', { './reto-catalogo': {} })
+const catalog = load('src/lib/catalogo-personal.ts', { './reto-catalogo': {}, './test-accounts': load('src/lib/test-accounts.ts', {}) })
 function harness(session) {
   let reads = 0
   const { GET } = load('src/app/api/catalogo/volver-panel/route.ts', {

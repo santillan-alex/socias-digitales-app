@@ -46,7 +46,7 @@ export default function ConfirmarPage() {
     <section className="w-full max-w-md text-center">
       <Image src="/academy-stacked-color.png" alt="Socias Digitales Academy" width={280} height={180} priority className="mx-auto mb-8 h-auto w-48" />
       <h1 className="font-serif text-4xl">Confirmá tu cuenta</h1>
-      <p className="mt-4 text-sm text-[#655B56]">{esReto ? 'Confirmá tu email y completá la encuesta habitual. Flor revisará tu inscripción al Reto Diciembre antes de habilitar las clases.' : esFarmasi ? 'Confirmá tu email para completar tu inscripción a Socias Farmasi. Flor revisará tu solicitud antes de habilitar las clases.' : 'Un último paso para verificar tu email.'}</p>
+      <p className="mt-4 text-sm text-[#655B56]">{esReto ? 'Confirmá tu correo y completá los pasos de inscripción al Reto Diciembre desde la plataforma.' : esFarmasi ? 'Confirmá tu email para completar tu inscripción a Socias Farmasi. Flor revisará tu solicitud antes de habilitar las clases.' : 'Un último paso para verificar tu email.'}</p>
       {error && <p role="alert" className="mt-5 text-sm text-[#B01B30]">{error}</p>}
       <button onClick={confirmar} disabled={loading} className="mt-7 w-full rounded-xl bg-[#294A38] px-6 py-4 font-semibold text-white disabled:opacity-60">{loading ? 'Confirmando…' : esFarmasi ? 'Confirmar inscripción Farmasi' : 'Confirmar mi cuenta'}</button>
       <a href={esReto?DESTINO_INGRESO_RETO_DICIEMBRE:esFarmasi ? DESTINO_INGRESO_FARMASI : '/login'} className="mt-5 block text-sm text-[#294A38] underline">Ya confirmé: ingresar</a>

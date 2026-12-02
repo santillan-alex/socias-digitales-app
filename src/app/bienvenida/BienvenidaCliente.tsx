@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { OCUPACIONES, INGRESOS, PASOS_PERFIL, pasosVisibles, normalizarRespuestaBienvenida, normalizarNombre, type RespuestasPerfil, type ValorPerfil } from '@/lib/perfil-preguntas'
+import { RUTA_AULA_FARMASI, RUTA_REGISTRO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 import ArrowIcon from '@/components/ArrowIcon'
 
 export default function BienvenidaCliente({userId,datosIniciales,pasoInicial,destino = '/inicio'}: {userId:string;datosIniciales:RespuestasPerfil;pasoInicial:number;destino?:string}) {
@@ -54,6 +55,7 @@ export default function BienvenidaCliente({userId,datosIniciales,pasoInicial,des
     try {
       const res=await fetch('/api/cuenta/bienvenida',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({campo,valor:respuesta,eleccion_explicita:eleccionExplicita}),keepalive:true,signal:controlador.signal})
       const body=await res.json()
+      if(res.status===409 && body.completado===true && ['/inicio',RUTA_AULA_FARMASI,RUTA_REGISTRO_RETO_DICIEMBRE].includes(destino)) {window.location.assign(destino);return}
       if(!res.ok) throw new Error(body.error || 'No pudimos guardar.')
       if(ultimo && body.completado) {window.location.assign(destino);return}
       if(ultimo) throw new Error('Todavía faltan respuestas por guardar. Volvé a intentar.')
