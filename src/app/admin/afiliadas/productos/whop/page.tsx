@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { affiliateClaimsEnabled } from '@/lib/whop-affiliate-claim-server'
 import {catalogoPersonalAdminHabilitado} from '@/lib/catalogo-personal-server'
 import { redirect } from 'next/navigation'
 import { autorizarChequeoWhop } from '@/lib/whop-connection-server'
@@ -15,6 +16,7 @@ export default async function WhopConexionPage(){
  return <main className="mx-auto max-w-3xl px-5 py-8 sm:px-8"><p className="text-xs uppercase tracking-[.14em] text-[#746A64]">Afiliadas · Productos</p><h1 className="mt-2 font-serif text-4xl">Conexión con Whop</h1>
   {auth.status===200?<WhopConexion/>:<p role="alert" className="mt-5 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5 text-sm">No pudimos comprobar tu acceso. Actualizá la página.</p>}
   {auth.status===200&&inventarioWhopHabilitado()&&<WhopInventario espejo={espejoWhopHabilitado()}/>}
+  {auth.status===200&&affiliateClaimsEnabled()&&<Link href="/admin/whop-afiliaciones" prefetch={false} className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-[#294A38] underline">Revisar solicitudes de afiliación de alumnas →</Link>}
   {catalogoPersonalAdminHabilitado()&&<Link href="/admin/catalogos-personales" className="mt-5 block text-sm font-medium text-[#294A38] underline">Estado de catálogos personales y envíos</Link>}
   <Link href="/admin/afiliadas/productos" className="mt-5 inline-flex min-h-11 items-center text-sm font-medium text-[#294A38] underline">Volver a productos</Link>
  </main>
