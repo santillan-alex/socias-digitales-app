@@ -1,5 +1,6 @@
 import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {whopFotoPublica} from './whop-photo'
+import {fotoSociasPathValida} from './whop-photo-fallback'
 import type {InventoryRow,InventoryResult} from './whop-inventory'
 export const WHOP_MIRROR_KEY='mujerblack'
 export const WHOP_MIRROR_MAX=60
@@ -7,7 +8,7 @@ export const WHOP_MIRROR_TTL=48*60*60*1000
 const PROD=/^prod_[A-Za-z0-9]{1,80}$/,PLAN=/^plan_[A-Za-z0-9]{1,80}$/,PRICE=/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0{0,4})?$/
 const textSafe=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s.length<=160&&s.trim()===s&&!/[\u0000-\u001f\u007f-\u009f]/.test(s)
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
-export type MirrorItem={id:string;nombre:string;precioARS:string;categoria:'carteras'|'maquillaje'|'otras';foto:'pendiente'|'disponible';fotoUrl?:string;productoUrl?:string}
+export type MirrorItem={id:string;nombre:string;precioARS:string;categoria:'carteras'|'maquillaje'|'otras';foto:'pendiente'|'disponible';fotoUrl?:string;fotoSociasUrl?:string;productoUrl?:string}
 export type MirrorPrivate={productId:string;variantId:string;title:string;priceARS:string;fotoUrl?:string;productoUrl?:string}
 export type MirrorPublic={estado:'lista';productos:MirrorItem[];consultadoEn:string|null}|{estado:'error';productos:[];consultadoEn:null}
 export const EMPTY_MIRROR:MirrorPublic={estado:'lista',productos:[],consultadoEn:null}
@@ -44,6 +45,6 @@ export function esMirrorPublico(x:unknown):x is MirrorPublic{
  if(!obj(x)||Object.keys(x).sort().join(',')!=='consultadoEn,estado,productos'||!Array.isArray(x.productos)||x.productos.length>WHOP_MIRROR_MAX)return false
  if(x.estado==='error')return x.consultadoEn===null&&!x.productos.length
  if(x.estado!=='lista'||(x.consultadoEn===null?x.productos.length!==0:typeof x.consultadoEn!=='string'||!Number.isFinite(Date.parse(x.consultadoEn))))return false
- return x.productos.every(p=>obj(p)&&Object.keys(p).every(k=>['categoria','foto','id','nombre','precioARS','fotoUrl','productoUrl'].includes(k))&&(p.productoUrl===undefined||enlaceProductoWhop(p.productoUrl))&&mirrorId(p.id)&&textSafe(p.nombre)&&validPrice(p.precioARS)&&['carteras','maquillaje','otras'].includes(String(p.categoria))&&(p.foto==='pendiente'&&p.fotoUrl===undefined||p.foto==='disponible'&&typeof p.fotoUrl==='string'&&whopFotoPublica(p.fotoUrl,undefined,p.id)===p.fotoUrl))&&new Set(x.productos.map(p=>p.id)).size===x.productos.length
+ return x.productos.every(p=>obj(p)&&Object.keys(p).every(k=>['categoria','foto','id','nombre','precioARS','fotoUrl','fotoSociasUrl','productoUrl'].includes(k))&&(p.productoUrl===undefined||enlaceProductoWhop(p.productoUrl))&&mirrorId(p.id)&&textSafe(p.nombre)&&validPrice(p.precioARS)&&['carteras','maquillaje','otras'].includes(String(p.categoria))&&(p.fotoUrl===undefined||typeof p.fotoUrl==='string'&&whopFotoPublica(p.fotoUrl,undefined,p.id)===p.fotoUrl)&&(p.fotoSociasUrl===undefined||fotoSociasPathValida(p.fotoSociasUrl,p.id))&&(p.foto==='pendiente'&&p.fotoUrl===undefined&&p.fotoSociasUrl===undefined||p.foto==='disponible'&&(p.fotoUrl!==undefined||p.fotoSociasUrl!==undefined)))&&new Set(x.productos.map(p=>p.id)).size===x.productos.length
 }
 export const formatearARS=(n:string)=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2,minimumFractionDigits:0}).format(Number(n))

@@ -1,5 +1,6 @@
 import 'server-only'
 import {createAdminClient} from './supabase/admin'
+import {agregarFotosSocias} from './whop-photo-fallback-server'
 import {leerInventarioWhop} from './whop-inventory-server'
 import {EMPTY_MIRROR,WHOP_MIRROR_KEY,mirrorSelection,mirrorSnapshot,parseMirrorSelection,type MirrorPublic} from './whop-public-catalog'
 const campos='key,revision,observed_at,items'
@@ -10,11 +11,11 @@ async function vigente(db= createAdminClient()){
  if(r.error)throw Error()
  if(!r.data)return null
  const p=mirrorSnapshot(r.data);if(!p)throw Error()
- return p
+ return {...p,rawItems:r.data.items}
 }
 export async function leerEspejoWhopPublico():Promise<MirrorPublic>{
  if(!espejoWhopHabilitado())return EMPTY_MIRROR
- try{return (await vigente())?.publico??EMPTY_MIRROR}catch{return errorPublico}
+ try{const p=await vigente();return p?await agregarFotosSocias(p.publico,p.rawItems):EMPTY_MIRROR}catch{return errorPublico}
 }
 export async function leerEstadoEspejoWhop(){
  if(!espejoWhopHabilitado())return {status:404}

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
 function load(file,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
-const photo=load('src/lib/whop-photo.ts'),account=load('src/lib/whop-connection.ts'),domain=load('src/lib/whop-public-catalog.ts',{'./whop-connection':account,'./whop-photo':photo}),id=account.WHOP_EXPECTED_BUSINESS
+const photo=load('src/lib/whop-photo.ts'),account=load('src/lib/whop-connection.ts'),fallback=load('src/lib/whop-photo-fallback.ts',{'./whop-connection':account}),domain=load('src/lib/whop-public-catalog.ts',{'./whop-connection':account,'./whop-photo':photo,'./whop-photo-fallback':fallback}),id=account.WHOP_EXPECTED_BUSINESS
 const product=(n)=>({productoId:'prod_fixture'+n,titulo:n===1?'Cartera de prueba':'Labial de prueba',varianteId:'plan_fixture'+n,precioARS:'504000.00',foto:'faltante'})
 const now=new Date().toISOString(),inventory={estado:'lista',productos:[product(1),product(2),{...product(3),varianteId:null,precioARS:null}],cuenta:id,consultadoEn:now}
 const sel={revision:null,ids:['prod_fixture1','prod_fixture2'],confirmado:true}
@@ -34,7 +34,7 @@ function fakeDb(initial=null){
 }
 test('gate, complete provider read, atomic compare-and-set, independent public read, no provider on public page',async()=>{
  const f=fakeDb();let calls=0,state=inventory
- const server=load('src/lib/whop-public-catalog-server.ts',{'server-only':{},'./supabase/admin':{createAdminClient:()=>f.db},'./whop-inventory-server':{leerInventarioWhop:async()=>{calls++;return state}},'./whop-public-catalog':domain})
+ const server=load('src/lib/whop-public-catalog-server.ts',{'server-only':{},'./supabase/admin':{createAdminClient:()=>f.db},'./whop-inventory-server':{leerInventarioWhop:async()=>{calls++;return state}},'./whop-public-catalog':domain,'./whop-photo-fallback-server':{agregarFotosSocias:async x=>x}})
  const before=process.env.SOCIAS_WHOP_ESPEJO_HABILITADO
  try{delete process.env.SOCIAS_WHOP_ESPEJO_HABILITADO;assert.equal((await server.publicarEspejoWhop(sel)).status,404);assert.deepEqual(await server.leerEspejoWhopPublico(),domain.EMPTY_MIRROR);assert.equal(calls,0);assert.equal(f.counts().readCount,0)
  process.env.SOCIAS_WHOP_ESPEJO_HABILITADO='true'
@@ -56,7 +56,7 @@ test('admin-only route, same-origin explicit confirmation; no buyer mutation, SQ
 })
 test('public card renders real price and photo pending without checkout or commission claims',()=>{
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
- const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo,'@/lib/whop-photo-fallback':fallback}).default
  const {publico}=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items:domain.mirrorSelection(inventory,sel.ids)})
  const html=render(React.createElement(cards,{productos:publico.productos}))
  assert.match(html,/504.000/);assert.match(html,/Foto pendiente/);assert.doesNotMatch(html,/Comprar|href=|plan_fixture|data-whop-affiliate/)
@@ -70,7 +70,7 @@ test('actual public gallery reference round-trips, old snapshots remain compatib
  const {publico}=domain.mirrorSnapshot({key:'mujerblack',revision:2,observed_at:now,items})
  assert.ok(domain.esMirrorPublico(publico));assert.equal(publico.productos[0].foto,'disponible');assert.equal(publico.productos[1].foto,'pendiente')
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
- const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo,'@/lib/whop-photo-fallback':fallback}).default
  const html=render(React.createElement(cards,{productos:publico.productos}));assert.match(html,/verified-photo.jpg/);assert.match(html,/referrerPolicy="no-referrer"/);assert.match(html,/Foto pendiente/)
  for(const bad of [null,'https://img-v2-prod.whop.com/img?secret=123','https://example.invalid/image.png']){
   assert.equal(domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items:[{...items[0],fotoUrl:bad}]}),null)
@@ -99,7 +99,7 @@ test('general catalog may link exact provider product slug, personal catalog can
  const mirror=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items}).publico
  assert.equal(mirror.productos[0].productoUrl,url);assert.ok(domain.esMirrorPublico(mirror))
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
- const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo,'@/lib/whop-photo-fallback':fallback}).default
  assert.ok(render(React.createElement(cards,{productos:mirror.productos,comprasGenerales:true})).includes('href="'+url+'"'))
  assert.doesNotMatch(render(React.createElement(cards,{productos:mirror.productos})),/href=|Comprar|comprar/)
  const {leerMuestraConEspejo}=load('src/lib/catalogo-personal-espejo.ts',{'./whop-public-catalog':domain})
