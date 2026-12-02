@@ -13,6 +13,8 @@ import {verificarAfiliacionWhop} from './whop-single-affiliate-provider'
 import {internalPilotForOwner,validateInternalPilotReference} from './whop-single-affiliate-internal'
 const schema=()=>process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY==='true'
 export const singleCodeEnabled=()=>schema()&&muestraPersonalHabilitada()&&process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED==='true'
+export function singleCodePilotOwner(env:Record<string,string|undefined>=process.env):string|null{const id=env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID;return env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED==='true'&&idReto(id)&&!esCuentaPrueba(id)?id:null}
+export function singleCodeOwnerEnabled(id:string){return singleCodeEnabled()&&singleCodePilotOwner()===id}
 type DB=ReturnType<typeof createAdminClient>
 const table='whop_single_affiliate_connections',fields='owner_id,seller_id,code,reference,affiliate_id,whop_user_id,showcase_revision,consent_version,state,revision'
 async function own(){const db=await createClient(),r=await db.auth.getUser(),u=r.data.user;if(r.error||!u||u.is_anonymous||!idReto(u.id)||esCuentaPrueba(u.id))return null;const m=await leerMiMuestra();return {id:u.id,eligible:!!(u.email&&u.email_confirmed_at&&m.elegible&&m.muestra?.publica),muestra:m.muestra}}
@@ -27,17 +29,17 @@ async function permiteReferencia(db:DB,id:string,reference:string,code:string){
 }
 export async function leerMiPilotoWhop(){
  if(!singleCodeEnabled())return null
- try{const a=await own();if(!a?.eligible||!a.muestra?.publica)return null;const r=await record(createAdminClient(),a.id);if(r?.state!=='revisada'||!r.reference||!r.binding||r.showcaseRevision!==a.muestra.revision)return null
+ try{const a=await own();if(!a?.eligible||!a.muestra?.publica||!singleCodeOwnerEnabled(a.id))return null;const r=await record(createAdminClient(),a.id);if(r?.state!=='revisada'||!r.reference||!r.binding||r.showcaseRevision!==a.muestra.revision)return null
  const binding=await verificarAfiliacionWhop(r.reference.code);if(!binding||JSON.stringify(binding)!==JSON.stringify(r.binding))return null
  const assets=internalPilotForOwner(a.id,r.reference.code);if(!assets)return null
  const [again,ownerAgain]=await Promise.all([record(createAdminClient(),a.id),own()]);return ownerAgain?.id===a.id&&ownerAgain.eligible&&ownerAgain.muestra?.revision===r.showcaseRevision&&again?.revision===r.revision&&again.state==='revisada'?assets:null
  }catch{return null}
 }
 const result=(status:number,record?:SingleCodeRecord|null)=>({status,record})
-export async function leerMiCodigoWhop(){if(!schema())return {status:200,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};try{const a=await own();if(!a)return {status:401,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};const db=createAdminClient(),r=await record(db,a.id),enabled=singleCodeEnabled();return {status:200,enabled,eligible:a.eligible,record:r,products:[],pilotAvailable:!!(enabled&&a.eligible&&r?.state==='revisada'&&r.binding&&internalPilotForOwner(a.id,r.binding.code))}}catch{return {status:503,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false}}}
+export async function leerMiCodigoWhop(){if(!schema())return {status:200,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};try{const a=await own();if(!a)return {status:401,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};const db=createAdminClient(),r=await record(db,a.id),enabled=singleCodeOwnerEnabled(a.id);return {status:200,enabled,eligible:a.eligible,record:r,products:[],pilotAvailable:!!(enabled&&a.eligible&&r?.state==='revisada'&&r.binding&&internalPilotForOwner(a.id,r.binding.code))}}catch{return {status:503,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false}}}
 export async function guardarMiCodigoWhop(raw:unknown){
  const e=parseSingleCodeInput(raw);if(!e)return result(400);if(!schema())return result(403)
- try{const a=await own();if(!a)return result(401);if(e.action==='submit'&&(!singleCodeEnabled()||!a.eligible||!a.muestra?.publica))return result(403)
+ try{const a=await own();if(!a)return result(401);if(e.action==='submit'&&(!singleCodeOwnerEnabled(a.id)||!a.eligible||!a.muestra?.publica))return result(403)
  const db=createAdminClient(),actual=await record(db,a.id);if((actual?.revision??null)!==e.expected||actual&&actual.revision>=999999998)return result(409)
  if(e.action==='withdraw'&&!actual)return result(404);if(e.action==='withdraw'&&actual?.state==='retirada')return result(200,actual)
  const ref=e.action==='submit'?parseSingleReference(e.reference):null;if(e.action==='submit'&&(!ref||!await permiteReferencia(db,a.id,ref.reference,ref.code)))return result(422)
@@ -46,8 +48,8 @@ export async function guardarMiCodigoWhop(raw:unknown){
  if(r.error)return result(r.error.code==='23505'?409:503);const saved=await record(db,a.id);return saved?.revision===n.revision&&saved.state===n.state&&JSON.stringify(saved.reference)===JSON.stringify(ref)&&saved.binding===null?result(200,saved):result(409)
  }catch{return result(503)}
 }
-export async function leerCodigosWhopAdmin(){if(!singleCodeEnabled())return {status:403,rows:[]};try{if(!await admin())return {status:403,rows:[]};const db=createAdminClient(),r=await db.from(table).select(fields).eq('state','pendiente').order('submitted_at').limit(101);if(r.error||!Array.isArray(r.data))return {status:503,rows:[]};const rows=await Promise.all(r.data.slice(0,100).map(async x=>{const d=singleCodeDto(x,x.owner_id);if(!d||d.state!=='pendiente')throw Error();return {...d,alias:(await ownerAlias(db,d.ownerId))?.alias??null}}));return {status:200,rows,limited:r.data.length>100}}catch{return {status:503,rows:[]}}}
-export async function revisarCodigoWhop(raw:unknown){const e=singleCodeReviewInput(raw);if(!e)return result(400);if(!singleCodeEnabled())return result(403);try{const actor=await admin();if(!actor)return result(403);const db=createAdminClient(),actual=await record(db,e.ownerId);if(!actual)return result(404);if(actual.state!=='pendiente'||!actual.reference||actual.revision!==e.expected||actual.revision>=999999998)return result(409)
+export async function leerCodigosWhopAdmin(){const owner=singleCodePilotOwner();if(!singleCodeEnabled()||!owner)return {status:403,rows:[]};try{if(!await admin())return {status:403,rows:[]};const db=createAdminClient(),r=await db.from(table).select(fields).eq('state','pendiente').eq('owner_id',owner).order('submitted_at').limit(101);if(r.error||!Array.isArray(r.data))return {status:503,rows:[]};const rows=await Promise.all(r.data.slice(0,100).map(async x=>{const d=singleCodeDto(x,x.owner_id);if(!d||d.ownerId!==owner||d.state!=='pendiente')throw Error();return {...d,alias:(await ownerAlias(db,d.ownerId))?.alias??null}}));return {status:200,rows,limited:r.data.length>100}}catch{return {status:503,rows:[]}}}
+export async function revisarCodigoWhop(raw:unknown){const e=singleCodeReviewInput(raw);if(!e)return result(400);if(!singleCodeOwnerEnabled(e.ownerId))return result(403);try{const actor=await admin();if(!actor)return result(403);const db=createAdminClient(),actual=await record(db,e.ownerId);if(!actual)return result(404);if(actual.state!=='pendiente'||!actual.reference||actual.revision!==e.expected||actual.revision>=999999998)return result(409)
  if(e.decision==='revisada'){const a=await ownerAlias(db,e.ownerId);if(!a||a.revision!==actual.showcaseRevision||!await leerMuestraPersonalPublica(a.alias))return result(422);if(!await permiteReferencia(db,e.ownerId,actual.reference.reference,actual.reference.code))return result(422)}
  const binding=e.decision==='revisada'?await verificarAfiliacionWhop(actual.reference.code):null
  if(e.decision==='revisada'&&!binding)return result(422)
