@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import ProximaClase from './ProximaClase'
+import RetoDashboardCard from './RetoDashboardCard'
 import ArrowIcon from '@/components/ArrowIcon'
 import StudentShellFrame from '@/components/StudentShellFrame'
 import MiCatalogoPersonalLink from '@/components/MiCatalogoPersonalLink'
@@ -103,7 +104,7 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
 
           {farmasiPendiente && <section aria-label="Inscripción Farmasi pendiente" className="mt-6 rounded-[24px] border border-[#EC9BB6] bg-[#FFFDFA] p-5"><h2 className="text-xl font-semibold">Socias Farmasi: inscripción pendiente</h2><p className="mt-2 text-sm leading-6 text-[#746A64]">Flor tiene que aceptar tu solicitud. Después podrás entrar directo a las clases de Farmasi.</p><Link href={RUTA_FARMASI} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Comprobar mi acceso <ArrowIcon /></Link></section>}
           {farmasiSinComprobar && <p role="alert" className="mt-5 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-4 text-sm text-[#746A64]">No pudimos comprobar tu inscripción Farmasi. <a href="/inicio" className="font-semibold underline">Actualizar</a></p>}
-          {(reto?.data?.estado==='pendiente'||reto?.data?.estado==='aprobada') && <section aria-label="Reto Diciembre" className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5"><div className="min-w-0"><h2 className="font-serif text-2xl">Reto Diciembre.</h2><p className="mt-2 text-sm leading-6 text-[#655B56]">{reto.data.estado==='pendiente'?'Flor está revisando tu inscripción.':'Tus clases exclusivas de esta edición.'}</p></div><Link href="/reto-diciembre" prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">{reto.data.estado==='pendiente'?'Comprobar mi acceso':'Entrar al Reto'}</Link></section>}
+          <RetoDashboardCard resultado={reto} cuentaElegible={perfil.rol === 'alumna' && perfil.estado === 'activa' && !user.is_anonymous && Boolean(user.email_confirmed_at)} />
           {mostrarAgenda && <div className="mt-5"><ProximaClase ahoraInicial={ahoraInicial} variante="banner" hrefCalendario="/inicio#mi-calendario" hrefClases={acceso.farmasi && !mostrarClase ? RUTA_AULA_FARMASI : soloAfiliada ? null : "/clases"} /></div>}
 
           {accesoAfiliadas.habilitada && <section aria-label="Tu espacio de Afiliadas" className="mt-6 flex flex-wrap items-center justify-between gap-5 rounded-[24px] border border-[#EC9BB6] bg-[#F4CAD8] p-6"><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#294A38]">Para acompañar tus ventas</p><h2 className="mt-2 text-2xl font-semibold">Tu espacio de Afiliadas</h2><p className="mt-2 max-w-xl text-sm leading-6 text-[#746A64]">Mensajes de Flor, textos listos para adaptar y materiales de cada campaña.</p></div><Link href="/afiliadas" prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Entrar a Afiliadas <ArrowIcon /></Link></section>}

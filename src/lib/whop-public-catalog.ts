@@ -88,6 +88,17 @@ export function mirrorSelection(inventory:InventoryResult,ids:string[]):MirrorPr
  const rows=ids.map(id=>{const p=byId.get(id) as InventoryRow|undefined;return p&&p.varianteId&&p.precioARS?{productId:p.productoId,variantId:p.varianteId,title:p.titulo,priceARS:p.precioARS,...(p.fotoUrl?{fotoUrl:p.fotoUrl}:{}),...(p.productoUrl?{productoUrl:p.productoUrl}:{})}:null})
  return rows.every(privateRow)&&distinct(rows)?rows:null
 }
+// Display-only corrections verified against exact product, plan and provider title.
+// Original titles still remain in the private inventory/snapshot and all URLs stay intact.
+const TITULOS_PUBLICOS_CORREGIDOS=[
+ {productId:'prod_w8GwDT0TNTnbF',variantId:'plan_BEkoZqyaB3bvJ',original:'Crossbody Tommy Hilfiger Joy Balck',corregido:'Crossbody Tommy Hilfiger Joy Black'},
+ {productId:'prod_4FlUYs4Ruvlyi',variantId:'plan_sV3CfLckeC32i',original:'Crossbody Tommy Hilgifer Cream B&P',corregido:'Crossbody Tommy Hilfiger Cream B&P'},
+ {productId:'prod_0Ixw5bRhpX4KB',variantId:'plan_iTYNNoKKrfTCo',original:'Crossbody Tommy Hilgifer Thelma Black',corregido:'Crossbody Tommy Hilfiger Thelma Black'},
+ {productId:'prod_dAUyfAZrTtZhd',variantId:'plan_ROTkGHb3PjJv7',original:'CB 7PC ULTIMATE MAKEUP COLECCTION',corregido:'CB 7PC ULTIMATE MAKEUP COLLECTION'},
+] as const
+export function tituloCatalogoPublico(productId:string,variantId:string,providerTitle:string):string{
+ return TITULOS_PUBLICOS_CORREGIDOS.find(x=>x.productId===productId&&x.variantId===variantId&&x.original===providerTitle)?.corregido??providerTitle
+}
 const normalizeCategory=(s:string)=>s.trim().normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es')
 // Exact product identities corroborated by SKU/title reconciliation despite shorter provider labels.
 const VERIFIED_SHORT_BAG_IDS=new Set(['prod_urZ5UZXxanAaC','prod_qpaNcBxqRgpTv','prod_F9RjUgBXPeFKs'])
@@ -107,7 +118,7 @@ export function filtrarEspejoWhop(productos:readonly MirrorItem[],busqueda:strin
 export function mirrorSnapshot(raw:unknown,now=Date.now()):{revision:number;ids:string[];publico:MirrorPublic}|null{
  if(!obj(raw)||raw.key!==WHOP_MIRROR_KEY||!mirrorRevision(raw.revision)||typeof raw.observed_at!=='string'||!Array.isArray(raw.items)||raw.items.length<1||raw.items.length>WHOP_MIRROR_MAX||!raw.items.every(privateRow)||!distinct(raw.items))return null
  const at=Date.parse(raw.observed_at);if(!Number.isFinite(at)||at>now+60000)return null
- const publico:MirrorPublic=now-at>WHOP_MIRROR_TTL?invalid():{estado:'lista',consultadoEn:raw.observed_at,productos:raw.items.map(x=>{const local=FOTOS_CATALOGO.find(f=>f.productId===x.productId&&f.variantId===x.variantId);const fotoUrl=local&&'preferida'in local?local.path:x.fotoUrl??local?.path;return {id:x.productId,nombre:x.title,precioARS:x.priceARS,categoria:mirrorCategory(x.title,x.productId),foto:fotoUrl?'disponible':'pendiente',...(fotoUrl?{fotoUrl}:{}),...(x.productoUrl?{productoUrl:x.productoUrl}:{})}})}
+ const publico:MirrorPublic=now-at>WHOP_MIRROR_TTL?invalid():{estado:'lista',consultadoEn:raw.observed_at,productos:raw.items.map(x=>{const local=FOTOS_CATALOGO.find(f=>f.productId===x.productId&&f.variantId===x.variantId);const fotoUrl=local&&'preferida'in local?local.path:x.fotoUrl??local?.path;return {id:x.productId,nombre:tituloCatalogoPublico(x.productId,x.variantId,x.title),precioARS:x.priceARS,categoria:mirrorCategory(x.title,x.productId),foto:fotoUrl?'disponible':'pendiente',...(fotoUrl?{fotoUrl}:{}),...(x.productoUrl?{productoUrl:x.productoUrl}:{})}})}
  return {revision:raw.revision,ids:raw.items.map(x=>x.productId),publico}
 }
 export function esMirrorPublico(x:unknown):x is MirrorPublic{
