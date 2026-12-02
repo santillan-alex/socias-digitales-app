@@ -90,7 +90,7 @@ test('disabled reads, provider failure and malformed stored binding do not grant
 test('permission diagnostic preserves boolean behavior and exposes fixed reasons without private provider data',async()=>{
  const cases=[
   [{legacy:true,rows:[enrollment(target)]},legacy,{ok:true,reason:'enrollment_active'}],
-  [{legacy:true,rows:[]},legacy,{ok:true,reason:'global_open'}],
+  [{legacy:true,rows:[]},legacy,{ok:true,reason:'account_affiliate_active'}],
   [{identityDenied:true},legacy,{ok:false,reason:'identity'}],
   [{legacy:true,legacyId:'aff_other'},legacy,{ok:false,reason:'source_changed'}],
   [{legacy:true,rows:[],pathHTTP:{'/api/v1/product_affiliates':403}},legacy,{ok:false,reason:'enrollment_http_denied'}],
@@ -105,9 +105,9 @@ test('permission diagnostic preserves boolean behavior and exposes fixed reasons
   [{legacy:true,rows:[enrollment(target),enrollment(target,{id:'apaf_other'})]},legacy,{ok:false,reason:'target_duplicate'}],
   [{legacy:true,rows:[],products:{[target]:{global_affiliate_status:'disabled'}}},legacy,{ok:false,reason:'global_disabled'}],
   [{legacy:true,rows:[],products:{[target]:{global_affiliate_percentage:0}}},legacy,{ok:false,reason:'global_rate'}],
-  [{legacy:true,rows:[],program:{application_required:true}},legacy,{ok:false,reason:'application_required'}],
-  [{legacy:true,rows:[],program:{}},legacy,{ok:false,reason:'program_invalid_response'}],
-  [{legacy:true,rows:[],pathHTTP:{['/api/v1/accounts/'+seller+'/affiliate_program']:503}},legacy,{ok:false,reason:'program_http_unavailable'}],
+  [{rows:[enrollment()],program:{application_required:true}},binding,{ok:false,reason:'application_required'}],
+  [{rows:[enrollment()],program:{}},binding,{ok:false,reason:'program_invalid_response'}],
+  [{rows:[enrollment()],pathHTTP:{['/api/v1/accounts/'+seller+'/affiliate_program']:503}},binding,{ok:false,reason:'program_http_unavailable'}],
   [{pathHTTP:{['/api/v1/products/'+source]:404}},binding,{ok:false,reason:'source_http'}],
   [{products:{[source]:{account:{id:'biz_other'}}}},binding,{ok:false,reason:'source_ownership'}],
   [{rows:[enrollment(source,{status:'archived'})]},binding,{ok:false,reason:'source_archived'}],
@@ -129,4 +129,9 @@ test('permission diagnostic validates inputs before reads and sanitizes transpor
  const broken=fixture({transportError:true})
  const actual=await broken.provider.diagnosticarPermisoProductoWhop(legacy,target,env,broken.transport)
  assert.deepEqual(actual,{ok:false,reason:'source_transport'});assert.doesNotMatch(JSON.stringify(actual),/synthetic/)
+})
+
+test('account approval is retained when applications are required, without bypassing target offers or withdrawals',async()=>{
+ const f=fixture({legacy:true,rows:[],program:{application_required:true}});assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(legacy,target,env,f.transport),{ok:true,reason:'account_affiliate_active'});assert.equal(f.calls.some(x=>x.url.pathname.endsWith('/affiliate_program')),false);
+ for(const opts of [{rows:[enrollment(target,{status:'archived'})]},{products:{[target]:{global_affiliate_status:'disabled'}}},{legacyId:'aff_changed'}]){const bad=fixture({legacy:true,rows:[],program:{application_required:true},...opts});assert.equal(await bad.provider.verificarPermisoProductoWhop(legacy,target,env,bad.transport),false)}
 })

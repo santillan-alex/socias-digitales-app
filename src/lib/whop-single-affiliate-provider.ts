@@ -168,6 +168,10 @@ export async function diagnosticarPermisoProductoWhop(binding:BoundAffiliate,pro
   const rate=p.value.global_affiliate_percentage
   if(p.value.global_affiliate_status!=='enabled')return {ok:false,reason:'global_disabled'}
   if(typeof rate!=='number'||!Number.isFinite(rate)||rate<=0||rate>100)return {ok:false,reason:'global_rate'}
+  // An exact active account affiliate has already passed the account's application.
+  // application_required governs joining; it does not revoke an approved affiliate.
+  // Product withdrawals and the current target offer were checked above.
+  if(binding.proofKind!=='product_affiliate')return {ok:true,reason:'account_affiliate_active'}
   const program=await currentGET('accounts/'+WHOP_EXPECTED_BUSINESS+'/affiliate_program',env,transporte)
   if(!program.ok)return {ok:false,reason:readFailure('program',program)}
   if(!object(program.value)||typeof program.value.application_required!=='boolean')return {ok:false,reason:'program_invalid_response'}
