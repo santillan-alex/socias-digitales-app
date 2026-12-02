@@ -40,7 +40,7 @@ test('disabled provider or feature never reads public aliases or provider; actua
 test('only eligible own confirmed session reserves, other IDs never supplied, no writes for denied',async()=>{
  const s=server();assert.deepEqual(await s.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:null}),{status:200,alias:{alias:'maria',consentimiento:false,revision:1}})
  assert.deepEqual(s.calls.find(x=>x[0]==='rpc'),['rpc','guardar_alias_catalogo_personal',{p_actor:owner,p_alias:'maria',p_consentimiento:false,p_esperado:null}])
- for(const o of [{user:null},{profile:{estado:'pausada'}},{profile:{rol:'admin'}},{profile:{tipo_usuario:'gratuito'},reto:'pendiente'},{profile:{tipo_usuario:'gratuito'},reto:'revocada'}]){const n=server(o);assert.notEqual((await n.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:null})).status,200);assert.ok(!n.calls.some(x=>x[0]==='rpc'))}
+ for(const o of [{user:null},{profile:{estado:'pausada'}},{profile:{rol:'admin'}},{profile:{tipo_usuario:'gratuito',socias_farmaci_habilitada:true}},{profile:{tipo_usuario:'gratuito'},reto:'pendiente'},{profile:{tipo_usuario:'gratuito'},reto:'revocada'}]){const n=server(o);assert.notEqual((await n.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:null})).status,200);assert.ok(!n.calls.some(x=>x[0]==='rpc'))}
 })
 test('withdrawal while paused permitted, no alias transfer, ambiguous response not success',async()=>{
  const actual={owner_id:owner,slug:'maria',consentimiento_publico:true,revision:1}
@@ -51,7 +51,7 @@ test('withdrawal while paused permitted, no alias transfer, ambiguous response n
 test('future mocked provider cannot leak withdrawn consent/archived product; exact current verified projection only',async()=>{
  const actual={owner_id:owner,slug:'maria',consentimiento_publico:true,revision:1}
  assert.deepEqual(await server({actual,provider:true,verified}).leerCatalogoPersonalPublico('maria'),{alias:'maria',productos:[{...versionado.producto,checkoutUrl:url}]})
- for(const o of [{withdrawn:true},{changedRevision:true},{identityRevoked:true},{archived:true},{profile:{estado:'pausada'}},{actual:{...actual,consentimiento_publico:false}}])assert.equal(await server({actual,provider:true,verified,...o}).leerCatalogoPersonalPublico('maria'),null)
+ for(const o of [{withdrawn:true},{changedRevision:true},{identityRevoked:true},{archived:true},{profile:{estado:'pausada'}},{profile:{tipo_usuario:'gratuito',socias_farmaci_habilitada:true}},{actual:{...actual,consentimiento_publico:false}}])assert.equal(await server({actual,provider:true,verified,...o}).leerCatalogoPersonalPublico('maria'),null)
 })
 test('schema draft no direct mutability, tombstone, CAS, service-only RPC; private UI never shares URL',()=>{
  const sql=read('supabase/catalogo-personal-proposed.sql');assert.match(sql,/on delete set null/);assert.match(sql,/revoke all.*from public,anon,authenticated,service_role/);assert.match(sql,/security invoker/);assert.match(sql,/revision=p_esperado/);assert.doesNotMatch(sql,/security definer|grant.*to anon|grant (insert|update|delete).*to authenticated/)
@@ -70,7 +70,11 @@ test('revision CAS protects interrupted authorization; owner can withdraw while 
 test('commercial eligibility independent and exact, ordinary synthetic cohorts',()=>{
  const p={id:owner,rol:'alumna',estado:'activa',tipo_usuario:'gratuito'};
  assert.equal(rules.elegibleCatalogoPersonal(p,false,false),false)
- for(const profile of [{...p,tipo_usuario:'socia'},{...p,socias_farmaci_habilitada:true},{...p,desafio_socias_habilitada:true,desafio_socias_estado:'habilitada'}])assert.equal(rules.elegibleCatalogoPersonal(profile,false,false),true)
+ assert.equal(rules.elegibleCatalogoPersonal({...p,socias_farmaci_habilitada:true},false,false),false)
+ assert.equal(ranking.participaRankingGeneral({...p,socias_farmaci_habilitada:true},new Set(),new Set()),true)
+ assert.equal(rules.elegibleCatalogoPersonal({...p,socias_farmaci_habilitada:true},true,false),true)
+ assert.equal(rules.elegibleCatalogoPersonal({...p,socias_farmaci_habilitada:true},false,true),true)
+ for(const profile of [{...p,tipo_usuario:'socia'},{...p,tipo_usuario:'socia',socias_farmaci_habilitada:true},{...p,desafio_socias_habilitada:true,desafio_socias_estado:'habilitada',socias_farmaci_habilitada:true}])assert.equal(rules.elegibleCatalogoPersonal(profile,false,false),true)
  assert.equal(rules.elegibleCatalogoPersonal(p,true,false),true);assert.equal(rules.elegibleCatalogoPersonal(p,false,true),true)
  assert.equal(rules.elegibleCatalogoPersonal({...p,estado:'pausada'},true,true),false)
 })
@@ -78,7 +82,7 @@ test('commercial eligibility independent and exact, ordinary synthetic cohorts',
 test('public display independent of commercial provider, explicit v3 consent only, no checkout or private IDs',async()=>{
  const actual={owner_id:owner,slug:'maria',consentimiento_publico:true,muestra_publica:true,revision_muestra:1,version_consentimiento_muestra:3,revision:1};
  const s=server({actual,showcase:true,provider:false});assert.deepEqual(await s.leerMuestraPersonalPublica('maria'),{alias:'maria',productos:[versionado.producto]});
- for(const o of [{showcase:false},{actual:{...actual,muestra_publica:false}},{actual:{...actual,version_consentimiento_muestra:2}},{withdrawn:true},{identityRevoked:true},{archived:true},{noSurvey:true},{profile:{estado:'pausada'}}])assert.equal(await server({actual,showcase:true,...o}).leerMuestraPersonalPublica('maria'),null);
+ for(const o of [{showcase:false},{actual:{...actual,muestra_publica:false}},{actual:{...actual,version_consentimiento_muestra:2}},{withdrawn:true},{identityRevoked:true},{archived:true},{noSurvey:true},{profile:{estado:'pausada'}},{profile:{tipo_usuario:'gratuito',socias_farmaci_habilitada:true}}])assert.equal(await server({actual,showcase:true,...o}).leerMuestraPersonalPublica('maria'),null);
  const page=read('src/app/catalogo/[alias]/page.tsx');assert.doesNotMatch(page,/checkoutUrl|Comprar en Whop/);assert.match(page,/leerMuestraPersonalPublica/);
 })
 test('separate opt-in requires v3 and revision; independent withdrawal permitted when gate or eligibility removed',async()=>{
@@ -86,7 +90,7 @@ test('separate opt-in requires v3 and revision; independent withdrawal permitted
  const e={publica:true,revision:1,consentVersion:3};
  for(const input of [{...e,consentVersion:2},{...e,owner_id:id(9)},{...e,revision:0}])assert.equal(rules.entradaConsentimientoMuestra(input),null);
  const s=server({actual,showcase:true});assert.deepEqual(await s.guardarMiMuestra(e),{status:200,muestra:{alias:'maria',publica:true,revision:2}});
- for(const o of [{showcase:false},{noSurvey:true},{profile:{estado:'pausada'}}])assert.notEqual((await server({actual,showcase:true,...o}).guardarMiMuestra(e)).status,200);
+ for(const o of [{showcase:false},{noSurvey:true},{profile:{estado:'pausada'}},{profile:{tipo_usuario:'gratuito',socias_farmaci_habilitada:true}}])assert.notEqual((await server({actual,showcase:true,...o}).guardarMiMuestra(e)).status,200);
  assert.equal((await server({actual:{...actual,muestra_publica:true,version_consentimiento_muestra:3},showcase:false,profile:{estado:'pausada'}}).guardarMiMuestra({...e,publica:false})).status,200);
 })
 test('status dashboard independent gate; no alias reads on closed member cards',async()=>{
@@ -96,7 +100,8 @@ test('status dashboard independent gate; no alias reads on closed member cards',
  assert.match(admin,/autorizarAdmin\(\)/);assert.match(admin,/!catalogoPersonalAdminHabilitado\(\)\)notFound/)
  assert.doesNotMatch(admin,/createAdminClient|\.from\(|fetch\(/)
  for(const path of ['src/app/admin/afiliadas/productos/page.tsx','src/app/admin/afiliadas/productos/whop/page.tsx'])assert.match(read(path),/catalogoPersonalAdminHabilitado\(\)&&/)
- for(const path of ['src/app/inicio/page.tsx','src/app/reto-diciembre/RetoClassroom.tsx','src/app/classroom/page.tsx','src/app/afiliadas/page.tsx'])assert.match(read(path),/MiCatalogoPersonalLink/)
+ for(const path of ['src/app/inicio/page.tsx','src/app/reto-diciembre/RetoClassroom.tsx','src/app/afiliadas/page.tsx'])assert.match(read(path),/MiCatalogoPersonalLink/)
+ assert.doesNotMatch(read('src/app/classroom/page.tsx'),/MiCatalogoPersonalLink|RankingGeneralAlumna/)
 })
 
 test('private alias only rejects commercial consent before session or DB, never emits links; schema-off showcase performs zero reads',async()=>{
@@ -120,3 +125,9 @@ test('showcase schema marker retains independent withdrawal when display gate di
 });
 
 test('new reservation with publication consent true is denied before any session or database reads',async()=>{const s=server();assert.equal((await s.guardarMiAliasPersonal({alias:'mi-tienda',consentimiento:true,esperado:null})).status,403);assert.equal(s.calls.length,0);});
+
+test('pure Farmasi loses new commerce only; historical withdrawals remain, independent grants work',async()=>{
+ const profile={tipo_usuario:'gratuito',socias_farmaci_habilitada:true}, actual={owner_id:owner,slug:'maria',consentimiento_publico:true,revision:1,muestra_publica:true,revision_muestra:1,version_consentimiento_muestra:3};
+ const n=server({actual,profile,showcase:true});assert.equal((await n.leerMiCatalogoPersonal()).elegible,false);assert.equal((await n.leerMiMuestra()).elegible,false);assert.equal(await n.leerMuestraPersonalPublica('maria'),null);assert.equal((await n.guardarMiMuestra({publica:false,revision:1,consentVersion:3})).status,200);assert.equal((await n.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:1})).status,200);
+ for(const o of [{afiliada:true},{reto:'aprobada'}]){const a=server({profile,...o});assert.equal((await a.guardarMiAliasPersonal({alias:'maria',consentimiento:false,esperado:null})).status,200)}
+});

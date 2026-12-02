@@ -10,5 +10,5 @@ export default async function MiCatalogoPersonalPage(){
  const estado=await leerMiCatalogoPersonal()
  if(estado.estado==='sin_sesion')redirect('/login?next=%2Fafiliadas%2Fcatalogo-personal')
  const [m,nativos]=await Promise.all([leerMiMuestra(),leerMisEnlacesNativos()])
- return <><MiCatalogoPersonal inicial={estado} enlacesHabilitados={nativos.enabled}/>{m.muestra&&(m.habilitada||m.muestra.publica)&&<div className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><MuestraPersonal inicial={m.muestra} elegible={m.elegible} habilitada={m.habilitada} enlacesHabilitados={nativos.enabled}/></div>}{(nativos.enabled||nativos.links.some(l=>l.state!=='retirada'))&&<NativeLinksOwner initial={nativos.links} products={nativos.products} enabled={nativos.enabled} eligible={nativos.eligible}/>}</>
+ return <><MiCatalogoPersonal inicial={estado} enlacesHabilitados={nativos.enabled&&nativos.eligible}/>{m.muestra&&(m.elegible||m.muestra.publica)&&<div className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><MuestraPersonal inicial={m.muestra} elegible={m.elegible} habilitada={m.habilitada} enlacesHabilitados={nativos.enabled}/></div>}{(nativos.enabled&&nativos.eligible||nativos.links.some(l=>l.state!=='retirada'))&&<NativeLinksOwner initial={nativos.links} products={nativos.products} enabled={nativos.enabled} eligible={nativos.eligible}/>}</>
 }

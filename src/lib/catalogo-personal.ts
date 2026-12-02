@@ -39,8 +39,9 @@ export function proyectarCatalogoPersonal(alias:string,ownerId:string,productos:
 }
 
 // Commercial opt-in eligibility is deliberately independent from ranking.
+// Farmasi by itself grants training and general ranking, not the MujerBlack storefront.
 export function elegibleCatalogoPersonal(perfil:{id:string;estado?:string|null;rol?:string|null;tipo_usuario?:string|null;desafio_socias_habilitada?:boolean|null;desafio_socias_estado?:string|null;socias_farmaci_habilitada?:boolean|null},afiliada:boolean,retoAprobado:boolean){
- return idReto(perfil.id)&&perfil.id!=='06bb7999-997b-49c8-ba80-b8d05bca4a84'&&perfil.estado==='activa'&&typeof perfil.rol==='string'&&perfil.rol!=='admin'&&(perfil.tipo_usuario==='socia'||perfil.desafio_socias_habilitada===true&&perfil.desafio_socias_estado==='habilitada'||perfil.socias_farmaci_habilitada===true||afiliada||retoAprobado)
+ return idReto(perfil.id)&&perfil.id!=='06bb7999-997b-49c8-ba80-b8d05bca4a84'&&perfil.estado==='activa'&&typeof perfil.rol==='string'&&perfil.rol!=='admin'&&(perfil.tipo_usuario==='socia'||perfil.desafio_socias_habilitada===true&&perfil.desafio_socias_estado==='habilitada'||afiliada||retoAprobado)
 }
 
 /** Display-only consent is independent of deferred commercial consent. */
