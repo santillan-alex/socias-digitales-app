@@ -10,6 +10,10 @@ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Ar
 // Approved source-referenced square photos for exact immutable provider product/variant pairs only.
 // Prefer these for consistent public framing without altering the native private photo.
 const FOTOS_CATALOGO=[
+ // Original stock-sheet photos for UPC 211552692 (backpack, not Minnie crossbody)
+ // and 400278986660 (KHAKI Tonal; provider title reads KHANI).
+ {productId:'prod_i2oGaNFqsHrCX',variantId:'plan_3RuGlGC9WzlV8',path:'/catalogo/mujerblack/211552692-minnie-mochila-fuente.webp'},
+ {productId:'prod_VWby8t5ZMQEvt',variantId:'plan_Sethtqos6tJi2',path:'/catalogo/mujerblack/400278986660-khaki-tonal-fuente.webp'},
  // Exact inventory UPC 810131231149 confirmed on Five Below item 9120231's package barcode.
  {productId:'prod_CoxsvFBRzl9uy',variantId:'plan_eVWaCMIfud4VE',path:'/catalogo/mujerblack/810131231149-complete-eye-essentials-fuente.webp'},
  {productId:'prod_eeuUeoVOKAiEu',variantId:'plan_j2uxnLCwK8EVd',path:'/catalogo/mujerblack/400289522215-bebe-black-refinada.webp'},

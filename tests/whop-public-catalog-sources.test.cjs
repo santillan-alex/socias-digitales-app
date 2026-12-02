@@ -10,11 +10,15 @@ const additionalPairs=[{"productId":"prod_GWqv2x4FLpYbd","variantId":"plan_JAvqY
 const newestPhoto={product:'prod_F9RjUgBXPeFKs',variant:'plan_t7YxeIrLe3aSI',path:'/catalogo/mujerblack/400284137087-ruby-ii-opti-refinada.webp',sha:'555b31fb393298cca1e407cc8d2fcfc2fd8f2240',bytes:139748,w:1254,h:1254}
 const newestPair={productId:newestPhoto.product,variantId:newestPhoto.variant,title:'TOMMY RUBY II OPTI',priceARS:'100000'}
 const cb11Photo={product:'prod_CoxsvFBRzl9uy',variant:'plan_eVWaCMIfud4VE',path:'/catalogo/mujerblack/810131231149-complete-eye-essentials-fuente.webp',sha:'f94d6bad47bf4c02549829a27f4dafd0db43a29e',bytes:98480,w:1500,h:1500}
-const allPhotos=[...photos,newestPhoto,cb11Photo]
+const recoveredPhotoPairs=[
+ {product:'prod_i2oGaNFqsHrCX',variant:'plan_3RuGlGC9WzlV8',path:'/catalogo/mujerblack/211552692-minnie-mochila-fuente.webp',sha:'1e93151e3c0e9510c0f1ad64c6e277e45a5d7c15',bytes:112628,w:1000,h:1000},
+ {product:'prod_VWby8t5ZMQEvt',variant:'plan_Sethtqos6tJi2',path:'/catalogo/mujerblack/400278986660-khaki-tonal-fuente.webp',sha:'3f0a652f8617fcc882ca17cb47c777783db96a0b',bytes:110796,w:1000,h:1000}
+]
+const allPhotos=[...photos,newestPhoto,cb11Photo,...recoveredPhotoPairs]
 const allPairs=[...publicPairs,...additionalPairs,newestPair]
 const now=new Date().toISOString()
 const project=items=>domain.mirrorSnapshot({key:'mujerblack',revision:4,observed_at:now,items})
-test('all fifty-two source photos use exact immutable pairs and verified WebP assets; no cross-product inheritance',()=>{
+test('all fifty-four source photos use exact immutable pairs and verified WebP assets; no cross-product inheritance',()=>{
  for(const p of allPhotos){
   const item=allPairs.find(x=>x.productId===p.product&&x.variantId===p.variant)
   assert.ok(item)
@@ -28,14 +32,14 @@ test('all fifty-two source photos use exact immutable pairs and verified WebP as
 })
 test('23 exact public pairs retain links and counts; remaining unconfirmed images stay pending',()=>{
  const m=project(publicPairs)
- assert.ok(domain.esMirrorPublico(m.publico));assert.equal(m.publico.productos.length,23);assert.equal(m.publico.productos.filter(x=>x.foto==='disponible').length,19)
- assert.equal(m.publico.productos.filter(x=>x.foto==='pendiente').length,4)
+ assert.ok(domain.esMirrorPublico(m.publico));assert.equal(m.publico.productos.length,23);assert.equal(m.publico.productos.filter(x=>x.foto==='disponible').length,21)
+ assert.equal(m.publico.productos.filter(x=>x.foto==='pendiente').length,2)
  for(const x of m.publico.productos)assert.equal(x.productoUrl,publicPairs.find(p=>p.productId===x.id).productoUrl)
  assert.equal(m.publico.productos.find(x=>x.id==='prod_CJ3s5vm0KsCRr').fotoUrl,'/catalogo/mujerblack/192317134629-mk-jet-set-negra-refinada.webp')
 })
 
 test('thirty-two newly approved exact pairs are added without changing the prior 23-pair fixture',()=>{
- const snapshot=project([...publicPairs,...additionalPairs]);assert.equal(snapshot.publico.productos.length,55);assert.equal(snapshot.publico.productos.filter(p=>p.foto==='disponible').length,51);assert.equal(snapshot.publico.productos.filter(p=>p.foto==='pendiente').length,4)
+ const snapshot=project([...publicPairs,...additionalPairs]);assert.equal(snapshot.publico.productos.length,55);assert.equal(snapshot.publico.productos.filter(p=>p.foto==='disponible').length,53);assert.equal(snapshot.publico.productos.filter(p=>p.foto==='pendiente').length,2)
  for(const item of additionalPairs){const photo=photos.find(p=>p.product===item.productId&&p.variant===item.variantId);assert.equal(snapshot.publico.productos.find(p=>p.id===item.productId).fotoUrl,photo.path);assert.equal(snapshot.publico.productos.find(p=>p.id===item.productId).productoUrl,undefined)}
 })
 
