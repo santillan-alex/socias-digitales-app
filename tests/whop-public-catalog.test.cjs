@@ -120,3 +120,21 @@ test('periodic reconciliation keeps approved IDs independent of availability, no
  assert.equal(sync.reconciliarCatalogoWhop(sel.ids,{...inventory,cuenta:'biz_other'}),null)
  assert.equal(sync.reconciliarCatalogoWhop(['prod_fixture1','prod_fixture1'],inventory),null)
 })
+
+test('Bebe source photo only for exact selected product variant without native gallery',()=>{
+ const photoPath='/catalogo/mujerblack/400289522215-bebe-black.jpg',productId='prod_eeuUeoVOKAiEu',variantId='plan_j2uxnLCwK8EVd'
+ const item={productId,variantId,title:'Crossbody Bebe Black',priceARS:'100000',productoUrl:'https://whop.com/mujerblack/crossbody-bebe-black'}
+ const project=(...items)=>domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items})
+ const publicItem=project(item).publico.productos[0]
+ assert.equal(publicItem.fotoUrl,photoPath);assert.equal(publicItem.foto,'disponible');assert.ok(domain.esMirrorPublico(project(item).publico))
+ assert.equal(publicItem.productoUrl,item.productoUrl)
+ for(const mismatched of [{...item,variantId:'plan_other'},{...item,productId:'prod_other'}])assert.equal(project(mismatched).publico.productos[0].foto,'pendiente')
+ const provider='https://img-v2-prod.whop.com/verified-photo.jpg';assert.equal(project({...item,fotoUrl:provider}).publico.productos[0].fotoUrl,provider)
+ assert.equal(project({...item,fotoUrl:photoPath}),null);assert.equal(domain.fotoCatalogoPublica(photoPath,'prod_other'),null)
+ assert.equal(domain.fotoCatalogoPublica(photoPath+'?x=1',productId),null)
+ const stale=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:'2020-01-01T00:00:00Z',items:[item]});assert.deepEqual(stale.publico.productos,[])
+ const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
+ const html=render(React.createElement(cards,{productos:[publicItem],comprasGenerales:true}));assert.ok(html.includes('src="'+photoPath+'"'));assert.ok(html.includes('href="'+item.productoUrl+'"'))
+ const asset=fs.readFileSync(path.join(__dirname,'../public',photoPath));assert.equal(require('node:crypto').createHash('sha256').update(asset).digest('hex'),'c05f846a8550147d9f9014feb26de32bb3b0dd592f01da96dcd8bc0f56f6f7e7')
+})

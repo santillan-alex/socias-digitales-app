@@ -1,10 +1,9 @@
 'use client'
 import {useState} from 'react'
-import {formatearARS,enlaceProductoWhop,type MirrorItem} from '@/lib/whop-public-catalog'
-import {whopFotoPublica} from '@/lib/whop-photo'
+import {formatearARS,enlaceProductoWhop,fotoCatalogoPublica,type MirrorItem} from '@/lib/whop-public-catalog'
 function Foto({producto}:{producto:MirrorItem}){
  const [fallo,setFallo]=useState<string|null>(null)
- const url=producto.fotoUrl?whopFotoPublica(producto.fotoUrl,undefined,producto.id):null
+ const url=producto.fotoUrl?fotoCatalogoPublica(producto.fotoUrl,producto.id):null
  return <div className="flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#F5F1ED] p-0 text-center text-xs text-[#746A64]">{url&&fallo!==url?<img src={url} alt={producto.nombre} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFallo(url)} className="h-full w-full object-contain"/>:'Foto pendiente'}</div>
 }
 export default function WhopMirrorCards({productos,comprasGenerales=false}:{productos:MirrorItem[];comprasGenerales?:boolean}){
