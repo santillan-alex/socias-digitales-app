@@ -4,29 +4,34 @@ import {createAdminClient} from './supabase/admin'
 import {autorizarAdmin} from './admin-auth'
 import {idReto} from './reto-catalogo'
 import {esCuentaPrueba} from './test-accounts'
+import {permitePilotoComercialPrueba} from './catalogo-test-pilot'
 import {leerMiMuestra,leerMuestraPersonalPublica,muestraPersonalHabilitada} from './catalogo-personal-server'
 import {aliasCatalogoPersonal} from './catalogo-personal'
 import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {WHOP_MIRROR_KEY,mirrorSnapshot} from './whop-public-catalog'
-import {parseSingleCodeInput,parseSingleReference,validateReferenceInSnapshot,singleCodeDto,singleCodeReviewInput,type SingleCodeRecord} from './whop-single-affiliate'
-import {verificarAfiliacionWhop,diagnosticarAfiliacionWhop,diagnosticarInscripcionesProducto} from './whop-single-affiliate-provider'
+import {parseSingleCodeInput,parseSingleReference,validateReferenceInSnapshot,singleCodeDto,singleCodeReviewInput,esVinculacionWhop,type SingleCodeRecord} from './whop-single-affiliate'
+import {verificarVinculacionWhop,diagnosticarVinculacionWhop} from './whop-single-affiliate-provider'
 import {internalPilotForOwner,validateInternalPilotReference} from './whop-single-affiliate-internal'
 const schema=()=>process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY==='true'
 export const singleCodeEnabled=()=>schema()&&muestraPersonalHabilitada()&&process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED==='true'
-export function singleCodePilotOwner(env:Record<string,string|undefined>=process.env):string|null{const id=env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID;return env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED==='true'&&idReto(id)&&!esCuentaPrueba(id)?id:null}
+export function singleCodePilotOwner(env:Record<string,string|undefined>=process.env):string|null{const id=env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID;return env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED==='true'&&idReto(id)&&(!esCuentaPrueba(id)||permitePilotoComercialPrueba(id,env))?id:null}
 export function singleCodeGeneralEnabled(){return singleCodeEnabled()&&process.env.SOCIAS_WHOP_SINGLE_CODE_GENERAL_ROLLOUT==='true'&&process.env.SOCIAS_WHOP_SINGLE_CODE_PROVIDER_READ_ENABLED==='true'}
-export function singleCodeOwnerEnabled(id:string){return singleCodeEnabled()&&idReto(id)&&!esCuentaPrueba(id)&&(singleCodeGeneralEnabled()||singleCodePilotOwner()===id)}
+export function singleCodeOwnerEnabled(id:string){return singleCodeEnabled()&&idReto(id)&&(!esCuentaPrueba(id)||permitePilotoComercialPrueba(id))&&(singleCodeGeneralEnabled()||singleCodePilotOwner()===id)}
 type DB=ReturnType<typeof createAdminClient>
-const table='whop_single_affiliate_connections',fields='owner_id,seller_id,code,reference,affiliate_id,whop_user_id,showcase_revision,consent_version,state,revision'
-async function own(){const db=await createClient(),r=await db.auth.getUser(),u=r.data.user;if(r.error||!u||u.is_anonymous||!idReto(u.id)||esCuentaPrueba(u.id))return null;const m=await leerMiMuestra();return {id:u.id,eligible:!!(u.email&&u.email_confirmed_at&&m.elegible&&m.muestra?.publica),muestra:m.muestra}}
+const table='whop_single_affiliate_connections',fields='owner_id,seller_id,code,reference,affiliate_id,whop_user_id,proof_kind,proof_product_id,showcase_revision,consent_version,state,revision'
+// Reading or withdrawing an existing connection remains possible after rollout or
+// QA authorization is disabled; only new commercial approval uses the extra gate.
+async function own(){const db=await createClient(),r=await db.auth.getUser(),u=r.data.user;if(r.error||!u||u.is_anonymous||!idReto(u.id))return null;const m=await leerMiMuestra();return {id:u.id,eligible:!!((!esCuentaPrueba(u.id)||permitePilotoComercialPrueba(u.id))&&u.email&&u.email_confirmed_at&&m.elegible&&m.muestra?.publica),muestra:m.muestra}}
 async function snapshot(db:DB){const r=await db.from('whop_catalogo_public_snapshot').select('key,revision,observed_at,items').eq('key',WHOP_MIRROR_KEY).maybeSingle();if(r.error)throw Error();const s=mirrorSnapshot(r.data);return s?.publico.estado==='lista'?r.data:null}
 async function record(db:DB,id:string){const r=await db.from(table).select(fields).eq('owner_id',id).maybeSingle();if(r.error)throw Error();if(!r.data)return null;const d=singleCodeDto(r.data,id);if(!d)throw Error();return d}
 async function admin(){const a=await autorizarAdmin();if(a.error||a.user.is_anonymous||!a.user.email_confirmed_at)return null;const r=await a.supabase.from('perfiles').select('id,estado').eq('id',a.user.id).maybeSingle();return !r.error&&r.data?.id===a.user.id&&r.data.estado==='activa'?a.user.id:null}
 async function ownerAlias(db:DB,id:string){const r=await db.from('catalogo_personal_aliases').select('owner_id,slug,muestra_publica,revision_muestra,version_consentimiento_muestra').eq('owner_id',id).maybeSingle();if(r.error)throw Error();const a=r.data;return a?.owner_id===id&&aliasCatalogoPersonal(a.slug)&&a.muestra_publica===true&&a.version_consentimiento_muestra===3?{alias:a.slug,revision:a.revision_muestra}:null}
-async function permiteReferencia(db:DB,id:string,reference:string,code:string){
- if(reference===code)return true
- const pilot=internalPilotForOwner(id,code);if(pilot?.some(p=>p.url===reference)&&validateInternalPilotReference(reference))return true
- return !!validateReferenceInSnapshot(reference,await snapshot(db))
+async function fuenteReferencia(db:DB,id:string,reference:string,code:string):Promise<{productId?:string}|null>{
+ if(reference===code)return {}
+ const pilot=internalPilotForOwner(id,code),asset=pilot?.find(p=>p.url===reference)
+ if(asset&&validateInternalPilotReference(reference))return {productId:asset.productId}
+ const verified=validateReferenceInSnapshot(reference,await snapshot(db))
+ return verified?{productId:verified.proof.productId}:null
 }
 /** Operator-attested exact native test references; does not approve or publish an affiliation. */
 function manualNativePilot(r:SingleCodeRecord|null,id:string,showcaseRevision:number){
@@ -36,7 +41,7 @@ function manualNativePilot(r:SingleCodeRecord|null,id:string,showcaseRevision:nu
 export async function leerMiPilotoWhop(){
  if(!singleCodeEnabled())return null
  try{const a=await own();if(!a?.eligible||!a.muestra?.publica||!singleCodeOwnerEnabled(a.id))return null;const r=await record(createAdminClient(),a.id);const manual=manualNativePilot(r,a.id,a.muestra.revision);if(manual){const [again,ownerAgain]=await Promise.all([record(createAdminClient(),a.id),own()]);return ownerAgain?.id===a.id&&ownerAgain.eligible&&ownerAgain.muestra?.revision===a.muestra.revision&&JSON.stringify(manualNativePilot(again,a.id,a.muestra.revision))===JSON.stringify(manual)?manual:null}if(r?.state!=='revisada'||!r.reference||!r.binding||r.showcaseRevision!==a.muestra.revision)return null
- const binding=await verificarAfiliacionWhop(r.reference.code);if(!binding||JSON.stringify(binding)!==JSON.stringify(r.binding))return null
+ const binding=await verificarVinculacionWhop(r.binding);if(!binding||JSON.stringify(binding)!==JSON.stringify(r.binding))return null
  const assets=internalPilotForOwner(a.id,r.reference.code);if(!assets)return null
  const [again,ownerAgain]=await Promise.all([record(createAdminClient(),a.id),own()]);return ownerAgain?.id===a.id&&ownerAgain.eligible&&ownerAgain.muestra?.revision===r.showcaseRevision&&again?.revision===r.revision&&again.state==='revisada'?assets:null
  }catch{return null}
@@ -48,27 +53,21 @@ export async function guardarMiCodigoWhop(raw:unknown){
  try{const a=await own();if(!a)return result(401);if(e.action==='submit'&&(!singleCodeOwnerEnabled(a.id)||!a.eligible||!a.muestra?.publica))return result(403)
  const db=createAdminClient(),actual=await record(db,a.id);if((actual?.revision??null)!==e.expected||actual&&actual.revision>=999999998)return result(409)
  if(e.action==='withdraw'&&!actual)return result(404);if(e.action==='withdraw'&&actual?.state==='retirada')return result(200,actual)
- const ref=e.action==='submit'?parseSingleReference(e.reference):null;if(e.action==='submit'&&(!ref||!await permiteReferencia(db,a.id,ref.reference,ref.code)))return result(422)
- const n={code:ref?.code??null,reference:ref?.reference??null,affiliate_id:null,whop_user_id:null,showcase_revision:e.action==='submit'?a.muestra!.revision:actual!.showcaseRevision,state:e.action==='submit'?'pendiente':'retirada',revision:(actual?.revision??0)+1,submitted_at:new Date().toISOString(),reviewed_at:null,reviewed_by:null}
+ const ref=e.action==='submit'?parseSingleReference(e.reference):null;if(e.action==='submit'&&(!ref||!await fuenteReferencia(db,a.id,ref.reference,ref.code)))return result(422)
+ const n={code:ref?.code??null,reference:ref?.reference??null,affiliate_id:null,whop_user_id:null,proof_kind:null,proof_product_id:null,showcase_revision:e.action==='submit'?a.muestra!.revision:actual!.showcaseRevision,state:e.action==='submit'?'pendiente':'retirada',revision:(actual?.revision??0)+1,submitted_at:new Date().toISOString(),reviewed_at:null,reviewed_by:null}
  const r=actual?await db.from(table).update(n).eq('owner_id',a.id).eq('revision',actual.revision):await db.from(table).insert({...n,owner_id:a.id,seller_id:WHOP_EXPECTED_BUSINESS,consent_version:2})
  if(r.error)return result(r.error.code==='23505'?409:503);const saved=await record(db,a.id);return saved?.revision===n.revision&&saved.state===n.state&&JSON.stringify(saved.reference)===JSON.stringify(ref)&&saved.binding===null?result(200,saved):result(409)
  }catch{return result(503)}
 }
 export async function leerCodigosWhopAdmin(){const owner=singleCodePilotOwner();const general=singleCodeGeneralEnabled();if(!singleCodeEnabled()||(!general&&!owner))return {status:403,rows:[]};try{if(!await admin())return {status:403,rows:[]};const db=createAdminClient(),q=db.from(table).select(fields).eq('state','pendiente');const r=await (general?q:q.eq('owner_id',owner!)).order('submitted_at').limit(101);if(r.error||!Array.isArray(r.data))return {status:503,rows:[]};const rows=await Promise.all(r.data.slice(0,100).map(async x=>{const d=singleCodeDto(x,x.owner_id);if(!d||(!general&&d.ownerId!==owner)||!singleCodeOwnerEnabled(d.ownerId)||d.state!=='pendiente')throw Error();return {...d,alias:(await ownerAlias(db,d.ownerId))?.alias??null}}));return {status:200,rows,limited:r.data.length>100}}catch{return {status:503,rows:[]}}}
 export async function revisarCodigoWhop(raw:unknown){const e=singleCodeReviewInput(raw);if(!e)return result(400);if(!singleCodeOwnerEnabled(e.ownerId))return result(403);try{const actor=await admin();if(!actor)return result(403);const db=createAdminClient(),actual=await record(db,e.ownerId);if(!actual)return result(404,undefined,'not_found');if(actual.state!=='pendiente'||!actual.reference||actual.revision!==e.expected||actual.revision>=999999998)return result(409,undefined,'stale')
- if(e.decision==='revisada'){const a=await ownerAlias(db,e.ownerId);if(!a||a.revision!==actual.showcaseRevision||!await leerMuestraPersonalPublica(a.alias))return result(422,undefined,'showcase_stale');if(!await permiteReferencia(db,e.ownerId,actual.reference.reference,actual.reference.code))return result(422,undefined,'reference_stale')}
- const proof=e.decision==='revisada'?await diagnosticarAfiliacionWhop(actual.reference.code):null
- if(proof&&!proof.ok){
-  // Optional exact private QA diagnostic only, never a replacement approval path.
-  const pilot=proof.reason==='no_exact_match'&&singleCodePilotOwner()===e.ownerId?internalPilotForOwner(e.ownerId,actual.reference.code):null
-  if(pilot&&process.env.SOCIAS_WHOP_SINGLE_CODE_PRODUCT_DIAGNOSTIC_ENABLED==='true'){
-   const evidence=await diagnosticarInscripcionesProducto(actual.reference.code,pilot.map(p=>p.productId))
-   if(evidence!=='disabled')return result(422,undefined,'whop_product_'+evidence)
-  }
-  return result(422,undefined,proof.reason==='http'?'whop_http_'+proof.httpStatus:'whop_'+proof.reason)
- }
+ let sourceProductId:string|undefined
+ if(e.decision==='revisada'){const a=await ownerAlias(db,e.ownerId);if(!a||a.revision!==actual.showcaseRevision||!await leerMuestraPersonalPublica(a.alias))return result(422,undefined,'showcase_stale');const source=await fuenteReferencia(db,e.ownerId,actual.reference.reference,actual.reference.code);if(!source)return result(422,undefined,'reference_stale');sourceProductId=source.productId}
+ const proof=e.decision==='revisada'?await diagnosticarVinculacionWhop(actual.reference.code,sourceProductId):null
+ if(proof&&!proof.ok)return result(422,undefined,proof.reason==='http'?'whop_http_'+proof.httpStatus:'whop_'+proof.reason)
+ if(proof?.ok&&(!esVinculacionWhop(proof.binding)||proof.binding.code!==actual.reference.code||proof.binding.proofKind==='product_affiliate'&&sourceProductId!==undefined&&proof.binding.proofProductId!==sourceProductId))return result(422,undefined,'whop_invalid_binding')
  const binding=proof?.ok?proof.binding:null
- const r=await db.from(table).update({state:e.decision,affiliate_id:binding?.affiliateId??null,whop_user_id:binding?.userId??null,revision:actual.revision+1,reviewed_at:new Date().toISOString(),reviewed_by:actor}).eq('owner_id',e.ownerId).eq('state','pendiente').eq('revision',e.expected);if(r.error)return result(r.error.code==='23505'?409:503,undefined,r.error.code==='23505'?'duplicate_binding':'db_write');const saved=await record(db,e.ownerId);return saved?.revision===actual.revision+1&&saved.state===e.decision&&JSON.stringify(saved.reference)===JSON.stringify(actual.reference)&&JSON.stringify(saved.binding)===JSON.stringify(binding)?result(200,saved):result(409,undefined,'readback')
+ const r=await db.from(table).update({state:e.decision,affiliate_id:binding?.affiliateId??null,whop_user_id:binding?.userId??null,proof_kind:binding?(binding.proofKind??'legacy_affiliate'):null,proof_product_id:binding?.proofProductId??null,revision:actual.revision+1,reviewed_at:new Date().toISOString(),reviewed_by:actor}).eq('owner_id',e.ownerId).eq('state','pendiente').eq('revision',e.expected);if(r.error)return result(r.error.code==='23505'?409:503,undefined,r.error.code==='23505'?'duplicate_binding':'db_write');const saved=await record(db,e.ownerId);return saved?.revision===actual.revision+1&&saved.state===e.decision&&JSON.stringify(saved.reference)===JSON.stringify(actual.reference)&&JSON.stringify(saved.binding)===JSON.stringify(binding)?result(200,saved):result(409,undefined,'readback')
  }catch{return result(503,undefined,'review_error')}}
 
 /** Separate exact operator gate requires documented explicit owner permission for public QA display.

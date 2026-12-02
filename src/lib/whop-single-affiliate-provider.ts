@@ -1,7 +1,7 @@
 import 'server-only'
 import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {comprobarConexionWhop,leerAcotado} from './whop-connection-server'
-import {exactAffiliateFromProvider,type BoundAffiliate} from './whop-single-affiliate'
+import {exactAffiliateFromProvider,esVinculacionWhop,type BoundAffiliate} from './whop-single-affiliate'
 /** Supported Legacy-only account Affiliates resource; no native asset list or writes. */
 export type AffiliateDiagnostic = {ok:true;binding:BoundAffiliate}|{ok:false;reason:'disabled'|'identity'|'http'|'invalid_response'|'incomplete'|'no_exact_match'|'invalid_binding'|'transport';httpStatus?:number}
 export async function diagnosticarAfiliacionWhop(code:string,env:Record<string,string|undefined>=process.env,transporte:typeof fetch=fetch):Promise<AffiliateDiagnostic>{
@@ -48,4 +48,105 @@ export async function diagnosticarInscripcionesProducto(code:string,expectedProd
   if(users.size!==1)return 'invalid_binding'
   const n=expectedProducts.filter(p=>products.has(p)).length;return n===2?'both':n===1?'one':'none'
  }catch{return 'transport'}
+}
+
+type Env=Record<string,string|undefined>
+type DiagnosticFailure=Extract<AffiliateDiagnostic,{ok:false}>
+type CurrentRead={ok:true;value:unknown}|DiagnosticFailure
+type Enrollment={id:string;userId:string;username:string;productId:string;status:'active'|'archived'}
+type EnrollmentRead={ok:true;rows:Enrollment[]}|DiagnosticFailure
+const currentVersion='2026-12-01'
+const codeOK=(x:unknown):x is string=>typeof x==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(x)
+const productOK=(x:unknown):x is string=>typeof x==='string'&&/^prod_[A-Za-z0-9]{1,80}$/.test(x)
+const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
+const readEnabled=(code:string,env:Env)=>env.SOCIAS_WHOP_SINGLE_CODE_PROVIDER_READ_ENABLED==='true'&&codeOK(code)&&!!env.WHOP_API_KEY
+async function currentGET(path:string,env:Env,transporte:typeof fetch,query?:URLSearchParams):Promise<CurrentRead>{
+ try{
+  const url=new URL('https://api.whop.com/api/v1/'+path);if(query)url.search=query.toString()
+  const r=await transporte(url.toString(),{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+env.WHOP_API_KEY,'Api-Version-Date':currentVersion,Accept:'application/json'}})
+  if(!r.ok){void r.body?.cancel().catch(()=>{});return {ok:false,reason:'http',httpStatus:r.status}}
+  try{return {ok:true,value:await leerAcotado(r)}}catch{return {ok:false,reason:'invalid_response'}}
+ }catch{return {ok:false,reason:'transport'}}
+}
+/** Account-scoped query includes archived enrollments so an explicit withdrawal cannot
+ * be mistaken for an absent enrollment eligible through the open global program.
+ * The provider query is a prefix search; only exact usernames are kept. */
+async function enrollments(code:string,env:Env,transporte:typeof fetch):Promise<EnrollmentRead>{
+ const rows:Enrollment[]=[],ids=new Set<string>(),cursors=new Set<string>();let after:string|undefined
+ for(let page=0;page<10;page++){
+  const q=new URLSearchParams({account_id:WHOP_EXPECTED_BUSINESS,query:code,first:'50'});if(after)q.set('after',after)
+  const r=await currentGET('product_affiliates',env,transporte,q);if(!r.ok)return r
+  const x=r.value
+  if(!object(x)||!Array.isArray(x.data)||x.data.length>50||!object(x.page_info)||typeof x.page_info.has_next_page!=='boolean')return {ok:false,reason:'invalid_response'}
+  for(const raw of x.data){
+   if(!object(raw)||!object(raw.user)||typeof raw.user.username!=='string'||!object(raw.product)||typeof raw.id!=='string'||!/^apaf_[A-Za-z0-9]{1,80}$/.test(raw.id)||typeof raw.user.id!=='string'||!/^user_[A-Za-z0-9]{1,80}$/.test(raw.user.id)||!productOK(raw.product.id)||!['active','archived'].includes(String(raw.status)))return {ok:false,reason:'invalid_response'}
+   if(ids.has(raw.id))return {ok:false,reason:'incomplete'};ids.add(raw.id)
+   if(raw.user.username===code)rows.push({id:raw.id,userId:raw.user.id,username:raw.user.username,productId:raw.product.id,status:raw.status as Enrollment['status']})
+  }
+  if(new Set(rows.map(x=>x.userId)).size>1)return {ok:false,reason:'invalid_binding'}
+  if(!x.page_info.has_next_page)return {ok:true,rows}
+  const next=x.page_info.end_cursor
+  if(!x.data.length||typeof next!=='string'||!next||next.length>1024||/[\x00-\x1f\x7f]/.test(next)||cursors.has(next))return {ok:false,reason:'incomplete'}
+  cursors.add(next);after=next
+ }
+ return {ok:false,reason:'incomplete'}
+}
+function ownedProduct(value:unknown,id:string):value is Record<string,unknown>{return object(value)&&value.id===id&&object(value.account)&&value.account.id===WHOP_EXPECTED_BUSINESS}
+type Inspection={diagnostic:AffiliateDiagnostic;rows?:Enrollment[]}
+async function inspectBinding(code:string,sourceProductId:string|undefined,env:Env,transporte:typeof fetch):Promise<Inspection>{
+ if(!readEnabled(code,env))return {diagnostic:{ok:false,reason:'disabled'}}
+ if(sourceProductId!==undefined&&!productOK(sourceProductId))return {diagnostic:{ok:false,reason:'invalid_binding'}}
+ try{
+  const identity=await comprobarConexionWhop(env,transporte)
+  if(identity.estado!=='verificado'||identity.cuenta?.id!==WHOP_EXPECTED_BUSINESS)return {diagnostic:{ok:false,reason:'identity'}}
+  const [enrolled,source]=await Promise.all([enrollments(code,env,transporte),sourceProductId?currentGET('products/'+sourceProductId,env,transporte):Promise.resolve(null)])
+  if(source&&(!source.ok||!ownedProduct(source.value,sourceProductId!)))return {diagnostic:source.ok?{ok:false,reason:'invalid_binding'}:source}
+  if(enrolled.ok){
+   const candidates=enrolled.rows.filter(x=>sourceProductId===undefined||x.productId===sourceProductId)
+   if(sourceProductId!==undefined&&candidates.some(x=>x.status==='archived'))return {diagnostic:{ok:false,reason:'invalid_binding'},rows:enrolled.rows}
+   const active=candidates.filter(x=>x.status==='active').sort((a,b)=>a.productId.localeCompare(b.productId))
+   const chosen=active[0]
+   if(chosen){
+    if(active.some(x=>x.userId!==chosen.userId)||active.filter(x=>x.productId===chosen.productId).length!==1)return {diagnostic:{ok:false,reason:'invalid_binding'},rows:enrolled.rows}
+    if(!source){const p=await currentGET('products/'+chosen.productId,env,transporte);if(!p.ok||!ownedProduct(p.value,chosen.productId))return {diagnostic:p.ok?{ok:false,reason:'invalid_binding'}:p,rows:enrolled.rows}}
+    return {diagnostic:{ok:true,binding:{sellerId:WHOP_EXPECTED_BUSINESS,affiliateId:chosen.id,userId:chosen.userId,code,proofKind:'product_affiliate',proofProductId:chosen.productId}},rows:enrolled.rows}
+   }
+  }
+  // Existing account-wide affiliates remain valid evidence. Do not manufacture one
+  // from an apaf_ record, or change its commission/approval in the provider.
+  const legacy=await diagnosticarAfiliacionWhop(code,env,transporte)
+  return {diagnostic:legacy.ok||enrolled.ok?legacy:enrolled,rows:enrolled.ok?enrolled.rows:undefined}
+ }catch{return {diagnostic:{ok:false,reason:'transport'}}}
+}
+export async function diagnosticarVinculacionWhop(code:string,sourceProductId?:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<AffiliateDiagnostic>{
+ return (await inspectBinding(code,sourceProductId,env,transporte)).diagnostic
+}
+function sameBinding(a:BoundAffiliate,b:BoundAffiliate){return a.sellerId===b.sellerId&&a.userId===b.userId&&a.code===b.code&&a.affiliateId===b.affiliateId&&a.proofKind===b.proofKind&&a.proofProductId===b.proofProductId}
+async function inspectStored(binding:BoundAffiliate,env:Env,transporte:typeof fetch):Promise<Inspection>{
+ if(!esVinculacionWhop(binding))return {diagnostic:{ok:false,reason:'invalid_binding'}}
+ // Legacy must keep its exact original proof; discovering a product enrollment
+ // does not silently rewrite a previously reviewed account-wide association.
+ if(binding.proofKind!=='product_affiliate')return {diagnostic:await diagnosticarAfiliacionWhop(binding.code,env,transporte)}
+ return inspectBinding(binding.code,binding.proofProductId,env,transporte)
+}
+export async function verificarVinculacionWhop(binding:BoundAffiliate,env:Env=process.env,transporte:typeof fetch=fetch):Promise<BoundAffiliate|null>{
+ const r=await inspectStored(binding,env,transporte);return r.diagnostic.ok&&sameBinding(r.diagnostic.binding,binding)?r.diagnostic.binding:null
+}
+/** Checks the actual target, not an inferred all-products permission from the
+ * source enrollment. An archived target always wins over an open global offer. */
+export async function verificarPermisoProductoWhop(binding:BoundAffiliate,productId:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<boolean>{
+ if(!productOK(productId)||!esVinculacionWhop(binding)||!readEnabled(binding.code,env))return false
+ try{
+  const checked=await inspectStored(binding,env,transporte)
+  if(!checked.diagnostic.ok||!sameBinding(checked.diagnostic.binding,binding))return false
+  const [p,enrolled]=await Promise.all([currentGET('products/'+productId,env,transporte),checked.rows?Promise.resolve({ok:true as const,rows:checked.rows}):enrollments(binding.code,env,transporte)])
+  if(!p.ok||!ownedProduct(p.value,productId)||!enrolled.ok)return false
+  const matching=enrolled.rows.filter(x=>x.productId===productId)
+  if(matching.some(x=>x.userId!==binding.userId||x.status!=='active')||matching.length>1)return false
+  if(matching.length===1)return true
+  const rate=p.value.global_affiliate_percentage
+  if(p.value.global_affiliate_status!=='enabled'||typeof rate!=='number'||!Number.isFinite(rate)||rate<=0||rate>100)return false
+  const program=await currentGET('accounts/'+WHOP_EXPECTED_BUSINESS+'/affiliate_program',env,transporte)
+  return program.ok&&object(program.value)&&program.value.application_required===false
+ }catch{return false}
 }

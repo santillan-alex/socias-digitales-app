@@ -34,7 +34,7 @@ test('incomplete public reads do not manufacture total counts or stock; empty st
  const empty=await markup(publicPage({result:{catalogo:{alias:'mi-tienda',productos:[]},espejo:mirror([])}}));assert.match(empty,/Flor todavía no publicó productos/);assert.doesNotMatch(empty,/href="#productos-personales"|>0 productos</)
 })
 const aliasRules={aliasCatalogoPersonal:x=>typeof x==='string'&&x.length>=3,esAliasPersonal:x=>Boolean(x)}
-const Private=load('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{'next/link':{default:Link},'@/lib/catalogo-personal':aliasRules}).default
+const Private=load('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'next/link':{default:Link},'@/lib/catalogo-personal':aliasRules}).default
 const preview=props=>render(React.createElement(Private,props))
 test('private view preserves top navigation, committed alias states, eligibility and affiliate CTA',()=>{
  const granted=preview({inicial:{estado:'lista',alias:null,elegible:true},enlacesHabilitados:true});assert.match(granted,/Volver a mi inicio/);assert.ok(granted.indexOf('<nav')<granted.indexOf('<h1'));assert.match(granted,/Alias por reservar/);assert.match(granted,/Afiliarme a Flor en Whop/);assert.match(granted,/Reservar el alias por sí solo no autoriza su publicación/)
@@ -43,7 +43,7 @@ test('private view preserves top navigation, committed alias states, eligibility
  const saved=preview({inicial:{estado:'lista',alias:{alias:'mi-tienda',consentimiento:false,revision:1},elegible:true}});assert.match(saved,/Alias reservado/);assert.ok(!saved.includes('>Alias reservado</button>'));assert.match(saved,/disabled=""[^>]*value="mi-tienda"/)
  const fail=preview({inicial:{estado:'error'}});assert.match(fail,/role="alert"/);assert.doesNotMatch(fail,/whop\.com\/mujerblack|<input/)
 })
-const Muestra=load('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx').default
+const Muestra=load('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})}}).default
 test('public showcase link remains gated by saved opt-in, eligibility and feature state',()=>{
  for(const [publica,elegible,habilitada,allowed] of [[false,true,true,false],[true,true,false,false],[true,false,true,false],[true,true,true,true]]){
  const html=render(React.createElement(Muestra,{inicial:{alias:'mi-tienda',publica,revision:1},elegible,habilitada,enlacesHabilitados:true}));assert.equal(html.includes('href="https://app.sociasdigitales.com/catalogo/mi-tienda"'),allowed);assert.match(html,/Guardar autorización de muestra/);assert.match(html,/sin atribución comercial/)

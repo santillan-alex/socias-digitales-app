@@ -1,0 +1,180 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
+const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
+function load(file,deps={},env={},extra=''){
+ const mod={exports:{}}
+ const js=ts.transpileModule(read(file)+extra,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText
+ new Function('require','module','exports','fetch','navigator','window',js)(name=>Object.hasOwn(deps,name)?deps[name]:require(name),mod,mod.exports,env.fetch,env.navigator,env.window)
+ return mod.exports
+}
+function harness(file,props,deps={},env={},extra='',name='default'){
+ const cells=[],refs=[];let i=0,j=0
+ const hooks={useState(initial){const index=i++;if(!(index in cells))cells[index]=typeof initial==='function'?initial():initial;return[cells[index],value=>{cells[index]=typeof value==='function'?value(cells[index]):value}]},useRef(initial){const index=j++;return refs[index]??={current:initial}}}
+ const component=load(file,{react:hooks,...deps},env,extra)[name]
+ return{render(){i=0;j=0;return component(props)},cells}
+}
+function all(node){if(!node||typeof node!=='object')return[];return[node,...React.Children.toArray(node.props?.children).flatMap(all)]}
+function text(node){if(typeof node==='string'||typeof node==='number')return String(node);if(!node||typeof node!=='object')return'';return React.Children.toArray(node.props?.children).map(text).join('')}
+function control(tree,label){const result=all(tree).find(node=>['button','a'].includes(node.type)&&text(node)===label);assert.ok(result,'Control presente: '+label);return result}
+const settle=()=>new Promise(resolve=>setImmediate(resolve))
+const ownerFile='src/app/afiliadas/catalogo-personal/SingleCodeOwner.tsx',cardsFile='src/components/reto-catalogo/WhopMirrorCards.tsx',adminFile='src/app/admin/whop-single-code/SingleCodeReview.tsx'
+const native='https://whop.com/mujerblack/producto-fixture?a=fixture-A1'
+const parser=value=>{
+ const match=typeof value==='string'&&/^https:\/\/whop\.com\/mujerblack\/producto-fixture\?a=([A-Za-z0-9-]+)$/.exec(value)
+ return match?{reference:value,code:match[1]}:value==='fixture-A1'?{reference:value,code:value}:null
+}
+const ownerDeps={'@/lib/whop-single-affiliate':{parseSingleReferenceInput:parser}}
+const cardDeps={'@/lib/whop-public-catalog':{formatearARS:value=>value,enlaceProductoWhop:()=>true,fotoCatalogoPublica:()=>null,WHOP_MIRROR_CATEGORY_LABELS:{}}}
+const record={ownerId:'owner-fixture',state:'pendiente',revision:3,reference:{reference:native,code:'fixture-A1'}}
+const owner=(props={},env={})=>harness(ownerFile,{initial:null,enabled:true,eligible:true,...props},ownerDeps,env)
+
+test('checkout navigation accepts only exact official native or legacy checkout URLs',()=>{
+ const {checkoutURL}=load(cardsFile,cardDeps)
+ for(const url of [native,native.replace('?a=','/?a='),'https://whop.com/checkout/ch_FixtureA1','https://whop.com/checkout/ch_FixtureA1/'])assert.equal(checkoutURL(url),url)
+ for(const url of [null,1,' '+native,native+' ',native+'#x',native+'&utm_source=x',native+'&a=other',native.replace('fixture-A1',''),native.replace('https:','http:'),native.replace('whop.com','whop.com.evil.invalid'),native.replace('whop.com','evil.invalid@whop.com'),native.replace('whop.com','whop.com:443'),native.replace('mujerblack','other'),native.replace('producto-fixture','../producto-fixture'),native.replace('fixture-A1','fixture%2D1'),'https://whop.com/checkout/ch_fixture?x=1','https://whop.com/checkout/plan_fixture'])assert.equal(checkoutURL(url),null,String(url))
+})
+test('personal catalog URLs stay on the current origin with a bounded alias',()=>{
+ const {catalogoPersonalPath}=load(ownerFile,ownerDeps)
+ for(const url of ['/catalogo/maria','/catalogo/maria-ventas'])assert.equal(catalogoPersonalPath(url),url)
+ for(const url of [null,'https://evil.invalid/catalogo/maria','//evil.invalid/catalogo/maria','/catalogo/maria?next=evil','/catalogo/maria#x','/catalogo/../maria','/catalogo/maria%2fother','/catalogo/ab','/catalogo/'+ 'a'.repeat(33),'/catalogo/Maria','/catalogo/maria--ventas'])assert.equal(catalogoPersonalPath(url),null)
+})
+test('pending and reviewed screens describe real stages without claiming paid commissions',()=>{
+ const pending=text(owner({initial:record,catalogoUrl:'/catalogo/maria'}).render())
+ assert.match(pending,/Flor está revisando tu enlace/);assert.doesNotMatch(pending,/Ver mi catálogo|comisión confirmada|comisiones automáticas/)
+ const tree=owner({initial:{...record,state:'revisada'},catalogoUrl:'/catalogo/maria'}).render()
+ assert.match(text(tree),/Conexión aprobada por Flor/);assert.equal(control(tree,'Ver mi catálogo').props.href,'/catalogo/maria')
+ assert.doesNotMatch(text(tree),/comisión confirmada|comisiones automáticas/)
+ const inactive=owner({initial:{...record,state:'revisada'},catalogoUrl:'/catalogo/maria',eligible:false}).render()
+ assert.doesNotMatch(text(inactive),/Ver mi catálogo|Copiar enlace/);assert.ok(control(inactive,'Retirar conexión'))
+ const unsafe=owner({initial:{...record,state:'revisada'},catalogoUrl:'https://evil.invalid'}).render()
+ assert.doesNotMatch(text(unsafe),/Ver mi catálogo|Copiar enlace/)
+})
+test('owner submit requires a full referral link and actual consent, not a raw code',async()=>{
+ const calls=[],ui=owner({}, {fetch:async(url,options)=>{calls.push({url,body:JSON.parse(options.body)});return{ok:true,json:async()=>({record:{...record,revision:1}})}}})
+ let tree=ui.render(),input=all(tree).find(node=>node.type==='input'&&node.props.type==='text')
+ input.props.onChange({target:{value:'fixture-A1'}});tree=ui.render()
+ all(tree).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}})
+ assert.equal(control(ui.render(),'Enviar a Flor').props.disabled,true)
+ all(ui.render()).find(node=>node.type==='input'&&node.props.type==='text').props.onChange({target:{value:native}})
+ all(ui.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:false}})
+ assert.equal(control(ui.render(),'Enviar a Flor').props.disabled,true)
+ all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle();assert.equal(calls.length,0)
+ all(ui.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}})
+ const form=all(ui.render()).find(node=>node.type==='form');form.props.onSubmit({preventDefault(){}});form.props.onSubmit({preventDefault(){}});await settle()
+ assert.equal(calls.length,1);assert.deepEqual(calls[0],{url:'/api/whop-single-code',body:{action:'submit',expected:null,consentVersion:2,reference:native}})
+ assert.match(text(ui.render()),/Enlace enviado/);assert.doesNotMatch(text(ui.render()),/Conexión aprobada/)
+})
+test('uncertain owner save blocks repeated writes and offers a read-only reload',async()=>{
+ let calls=0,reloads=0
+ const ui=owner({}, {fetch:async()=>{calls++;return{ok:true,json:async()=>({record:{...record,revision:99}})}},window:{location:{reload(){reloads++}}}})
+ all(ui.render()).find(node=>node.type==='input'&&node.props.type==='text').props.onChange({target:{value:native}})
+ all(ui.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}})
+ const form=all(ui.render()).find(node=>node.type==='form');form.props.onSubmit({preventDefault(){}});await settle()
+ assert.match(text(ui.render()),/No pudimos comprobar el cambio/);assert.equal(control(ui.render(),'Enviar a Flor').props.disabled,true)
+ all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle();assert.equal(calls,1)
+ control(ui.render(),'Actualizar').props.onClick();assert.equal(reloads,1)
+})
+test('catalog copy confirms only after clipboard success and uses the current origin',async()=>{
+ let finish,copied
+ const ui=owner({initial:{...record,state:'revisada'},catalogoUrl:'/catalogo/maria'}, {navigator:{clipboard:{writeText:value=>{copied=value;return new Promise(resolve=>{finish=resolve})}}},window:{location:{origin:'https://app.sociasdigitales.com'}}})
+ control(ui.render(),'Copiar enlace').props.onClick();assert.equal(copied,'https://app.sociasdigitales.com/catalogo/maria')
+ assert.ok(control(ui.render(),'Copiando…'));assert.doesNotMatch(text(ui.render()),/Enlace copiado\./)
+ finish();await settle();assert.ok(control(ui.render(),'Copiado'));assert.match(text(ui.render()),/Enlace copiado\./)
+})
+test('clipboard failure remains an error with a manual copy fallback',async()=>{
+ const ui=owner({initial:{...record,state:'revisada'},catalogoUrl:'/catalogo/maria'}, {navigator:{clipboard:{writeText:async()=>{throw Error()}}},window:{location:{origin:'https://app.sociasdigitales.com'}}})
+ control(ui.render(),'Copiar enlace').props.onClick();await settle()
+ assert.match(text(ui.render()),/No pudimos copiarlo/);assert.doesNotMatch(text(ui.render()),/Enlace copiado\./);assert.ok(control(ui.render(),'Copiar enlace'))
+})
+test('withdrawal invalidates a clipboard operation still in flight',async()=>{
+ let finish
+ const ui=owner({initial:{...record,state:'revisada'},catalogoUrl:'/catalogo/maria'}, {navigator:{clipboard:{writeText:()=>new Promise(resolve=>{finish=resolve})}},window:{location:{origin:'https://app.sociasdigitales.com'}},fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'retirada',revision:4}})})})
+ control(ui.render(),'Copiar enlace').props.onClick();control(ui.render(),'Retirar conexión').props.onClick();await settle();finish();await settle()
+ assert.match(text(ui.render()),/Conexión retirada/);assert.doesNotMatch(text(ui.render()),/Enlace copiado\./)
+})
+test('admin approval requires attestation and a current alias, then checks the exact readback',async()=>{
+ const calls=[],ui=harness(adminFile,{initial:[{...record,alias:'maria'}]}, {}, {fetch:async(url,options)=>{calls.push({url,body:JSON.parse(options.body)});return{ok:true,json:async()=>({record:{...record,state:'revisada',revision:4}})}}})
+ assert.equal(control(ui.render(),'Aprobar conexión').props.disabled,true)
+ control(ui.render(),'Aprobar conexión').props.onClick();await settle();assert.equal(calls.length,0)
+ all(ui.render()).find(node=>node.type==='input').props.onChange({target:{checked:true}})
+ const approve=control(ui.render(),'Aprobar conexión');approve.props.onClick();approve.props.onClick();await settle()
+ assert.equal(calls.length,1);assert.deepEqual(calls[0].body,{ownerId:record.ownerId,expected:3,decision:'revisada',confirmed:true})
+ assert.match(text(ui.render()),/El catálogo usará su código en los productos autorizados/);assert.doesNotMatch(text(ui.render()),/No habilita ventas automáticas/)
+ const noAlias=harness(adminFile,{initial:[{...record,alias:null}]}).render();assert.equal(control(noAlias,'Aprobar conexión').props.disabled,true)
+})
+test('ambiguous admin response blocks another review without claiming approval',async()=>{
+ let calls=0,reloads=0
+ const ui=harness(adminFile,{initial:[{...record,alias:'maria'}]}, {}, {fetch:async()=>{calls++;return{ok:true,json:async()=>({record:{...record,state:'revisada',revision:7}})}},window:{location:{reload(){reloads++}}}})
+ all(ui.render()).find(node=>node.type==='input').props.onChange({target:{checked:true}})
+ control(ui.render(),'Aprobar conexión').props.onClick();await settle()
+ assert.equal(control(ui.render(),'Aprobar conexión').props.disabled,true);assert.equal(all(ui.render()).find(node=>node.type==='input').props.disabled,true)
+ assert.doesNotMatch(text(ui.render()),/Conexión aprobada\./);control(ui.render(),'Rechazar').props.onClick();await settle();assert.equal(calls,1)
+ control(ui.render(),'Actualizar y comprobar').props.onClick();assert.equal(reloads,1)
+})
+function buy(env){return harness(cardsFile,{alias:'maria',id:'prod_fixture'},cardDeps,env,'\nexports.__PersonalBuy=PersonalBuy;','__PersonalBuy')}
+test('buy uses one guarded request and navigates only to a validated official URL',async()=>{
+ let finish,calls=0;const assigned=[]
+ const ui=buy({fetch:()=>{calls++;return new Promise(resolve=>{finish=()=>resolve({ok:true,json:async()=>({mode:'native',url:native})})})},window:{location:{assign:url=>assigned.push(url)}}})
+ const button=control(ui.render(),'Comprar');button.props.onClick();button.props.onClick()
+ assert.equal(calls,1);assert.ok(control(ui.render(),'Comprobando…'));finish();await settle();assert.deepEqual(assigned,[native])
+})
+test('invalid or lost checkout responses never navigate or repeat a possibly ambiguous request',async()=>{
+ for(const response of [{ok:true,json:async()=>({url:native+'&extra=1'})},{ok:false,json:async()=>({url:native})},null]){
+  let calls=0,reloads=0;const assigned=[]
+  const ui=buy({fetch:async()=>{calls++;if(!response)throw Error();return response},window:{location:{assign:url=>assigned.push(url),reload(){reloads++}}}})
+  const button=control(ui.render(),'Comprar');button.props.onClick();await settle();control(ui.render(),'Comprar').props.onClick();await settle()
+  assert.equal(calls,1);assert.deepEqual(assigned,[]);assert.equal(control(ui.render(),'Comprar').props.disabled,true);assert.match(text(ui.render()),/No pudimos comprobar el enlace/)
+  control(ui.render(),'Actualizar y reintentar').props.onClick();assert.equal(reloads,1)
+ }
+})
+test('alias reservation refreshes the next stage only after the saved revision is confirmed',async()=>{
+ for(const revision of [1,9]){
+  let refreshes=0
+  const deps={'next/link':props=>React.createElement('a',props),'next/navigation':{useRouter:()=>({refresh(){refreshes++}})},'@/lib/catalogo-personal':{aliasCatalogoPersonal:value=>value==='maria',esAliasPersonal:value=>value?.alias==='maria'}}
+  const ui=harness('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{inicial:{estado:'lista',elegible:true,alias:null},enlacesHabilitados:true},deps,{window:{confirm:()=>true},fetch:async()=>({ok:true,json:async()=>({alias:{alias:'maria',consentimiento:false,revision}})})})
+  all(ui.render()).find(node=>node.type==='input').props.onChange({target:{value:'maria'}})
+  await all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}})
+  assert.equal(refreshes,revision===1?1:0)
+ }
+})
+test('long references wrap and interactive forms retain accessible mobile targets',()=>{
+ const html=renderToStaticMarkup(owner().render())
+ assert.match(html,/aria-label="Vinculación de tu catálogo"/);assert.match(html,/id="enlace-whop-personal"/);assert.match(html,/text-base/);assert.match(html,/min-h-11/)
+ const admin=renderToStaticMarkup(harness(adminFile,{initial:[{...record,alias:'maria'}]}).render())
+ assert.match(admin,/break-all/);assert.match(admin,/min-h-11/)
+})
+
+async function catalogPage({single=true,eligible=true,links=[],native=true}={}){
+ const Mi=()=>null,Muestra=()=>null,Single=()=>null,Native=()=>null
+ const deps={'next/navigation':{redirect(){throw Error('unexpected redirect')}},'./MuestraPersonal':{default:Muestra},'./MiCatalogoPersonal':{default:Mi},'./NativeLinksOwner':{default:Native},'./SingleCodeOwner':{default:Single},'@/lib/catalogo-personal-server':{leerMiCatalogoPersonal:async()=>({estado:'lista',elegible:true,alias:null}),leerMiMuestra:async()=>({muestra:{alias:'maria',publica:true,revision:2},elegible:true,habilitada:true})},'@/lib/whop-personal-native-links-server':{leerMisEnlacesNativos:async()=>({enabled:native,eligible:true,products:[],links})},'@/lib/whop-single-affiliate-server':{leerMiCodigoWhop:async()=>({enabled:single,eligible,products:[],record:null,pilotAvailable:false})}}
+ const tree=await load('src/app/afiliadas/catalogo-personal/page.tsx',deps).default()
+ return{tree,Mi,Muestra,Single,Native}
+}
+test('one-link flow takes precedence without exposing a second manual form',async()=>{
+ const {tree,Mi,Muestra,Single,Native}=await catalogPage({native:false})
+ assert.equal(all(tree).find(node=>node.type===Mi).props.enlacesHabilitados,true)
+ assert.equal(all(tree).find(node=>node.type===Muestra).props.enlacesHabilitados,true)
+ assert.ok(all(tree).find(node=>node.type===Single));assert.equal(all(tree).some(node=>node.type===Native),false)
+})
+test('prior manual authorizations stay visible with withdrawal available while new manual submissions close',async()=>{
+ const links=['pendiente','aprobada','rechazada','retirada'].map((state,index)=>({productId:'prod_fixture'+index,url:native,state,revision:1,showcaseRevision:2}))
+ const {tree,Native}=await catalogPage({links})
+ const history=all(tree).find(node=>node.type==='details');assert.ok(history);assert.equal(history.props.open,true);assert.match(text(history),/Enlaces anteriores/)
+ const block=all(history).find(node=>node.type===Native);assert.deepEqual(block.props.initial,links);assert.equal(block.props.enabled,false);assert.equal(block.props.eligible,false)
+ const dependencies={'@/lib/whop-personal-native-links':{parseNativeLinkBatch:()=>null,nativeBatchCoverage:()=>({mixed:false,total:0,saved:0,approved:0,missing:[]}),NATIVE_LINK_MAX:30,NATIVE_PASTE_MAX:100000}}
+ const historical=harness('src/app/afiliadas/catalogo-personal/NativeLinksOwner.tsx',block.props,dependencies).render()
+ assert.equal(all(historical).some(node=>node.type==='form'),false)
+ assert.equal(all(historical).filter(node=>node.type==='button'&&text(node)==='Retirar enlace').length,3)
+})
+test('legacy manual linking remains available when the one-link flow is disabled or ineligible',async()=>{
+ for(const options of [{single:false},{eligible:false}]){
+  const {tree,Native,Single}=await catalogPage(options)
+  const block=all(tree).find(node=>node.type===Native);assert.ok(block);assert.equal(block.props.enabled,true);assert.equal(block.props.eligible,true)
+  assert.equal(all(tree).some(node=>node.type===Single),false)
+ }
+})
+test('public catalog consent remains informative and does not imply Whop approval',()=>{
+ const Component=load('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})}}).default
+ const html=renderToStaticMarkup(React.createElement(Component,{inicial:{alias:'maria',publica:false,revision:1},elegible:true,habilitada:true,enlacesHabilitados:true}))
+ assert.match(html,/esperá la aprobación de Flor/);assert.match(html,/catálogo informativo, sin atribución comercial/);assert.doesNotMatch(html,/Whop está aprobado|comisiones garantizadas/)
+})

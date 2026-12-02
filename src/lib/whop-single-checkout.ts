@@ -12,10 +12,18 @@ export function checkoutTuple(raw:unknown,productId:string,now=Date.now()):Check
  const p=(raw.items as MirrorPrivate[]).find(x=>x.productId===productId)
  return p?.productoUrl?{sellerId:WHOP_EXPECTED_BUSINESS,productId,variantId:p.variantId,productUrl:p.productoUrl,priceARS:p.priceARS}:null
 }
-export function isCurrentBuyable(tuple:CheckoutTuple,product:unknown,variant:unknown):boolean{
+export function isCurrentBuyable(tuple:CheckoutTuple,product:unknown,variant:unknown,requireGlobalProgram=true):boolean{
  if(tuple.sellerId!==WHOP_EXPECTED_BUSINESS||!obj(product)||!obj(variant)||!obj(product.account)||!obj(variant.account)||!obj(variant.product))return false
- if(product.id!==tuple.productId||product.account.id!==tuple.sellerId||product.visibility!=='visible'||product.global_affiliate_status!=='enabled'||typeof product.global_affiliate_percentage!=='number'||product.global_affiliate_percentage<=0||typeof product.route!=='string'||tuple.productUrl!=='https://whop.com/mujerblack/'+product.route||!obj(product.default_variant)||product.default_variant.id!==tuple.variantId)return false
+ if(product.id!==tuple.productId||product.account.id!==tuple.sellerId||product.visibility!=='visible'||typeof product.route!=='string'||tuple.productUrl!=='https://whop.com/mujerblack/'+product.route||!obj(product.default_variant)||product.default_variant.id!==tuple.variantId)return false
+ if(requireGlobalProgram&&(product.global_affiliate_status!=='enabled'||typeof product.global_affiliate_percentage!=='number'||!Number.isFinite(product.global_affiliate_percentage)||product.global_affiliate_percentage<=0))return false
  return variant.id===tuple.variantId&&variant.account.id===tuple.sellerId&&variant.product.id===tuple.productId&&variant.visibility==='visible'&&variant.release_method==='buy_now'&&variant.billing_type==='one_time'&&variant.currency==='ars'&&typeof variant.initial_price==='number'&&Number.isFinite(variant.initial_price)&&variant.initial_price===Number(tuple.priceARS)&&variant.unlimited_stock===false&&typeof variant.stock==='number'&&Number.isSafeInteger(variant.stock)&&variant.stock>0
+}
+/** Official Whop product route plus the literal, verified affiliate code.
+ * The caller must independently verify current product authorization first. */
+export function personalNativeProductURL(tuple:CheckoutTuple,binding:BoundAffiliate):string|null{
+ if(tuple.sellerId!==WHOP_EXPECTED_BUSINESS||binding.sellerId!==tuple.sellerId||!/^[A-Za-z0-9-]{1,80}$/.test(binding.code)||
+   !/^https:\/\/whop\.com\/mujerblack\/[a-z0-9][a-z0-9-]{0,159}$/.test(tuple.productUrl))return null
+ const url=new URL(tuple.productUrl);url.searchParams.set('a',binding.code);return url.href
 }
 export function verifiedCheckoutResponse(raw:unknown,tuple:CheckoutTuple,binding:BoundAffiliate):ProviderCheckout|null{
  if(tuple.sellerId!==WHOP_EXPECTED_BUSINESS||binding.sellerId!==tuple.sellerId||!PLAN.test(tuple.variantId)||!obj(raw)||raw.account_id!==tuple.sellerId||raw.affiliate_code!==binding.code||raw.mode!=='payment'||!obj(raw.variant)||raw.variant.id!==tuple.variantId||typeof raw.id!=='string'||!CID.test(raw.id)||typeof raw.purchase_url!=='string')return null

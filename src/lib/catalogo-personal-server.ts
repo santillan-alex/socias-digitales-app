@@ -3,6 +3,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { createClient } from './supabase/server'
 import { createAdminClient } from './supabase/admin'
 import { esCuentaPrueba } from './test-accounts'
+import { permitePilotoComercialPrueba } from './catalogo-test-pilot'
 import { aliasCatalogoPersonal,elegibleCatalogoPersonal,entradaAliasPersonal,proyectarCatalogoPersonal,type AliasPersonal,type CatalogoPersonalPublico,type EstadoMiCatalogo,type ProductoVersionadoPublico } from './catalogo-personal'
 import { proveedorCatalogoPersonalDisponible,resolverCatalogoPersonalVerificado } from './catalogo-personal-provider-server'
 import { CAMPOS_RETO_PRODUCTOS,pilotoRetoHabilitado } from './reto-catalogo-server'
@@ -24,18 +25,22 @@ async function sesion():Promise<Sesion|FallaSesion>{
  try{
   const db=await createClient(),{data:{user},error}=await db.auth.getUser()
   if(error||!user||user.is_anonymous)return {estado:'sin_sesion'}
-  if(esCuentaPrueba(user.id)||!idReto(user.id))return {estado:'sin_sesion'}
+  // Own reads and withdrawals remain possible when a commercial QA pilot ends.
+  // Positive actions still require the separately checked eligibility below.
+  if(!idReto(user.id))return {estado:'sin_sesion'}
   return {db,id:user.id,confirmada:Boolean(user.email&&user.email_confirmed_at)}
  }catch(e){unstable_rethrow(e);return {estado:'error'}}
 }
 async function elegibilidad(db:Db,id:string):Promise<boolean|null>{
+ const permitirCuentaPrueba=permitePilotoComercialPrueba(id)
+ if(esCuentaPrueba(id)&&!permitirCuentaPrueba)return false
  const [perfil,afiliada,reto]=await Promise.all([
   db.from('perfiles').select('id,rol,estado,tipo_usuario,desafio_socias_habilitada,desafio_socias_estado,socias_farmaci_habilitada').eq('id',id).maybeSingle(),
   db.from('accesos_afiliadas').select('usuaria_id,habilitada').eq('usuaria_id',id).maybeSingle(),
   db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',id).maybeSingle(),
  ])
  if(perfil.error||!perfil.data||perfil.data.id!==id||afiliada.error||reto.error||afiliada.data&&afiliada.data.usuaria_id!==id||reto.data&&reto.data.usuaria_id!==id)return null
- return elegibleCatalogoPersonal(perfil.data,afiliada.data?.habilitada===true,reto.data?.estado==='aprobada')
+ return elegibleCatalogoPersonal(perfil.data,afiliada.data?.habilitada===true,reto.data?.estado==='aprobada',{permitirCuentaPrueba})
 }
 async function leerAlias(s:Sesion){
  const lectura=await s.db.from('catalogo_personal_aliases').select('owner_id,slug,consentimiento_publico,revision').eq('owner_id',s.id).maybeSingle()
@@ -147,7 +152,7 @@ export async function leerMuestraPersonalPublica(alias:unknown):Promise<Catalogo
   const db=createAdminClient()
   const consent=()=>db.from('catalogo_personal_aliases').select(camposMuestra).eq('slug',alias).eq('muestra_publica',true).eq('version_consentimiento_muestra',3).maybeSingle()
   const primera=await consent(),id=primera.data?.owner_id
-  if(primera.error||!idReto(id)||esCuentaPrueba(id))return null
+  if(primera.error||!idReto(id)||esCuentaPrueba(id)&&!permitePilotoComercialPrueba(id))return null
   const a=dtoMuestra(primera.data,id);if(!a?.publica||a.alias!==alias)return null
   const autorizado=async()=>{
    const [acceso,encuesta,auth]=await Promise.all([elegibilidad(db,id),bienvenidaCompletaCatalogo(db,id),db.auth.admin.getUserById(id)])

@@ -1,9 +1,11 @@
 'use client'
 import { useRef,useState } from 'react'
 import Link from 'next/link'
+import {useRouter} from 'next/navigation'
 import { aliasCatalogoPersonal,esAliasPersonal,type EstadoMiCatalogo } from '@/lib/catalogo-personal'
 const btn='inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2'
 export default function MiCatalogoPersonal({inicial,enlacesHabilitados=false}:{inicial:EstadoMiCatalogo;enlacesHabilitados?:boolean}){
+ const router=useRouter()
  const actual=inicial.estado==='lista'?inicial.alias:null,elegible=inicial.estado==='lista'&&inicial.elegible
  const [guardado,setGuardado]=useState(actual),[alias,setAlias]=useState(actual?.alias??''),[ocupado,setOcupado]=useState(false),[error,setError]=useState(''),[aviso,setAviso]=useState(''),[incierto,setIncierto]=useState(false)
  const consentimiento=false
@@ -16,7 +18,7 @@ export default function MiCatalogoPersonal({inicial,enlacesHabilitados=false}:{i
    const r=await fetch('/api/catalogo-personal',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({alias,consentimiento,esperado:guardado?.revision??null}),signal:AbortSignal.timeout(12000)}),body=await r.json()
    if(!r.ok){if(!guardado&&r.status===409&&body.error==='Ese alias no está disponible. Elegí otro.'){setError(body.error);return}throw Error(typeof body.error==='string'?body.error:'No pudimos confirmar el guardado.')}
    if(!esAliasPersonal(body.alias)||body.alias.alias!==alias||body.alias.consentimiento!==consentimiento||body.alias.revision!==(guardado?guardado.revision+1:1))throw Error('No pudimos confirmar el guardado.')
-   setGuardado(body.alias);setAviso('Alias guardado. La autorización de muestra se gestiona por separado.')
+   setGuardado(body.alias);setAviso('Alias guardado. Ya podés continuar con tu catálogo.');router.refresh()
   }catch(e){setError(e instanceof Error?e.message:'No pudimos confirmar el guardado.');setIncierto(true)}finally{setOcupado(false);lock.current=false}
  }
  return <main className="mx-auto min-w-0 max-w-3xl px-5 pb-2 pt-7 text-[#211C19] sm:px-8 sm:pt-8">
@@ -24,7 +26,7 @@ export default function MiCatalogoPersonal({inicial,enlacesHabilitados=false}:{i
  <header className="rounded-[24px] border border-[#E7DDD5] bg-[#F4CAD8] px-5 py-6 sm:px-8 sm:py-8">
   <p className="text-xs font-semibold uppercase tracking-[.16em] text-[#294A38]">Tu negocio · Afiliadas</p>
   <h1 className="mt-2 font-serif text-3xl font-semibold tracking-[-.035em] sm:text-4xl">Mi catálogo personal.</h1>
-  <p className="mt-3 max-w-lg text-sm leading-6 text-[#294A38]">{inicial.estado==='lista'&&!elegible?'Tu acceso actual no incluye el catálogo de ventas. Si tenías una autorización anterior, podés retirarla desde acá.':enlacesHabilitados?'Reservá tu alias y autorizá la muestra para compartir tus productos. Los enlaces de venta que aportes requieren revisión de Flor.':'Reservá tu alias. La publicación de la muestra y los enlaces de venta se autorizan por separado.'}</p>
+  <p className="mt-3 max-w-lg text-sm leading-6 text-[#294A38]">{inicial.estado==='lista'&&!elegible?'Tu acceso actual no incluye el catálogo de ventas. Si tenías una autorización anterior, podés retirarla desde acá.':enlacesHabilitados?'Elegí el nombre de tu catálogo y conectá tu cuenta con un enlace de Whop. Flor revisará la vinculación.':'Reservá el nombre de tu catálogo y elegí cuándo compartirlo.'}</p>
  </header>
  {inicial.estado!=='lista'?<p role={inicial.estado==='error'?'alert':'status'} className="mt-5 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 text-sm">{inicial.estado==='sin_confirmar'?'Confirmá tu correo.':inicial.estado==='error'?'No pudimos comprobar tu catálogo. Volvé a cargar.':'Esta función todavía está en preparación.'}</p>:
  <section className="mt-5 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7">
@@ -41,12 +43,12 @@ export default function MiCatalogoPersonal({inicial,enlacesHabilitados=false}:{i
  </section>}
  {elegible&&<section aria-label="Afiliación Whop" className="mt-5 rounded-[24px] border border-[#E7DDD5] bg-[#FAF7F3] p-5 sm:p-7">
   <div className="flex flex-wrap items-center justify-between gap-4">
-   <div className="min-w-0 max-w-[27rem]"><p className="text-xs font-semibold uppercase tracking-[.12em] text-[#294A38]">Ventas · MujerBlack</p><h2 className="mt-1 font-impact text-xl font-semibold tracking-tight">Afiliación en Whop</h2><p className="mt-2 text-sm leading-6 text-[#655B56]">Solicitá afiliación en Whop. Cuando esté aprobada, cargá tus enlaces en tu catálogo personal.</p></div>
+   <div className="min-w-0 max-w-[27rem]"><p className="text-xs font-semibold uppercase tracking-[.12em] text-[#294A38]">Ventas · MujerBlack</p><h2 className="mt-1 font-impact text-xl font-semibold tracking-tight">Afiliación en Whop</h2><p className="mt-2 text-sm leading-6 text-[#655B56]">Solicitá tu afiliación. Una vez aprobada, pegá el enlace de un producto para conectar tu catálogo.</p></div>
    <a href="https://whop.com/mujerblack/affiliates" target="_blank" rel="noopener noreferrer" className={`${btn} w-full sm:w-auto`}>Afiliarme a Flor en Whop</a>
   </div>
  </section>}
  {elegible&&<section className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#E7DDD5] py-4">
-  <div className="min-w-0"><h2 className="font-impact text-lg font-semibold">Productos de Flor</h2><p className="mt-1 text-sm leading-5 text-[#655B56]">Reutilizaremos las fichas publicadas. No necesitás cargar productos nuevamente.</p></div>
+  <div className="min-w-0"><h2 className="font-impact text-lg font-semibold">Productos de Flor</h2><p className="mt-1 text-sm leading-5 text-[#655B56]">Tu catálogo muestra la selección de productos publicada por Flor.</p></div>
   <Link href="/catalogo" prefetch={false} className="inline-flex min-h-11 items-center rounded-full border border-[#E7DDD5] bg-[#FFFDFA] px-5 text-sm font-medium text-[#294A38] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#294A38]">Ver catálogo común</Link>
  </section>}
  </main>

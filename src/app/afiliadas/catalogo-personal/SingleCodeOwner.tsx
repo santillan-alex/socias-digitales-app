@@ -1,22 +1,75 @@
 'use client'
 import {useRef,useState} from 'react'
 import {parseSingleReferenceInput,type SingleCodeRecord} from '@/lib/whop-single-affiliate'
-export default function SingleCodeOwner({initial,enabled,eligible,pilotAvailable=false}:{initial:SingleCodeRecord|null;products?:Array<{id:string;name:string}>;enabled:boolean;eligible:boolean;pilotAvailable?:boolean}){
- const [r,setR]=useState(initial),[reference,setReference]=useState(''),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(false),[message,setMessage]=useState(''),lock=useRef(false)
- const parsed=parseSingleReferenceInput(reference),valid=!!parsed
+
+export function catalogoPersonalPath(raw:unknown):string|null{
+ if(typeof raw!=='string'||!raw.startsWith('/catalogo/'))return null
+ const alias=raw.slice('/catalogo/'.length)
+ return alias.length>=3&&alias.length<=32&&/^[a-z]+(?:-[a-z]+)*$/.test(alias)?raw:null
+}
+
+type Props={initial:SingleCodeRecord|null;products?:Array<{id:string;name:string}>;enabled:boolean;eligible:boolean;pilotAvailable?:boolean;catalogoUrl?:string}
+export default function SingleCodeOwner({initial,enabled,eligible,pilotAvailable=false,catalogoUrl}:Props){
+ const [r,setR]=useState(initial),[reference,setReference]=useState(''),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(false),[message,setMessage]=useState('')
+ const [copying,setCopying]=useState(false),[copy,setCopy]=useState<{text:string;error:boolean}|null>(null)
+ const lock=useRef(false),copyLock=useRef(false),copySequence=useRef(0)
+ const parsed=parseSingleReferenceInput(reference),valid=!!parsed&&parsed.reference.startsWith('https://whop.com/mujerblack/')
+ const reviewed=r?.state==='revisada',pending=r?.state==='pendiente',step=reviewed?2:pending?1:0,path=catalogoPersonalPath(catalogoUrl)
+ const active=enabled&&eligible
+
  async function save(action:'submit'|'withdraw'){
-  if(lock.current||blocked||action==='submit'&&(!enabled||!eligible||!valid||!consent)||action==='withdraw'&&!r)return
-  lock.current=true;setBusy(true);setMessage('')
-  try{const input=action==='submit'?{action,expected:r?.revision??null,consentVersion:2,reference:parsed!.reference}:{action,expected:r!.revision}
+  if(lock.current||blocked||action==='submit'&&(!active||!valid||!consent)||action==='withdraw'&&!r)return
+  lock.current=true;copySequence.current++;setCopy(null);setBusy(true);setMessage('')
+  try{
+   const input=action==='submit'?{action,expected:r?.revision??null,consentVersion:2,reference:parsed!.reference}:{action,expected:r!.revision}
    const response=await fetch('/api/whop-single-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),cache:'no-store',signal:AbortSignal.timeout(12000)}),d=await response.json(),next=d.record as SingleCodeRecord
    if(!response.ok||!next||next.revision!==(r?.revision??0)+1||next.state!==(action==='submit'?'pendiente':'retirada'))throw Error()
-   setR(next);setReference('');setConsent(false);setMessage(action==='submit'?'Conexión enviada a Flor.':'Conexión retirada.')
-  }catch{setBlocked(true);setMessage('No pudimos comprobar el cambio. Actualizá antes de reintentar.')}finally{lock.current=false;setBusy(false)}
+   setR(next);setReference('');setConsent(false);setMessage(action==='submit'?'Enlace enviado. Flor revisará tu conexión.':'Conexión retirada.')
+  }catch{setBlocked(true);setMessage('No pudimos comprobar el cambio. Actualizá antes de reintentar.')}
+  finally{lock.current=false;setBusy(false)}
  }
- return <section className="mx-auto max-w-3xl px-5 pb-8 sm:px-8"><div className="border-t border-[#E7DDD5] pt-5"><h2 className="font-serif text-2xl">Conectá tu cuenta Whop una vez</h2><p className="mt-2 text-sm leading-6">Pegá el enlace completo de afiliación de cualquier producto de MujerBlack que te entregó Whop. Detectamos el código automáticamente; no tenés que separarlo. Flor comprobará la titularidad y la afiliación. La revisión es necesaria antes de habilitar enlaces automáticos de compra.</p>
- {enabled&&eligible&&<p className="mt-3 text-sm leading-6 text-[#655B56]">¿Todavía no tenés tu enlace? <a href="https://whop.com/affiliates/buyers/marketplace/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-[#294A38] underline">Abrir Marketplace de afiliados de Whop</a>. Buscá MujerBlack y, en Refer buyers, copiá el enlace de un producto.</p>}
- {r&&r.state!=='retirada'&&<p role="status" className="mt-3 text-sm">{r.state==='revisada'?'Afiliación comprobada por Flor y Whop · el resultado de cada comisión se confirma en Whop.':r.state==='pendiente'?'Pendiente de revisión.':'Conexión rechazada.'}</p>}
- {enabled&&eligible&&(!r||r.state==='rechazada'||r.state==='retirada')&&<form className="mt-4 space-y-3" onSubmit={e=>{e.preventDefault();void save('submit')}}><fieldset disabled={busy||blocked} className="space-y-3"><label className="block text-sm">Tu enlace completo de Whop<input type="text" inputMode="url" maxLength={320} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Pegá acá el enlace que copiaste de Whop" value={reference} onChange={e=>setReference(e.target.value)} className="mt-1 w-full rounded-xl border border-[#D8CFC8] p-3" required/></label>{reference&&<p role="status" className="text-xs leading-5 text-[#655B56]">{parsed?'Código detectado. Flor debe comprobar que es tuyo.':'Pegá un enlace válido de MujerBlack, con el código de afiliación incluido.'}</p>}<label className="flex items-start gap-2 text-sm leading-6"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>Declaro que pertenece a mi cuenta Whop. Autorizo a Flor a comprobar mi afiliación de MujerBlack y, una vez validada, a Socias a generar y publicar enlaces de compra de los productos autorizados con mi código. Puedo retirar esta autorización.</label></fieldset><button type="submit" disabled={busy||blocked||!valid||!consent} className="min-h-11 rounded-full bg-[#294A38] px-5 text-sm text-white disabled:opacity-50">Conectar con Whop</button></form>}
- {pilotAvailable&&(r?.state==='revisada'||r?.state==='pendiente')&&<a href="/afiliadas/catalogo-personal/whop-piloto" className="mt-3 inline-flex min-h-11 items-center rounded-full border border-[#E7DDD5] px-4 text-sm">Abrir mis dos referencias de prueba</a>}
- {r&&r.state!=='retirada'&&<button type="button" disabled={busy||blocked} onClick={()=>void save('withdraw')} className="mt-3 min-h-11 text-sm underline">Retirar conexión</button>}{message&&<p role={blocked?'alert':'status'} className="mt-3 text-sm">{message}</p>}{blocked&&<button type="button" className="min-h-11 underline" onClick={()=>window.location.reload()}>Actualizar</button>}</div></section>
+
+ async function copiar(){
+  if(copyLock.current||!active||!reviewed||!path||busy||blocked)return
+  copyLock.current=true;const sequence=++copySequence.current;setCopying(true);setCopy(null)
+  try{
+   await navigator.clipboard.writeText(new URL(path,window.location.origin).href)
+   if(sequence===copySequence.current)setCopy({text:'Enlace copiado.',error:false})
+  }catch{
+   if(sequence===copySequence.current)setCopy({text:'No pudimos copiarlo. Mantené presionado «Ver mi catálogo» para copiar el enlace.',error:true})
+  }finally{copyLock.current=false;setCopying(false)}
+ }
+
+ return <section aria-labelledby="conexion-whop-titulo" className="mx-auto min-w-0 max-w-3xl px-5 pb-8 sm:px-8">
+  <div className="min-w-0 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7">
+   <h2 id="conexion-whop-titulo" className="font-serif text-2xl">Un enlace para tu catálogo.</h2>
+   <p className="mt-2 text-sm leading-6 text-[#655B56]">Pegá un enlace de afiliación de MujerBlack. Usaremos tu código en los productos autorizados de tu catálogo.</p>
+   <ol aria-label="Vinculación de tu catálogo" className="mt-4 grid grid-cols-3 gap-2">
+    {['Tu enlace','Revisión de Flor','Tu catálogo'].map((label,index)=><li key={label} aria-current={step===index?'step':undefined} className={`min-w-0 rounded-xl border px-3 py-3 text-xs leading-5 ${index<=step?'border-[#EC9BB6] bg-[#F4CAD8] text-[#294A38]':'border-[#E7DDD5] bg-[#FAF7F3] text-[#655B56]'}`}><span className="block font-semibold">{index+1}</span>{label}</li>)}
+   </ol>
+   {!active&&r&&r.state!=='retirada'&&<p role="status" className="mt-4 text-sm leading-6 text-[#655B56]">Tu conexión está guardada. Tu acceso actual no habilita nuevas compras desde el catálogo; podés retirar la conexión.</p>}
+   {active&&r&&r.state!=='retirada'&&<div role="status" className={`mt-4 rounded-xl border p-4 text-sm leading-6 ${reviewed?'border-[#294A38] bg-[#FAF7F3] text-[#294A38]':'border-[#EC9BB6] bg-[#F4CAD8] text-[#294A38]'}`}>
+    <p className="font-semibold">{reviewed?'Conexión aprobada por Flor.':pending?'Flor está revisando tu enlace.':'Revisá tu enlace de Whop.'}</p>
+    <p>{reviewed?'Tu código queda asociado a los productos autorizados.':pending?'Cuando se complete la revisión, podrás compartir tu catálogo con tu código.':'Podés enviar otro enlace de tu cuenta para una nueva revisión.'}</p>
+   </div>}
+   {active&&(!r||r.state==='rechazada'||r.state==='retirada')&&<form className="mt-5 space-y-4" onSubmit={e=>{e.preventDefault();void save('submit')}}>
+    <fieldset disabled={busy||blocked} className="space-y-3">
+     <label htmlFor="enlace-whop-personal" className="block text-sm font-medium">Tu enlace de Whop<input id="enlace-whop-personal" type="text" inputMode="url" maxLength={320} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Pegá el enlace de un producto" value={reference} onChange={e=>setReference(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[#D8CFC8] bg-[#FAF7F3] p-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]" required/></label>
+     {reference&&<p role="status" className="break-all text-sm leading-6 text-[#655B56]">{valid?'Código detectado: '+parsed!.code:'Pegá el enlace completo de MujerBlack con tu código de afiliación.'}</p>}
+     <label className="flex min-h-11 items-start gap-3 py-2 text-sm leading-6"><input type="checkbox" className="mt-1" checked={consent} onChange={e=>setConsent(e.target.checked)}/>Declaro que el enlace pertenece a mi cuenta Whop. Autorizo a Flor a comprobar mi afiliación y a Socias a publicar los enlaces de los productos autorizados con mi código. Puedo retirar esta autorización.</label>
+    </fieldset>
+    <button type="submit" disabled={busy||blocked||!valid||!consent} className="min-h-11 w-full rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38] sm:w-auto">{busy?'Enviando…':'Enviar a Flor'}</button>
+    <p className="text-sm leading-6 text-[#655B56]">¿Todavía no tenés tu enlace? <a href="https://whop.com/affiliates/buyers/marketplace/" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-[#294A38] underline">Buscar MujerBlack en Whop</a>.</p>
+   </form>}
+   {active&&reviewed&&path&&<div className="mt-4 rounded-xl border border-[#E7DDD5] bg-[#FAF7F3] p-4">
+    <p className="text-sm font-semibold text-[#294A38]">Tu catálogo personal</p>
+    <div className="mt-3 flex flex-wrap gap-3"><a href={path} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Ver mi catálogo</a><button type="button" disabled={copying||busy||blocked} onClick={()=>void copiar()} className="min-h-11 rounded-full border border-[#D8CFC8] px-5 py-3 text-sm font-semibold text-[#294A38] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">{copying?'Copiando…':copy&&!copy.error?'Copiado':'Copiar enlace'}</button></div>
+    {copy&&<p role={copy.error?'alert':'status'} className="mt-3 text-sm leading-6 text-[#294A38]">{copy.text}</p>}
+   </div>}
+   {pilotAvailable&&(reviewed||pending)&&<a href="/afiliadas/catalogo-personal/whop-piloto" className="mt-3 inline-flex min-h-11 items-center rounded-full border border-[#E7DDD5] px-4 text-sm">Ver referencias de prueba</a>}
+   {r&&r.state!=='retirada'&&<button type="button" disabled={busy||blocked} onClick={()=>void save('withdraw')} className="mt-3 min-h-11 text-sm font-medium text-[#294A38] underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Retirar conexión</button>}
+   {message&&<p role={blocked?'alert':'status'} className="mt-3 text-sm leading-6 text-[#294A38]">{message}</p>}
+   {blocked&&<button type="button" className="mt-2 min-h-11 text-sm font-medium text-[#294A38] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]" onClick={()=>window.location.reload()}>Actualizar</button>}
+  </div>
+ </section>
 }

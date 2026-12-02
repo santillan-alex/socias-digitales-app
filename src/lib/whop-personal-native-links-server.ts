@@ -7,6 +7,7 @@ import {leerEspejoWhopPublico} from './whop-public-catalog-server'
 import {aliasCatalogoPersonal} from './catalogo-personal'
 import {idReto} from './reto-catalogo'
 import {esCuentaPrueba} from './test-accounts'
+import {permitePilotoComercialPrueba} from './catalogo-test-pilot'
 import {nativeLinkInput,nativeReviewInput,nativeLinkDto,matchesNativeMirror,projectNativeLinks,NATIVE_LINK_MAX,nativeLinkCode,type NativeLink} from './whop-personal-native-links'
 const CAMPOS='owner_id,product_id,native_url,state,consent_version,showcase_revision,revision'
 const schema=()=>process.env.SOCIAS_WHOP_NATIVE_LINKS_SCHEMA_READY==='true'
@@ -15,9 +16,9 @@ type DB=ReturnType<typeof createAdminClient>
 type Result={status:number;link?:NativeLink|null}
 async function own(){
  const db=await createClient(),{data:{user},error}=await db.auth.getUser()
- if(error||!user||user.is_anonymous||!idReto(user.id)||esCuentaPrueba(user.id))return null
+ if(error||!user||user.is_anonymous||!idReto(user.id))return null
  const m=await leerMiMuestra()
- return {id:user.id,eligible:Boolean(user.email&&user.email_confirmed_at&&m.elegible&&m.muestra?.publica),muestra:m.muestra}
+ return {id:user.id,eligible:Boolean((!esCuentaPrueba(user.id)||permitePilotoComercialPrueba(user.id))&&user.email&&user.email_confirmed_at&&m.elegible&&m.muestra?.publica),muestra:m.muestra}
 }
 async function read(db:DB,ownerId:string,productId:string):Promise<NativeLink|null>{
  const r=await db.from('whop_personal_native_links').select(CAMPOS).eq('owner_id',ownerId).eq('product_id',productId).maybeSingle()
@@ -109,7 +110,7 @@ export async function leerEnlacesNativosPublicos(alias:string):Promise<Record<st
  try{
   const db=createAdminClient(),r=await db.from('catalogo_personal_aliases').select('owner_id').eq('slug',alias).eq('muestra_publica',true).maybeSingle()
   const id=r.data?.owner_id
-  if(r.error||!idReto(id)||esCuentaPrueba(id))return {}
+  if(r.error||!idReto(id)||esCuentaPrueba(id)&&!permitePilotoComercialPrueba(id))return {}
   const a=await aliasActual(db,id)
   if(!a||a.alias!==alias||!(await leerMuestraPersonalPublica(alias)))return {}
   const [links,mirror]=await Promise.all([rows(db,id),leerEspejoWhopPublico()])
