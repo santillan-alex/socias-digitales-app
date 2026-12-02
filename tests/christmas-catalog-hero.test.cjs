@@ -27,3 +27,9 @@ test('ornament strip contains at most three existing public refined handbag asse
  assert.doesNotMatch(markup({estado:'lista',productos:[]},{estado:'error',productos:[],consultadoEn:null}),/sd-holiday-bag-strip/)
  const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');assert.match(css,/@media\(prefers-reduced-motion:no-preference\)\{\s*\[data-catalogo-general\] .sd-holiday-bag-dangle\{animation:sd-holiday-bag-float/);assert.match(css,/sd-holiday-bag-strip\[data-pausado="true"\] .sd-holiday-bag-dangle\{animation-play-state:paused/);assert.match(source,/object-contain/);assert.match(source,/CarterasColgantes espejo=\{espejo\} pausado=\{pausado\}/)
 })
+
+
+test('Reto dark hero opts into the established platform contrast rule',()=>{
+ const classroom=fs.readFileSync(path.resolve(__dirname,'../src/app/reto-diciembre/RetoClassroom.tsx'),'utf8'); const globalCss=fs.readFileSync(path.resolve(__dirname,'../src/app/globals.css'),'utf8');
+ assert.match(classroom,/header className="[^"]*bg-\[\#294A38\] text-white"/); assert.match(globalCss,/\.platform-design \[class\*="bg-\[\#294A38\]"\]\[class\*="text-white"\] h1/)
+})
