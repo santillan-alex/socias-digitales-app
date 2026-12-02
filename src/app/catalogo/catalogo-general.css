@@ -1,0 +1,36 @@
+/* Storefront-only interactions. No animations, layout shifts or changes to product images. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-catalogo-general] :is(a,button) {
+    transition-property: color, background-color, border-color, opacity, transform;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+  }
+  [data-catalogo-general] [aria-label="Catálogo de diciembre"] > article {
+    transition: transform 160ms ease-out, border-color 160ms ease-out;
+  }
+  [data-catalogo-general] [aria-label="Buscar productos"] button[aria-pressed="true"] {
+    border-color: #294a38;
+  }
+  [data-catalogo-general] :is(a,button):active:not(:disabled) {
+    transform: scale(.99);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  [data-catalogo-general] [aria-label="Catálogo de diciembre"] > article:hover {
+    transform: translateY(-2px);
+    border-bottom-color: #ab7967;
+  }
+  [data-catalogo-general] [aria-label="Buscar productos"] button:not([aria-pressed="true"]):not(:disabled):hover {
+    border-color: #294a38;
+  }
+  [data-catalogo-general] :is(a,button):not(:disabled):hover {
+    opacity: .92;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-catalogo-general] :is(a,button),
+  [data-catalogo-general] [aria-label="Catálogo de diciembre"] > article {
+    transition: none !important;
+    animation: none !important;
+  }
+}
