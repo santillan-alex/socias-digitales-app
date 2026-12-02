@@ -27,16 +27,21 @@ async function permiteReferencia(db:DB,id:string,reference:string,code:string){
  const pilot=internalPilotForOwner(id,code);if(pilot?.some(p=>p.url===reference)&&validateInternalPilotReference(reference))return true
  return !!validateReferenceInSnapshot(reference,await snapshot(db))
 }
+/** Operator-attested exact native test references; does not approve or publish an affiliation. */
+function manualNativePilot(r:SingleCodeRecord|null,id:string,showcaseRevision:number){
+ if(process.env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_MANUAL_REVIEW_ENABLED!=='true'||r?.state!=='pendiente'||r.ownerId!==id||r.showcaseRevision!==showcaseRevision||!r.reference||r.binding||String(r.revision)!==process.env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_MANUAL_REVIEW_REVISION)return null
+ return internalPilotForOwner(id,r.reference.code)
+}
 export async function leerMiPilotoWhop(){
  if(!singleCodeEnabled())return null
- try{const a=await own();if(!a?.eligible||!a.muestra?.publica||!singleCodeOwnerEnabled(a.id))return null;const r=await record(createAdminClient(),a.id);if(r?.state!=='revisada'||!r.reference||!r.binding||r.showcaseRevision!==a.muestra.revision)return null
+ try{const a=await own();if(!a?.eligible||!a.muestra?.publica||!singleCodeOwnerEnabled(a.id))return null;const r=await record(createAdminClient(),a.id);const manual=manualNativePilot(r,a.id,a.muestra.revision);if(manual){const [again,ownerAgain]=await Promise.all([record(createAdminClient(),a.id),own()]);return ownerAgain?.id===a.id&&ownerAgain.eligible&&ownerAgain.muestra?.revision===a.muestra.revision&&JSON.stringify(manualNativePilot(again,a.id,a.muestra.revision))===JSON.stringify(manual)?manual:null}if(r?.state!=='revisada'||!r.reference||!r.binding||r.showcaseRevision!==a.muestra.revision)return null
  const binding=await verificarAfiliacionWhop(r.reference.code);if(!binding||JSON.stringify(binding)!==JSON.stringify(r.binding))return null
  const assets=internalPilotForOwner(a.id,r.reference.code);if(!assets)return null
  const [again,ownerAgain]=await Promise.all([record(createAdminClient(),a.id),own()]);return ownerAgain?.id===a.id&&ownerAgain.eligible&&ownerAgain.muestra?.revision===r.showcaseRevision&&again?.revision===r.revision&&again.state==='revisada'?assets:null
  }catch{return null}
 }
 const result=(status:number,record?:SingleCodeRecord|null,diagnostic?:string)=>({status,record,diagnostic})
-export async function leerMiCodigoWhop(){if(!schema())return {status:200,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};try{const a=await own();if(!a)return {status:401,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};const db=createAdminClient(),r=await record(db,a.id),enabled=singleCodeOwnerEnabled(a.id);return {status:200,enabled,eligible:a.eligible,record:r,products:[],pilotAvailable:!!(enabled&&a.eligible&&r?.state==='revisada'&&r.binding&&internalPilotForOwner(a.id,r.binding.code))}}catch{return {status:503,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false}}}
+export async function leerMiCodigoWhop(){if(!schema())return {status:200,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};try{const a=await own();if(!a)return {status:401,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};const db=createAdminClient(),r=await record(db,a.id),enabled=singleCodeOwnerEnabled(a.id);return {status:200,enabled,eligible:a.eligible,record:r,products:[],pilotAvailable:!!(enabled&&a.eligible&&a.muestra&&(manualNativePilot(r,a.id,a.muestra.revision)||r?.state==='revisada'&&r.binding&&r.showcaseRevision===a.muestra.revision&&internalPilotForOwner(a.id,r.binding.code)))}}catch{return {status:503,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false}}}
 export async function guardarMiCodigoWhop(raw:unknown){
  const e=parseSingleCodeInput(raw);if(!e)return result(400);if(!schema())return result(403)
  try{const a=await own();if(!a)return result(401);if(e.action==='submit'&&(!singleCodeOwnerEnabled(a.id)||!a.eligible||!a.muestra?.publica))return result(403)
@@ -64,3 +69,17 @@ export async function revisarCodigoWhop(raw:unknown){const e=singleCodeReviewInp
  const binding=proof?.ok?proof.binding:null
  const r=await db.from(table).update({state:e.decision,affiliate_id:binding?.affiliateId??null,whop_user_id:binding?.userId??null,revision:actual.revision+1,reviewed_at:new Date().toISOString(),reviewed_by:actor}).eq('owner_id',e.ownerId).eq('state','pendiente').eq('revision',e.expected);if(r.error)return result(r.error.code==='23505'?409:503,undefined,r.error.code==='23505'?'duplicate_binding':'db_write');const saved=await record(db,e.ownerId);return saved?.revision===actual.revision+1&&saved.state===e.decision&&JSON.stringify(saved.reference)===JSON.stringify(actual.reference)&&JSON.stringify(saved.binding)===JSON.stringify(binding)?result(200,saved):result(409,undefined,'readback')
  }catch{return result(503,undefined,'review_error')}}
+
+/** Separate exact operator gate requires documented explicit owner permission for public QA display.
+ * This route only exposes two previously observed native links, never provider binding or purchase API. */
+export async function leerPilotoWhopPublico(alias:string){
+ const id=singleCodePilotOwner(),publicRevision=process.env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_MANUAL_PUBLIC_SHOWCASE_REVISION
+ if(!singleCodeEnabled()||!id||!aliasCatalogoPersonal(alias)||process.env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_MANUAL_PUBLIC_ENABLED!=='true'||process.env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_MANUAL_PUBLIC_ALIAS!==alias||!publicRevision)return null
+ try{
+  const db=createAdminClient(),a=await ownerAlias(db,id);if(!a||a.alias!==alias||String(a.revision)!==publicRevision||!await leerMuestraPersonalPublica(alias))return null
+  const r=await record(db,id),assets=manualNativePilot(r,id,a.revision);if(!assets)return null
+  const [again,after,publica]=await Promise.all([record(db,id),ownerAlias(db,id),leerMuestraPersonalPublica(alias)])
+  if(!after||after.alias!==alias||after.revision!==a.revision||!publica||JSON.stringify(manualNativePilot(again,id,a.revision))!==JSON.stringify(assets))return null
+  return assets.map((a,i)=>({id:a.productId,url:a.url,label:'Referencia '+(i+1)}))
+ }catch{return null}
+}
