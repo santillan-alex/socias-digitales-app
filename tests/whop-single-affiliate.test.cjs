@@ -38,13 +38,13 @@ function setup(opts={}){
  return {m,calls,get row(){return current}}
 }
 test('one connection owned and consented; full withdrawal while disabled',async()=>{
- process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY='true';process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED='true'
+ process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY='true';process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID=owner
  for(const opts of [{anonymous:true},{eligible:false},{test:true}]){const s=setup(opts);assert.notEqual((await s.m.guardarMiCodigoWhop(input)).status,200);assert.equal(s.calls.length,0)}
  const s=setup();assert.equal((await s.m.guardarMiCodigoWhop(input)).status,200);assert.equal(s.row.code,code);assert.equal(s.row.affiliate_id,null)
  process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED='false';assert.equal((await s.m.guardarMiCodigoWhop(input)).status,403);assert.equal((await s.m.guardarMiCodigoWhop({action:'withdraw',expected:1})).status,200);assert.equal(s.row.code,null);assert.equal(s.row.reference,null);assert.equal(s.row.whop_user_id,null)
 })
 test('Flor explicit owner binding + provider identity; current product and consent rechecked',async()=>{
- process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY='true';process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED='true'
+ process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY='true';process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID=owner
  const s=setup();await s.m.guardarMiCodigoWhop(input);const e={ownerId:owner,expected:1,decision:'revisada',confirmed:true}
  for(const opts of [{admin:false},{admin:true,changed:true},{admin:true,publicDenied:true},{admin:true,providerDenied:true}]){const r=setup({...opts,row:s.row});assert.notEqual((await r.m.revisarCodigoWhop(e)).status,200);assert.equal(r.calls.length,0)}
  const r=setup({admin:true,row:s.row});assert.equal((await r.m.revisarCodigoWhop(e)).status,200);assert.equal(r.row.whop_user_id,'user_fixture');assert.equal(r.row.affiliate_id,'aff_fixture');assert.equal(rules.automaticAffiliateCheckoutAvailable(),false)
@@ -58,4 +58,11 @@ test('private exact A/B assets require exact owner gate and matching native URLs
 test('private same-db schema and commercial feature remains closed',()=>{
  const sql=read('supabase/whop-single-affiliate-proposed.sql');assert.match(sql,/enable row level security/);assert.match(sql,/revoke all.*from public,anon,authenticated,service_role/);assert.match(sql,/whop_single_reviewed_user_unique/);assert.doesNotMatch(sql,/grant .*to (anon|authenticated)|security definer/)
  assert.doesNotMatch(read('src/lib/whop-single-affiliate-server.ts'),/api\.whop\.com|fetch\(|checkout_configurations/)
+})
+
+test('one field is confined to exact configured pilot owner, deny missing/wrong owner',async()=>{
+ process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY='true';process.env.SOCIAS_WHOP_SINGLE_CODE_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_PILOT_ENABLED='true';process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID=admin;
+ const s=setup();assert.equal((await s.m.leerMiCodigoWhop()).enabled,false);assert.equal((await s.m.guardarMiCodigoWhop(input)).status,403);assert.equal(s.calls.length,0);
+ const r=setup({admin:true});assert.equal((await r.m.revisarCodigoWhop({ownerId:owner,expected:1,decision:'revisada',confirmed:true})).status,403);assert.equal(r.calls.length,0);
+ delete process.env.SOCIAS_WHOP_SINGLE_CODE_INTERNAL_OWNER_ID;assert.equal((await r.m.leerCodigosWhopAdmin()).status,403);assert.equal((await s.m.guardarMiCodigoWhop(input)).status,403);
 })
