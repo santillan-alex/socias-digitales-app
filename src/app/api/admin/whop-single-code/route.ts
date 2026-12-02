@@ -9,5 +9,5 @@ export async function POST(request:Request){
  let input:unknown
  try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await leerImagenAcotada(request,1800)))}catch(e){return whopJson({error:'Revisá los datos.'},e instanceof ImagenDemasiadoGrande?413:400)}
  const r=await revisarCodigoWhop(input)
- return r.status===200?whopJson({record:r.record}):whopJson({error:'No pudimos confirmar la conexión.'},r.status)
+ return r.status===200?whopJson({record:r.record}):whopJson({error:'No pudimos confirmar la conexión.',diagnostic:r.diagnostic},r.status)
 }
