@@ -136,3 +136,27 @@ test('cached image gets its verified optical framing even when load occurred bef
  const observed=states[1];foto().props.children.props.ref({complete:true,naturalWidth:f.width,naturalHeight:f.height})
  assert.equal(states[1],observed)
 })
+
+test('ordinary approved local photos request responsive thumbnails and fall back to the original before marking pending',()=>{
+ const p={id:'prod_ordinary',nombre:'Foto local',categoria:'carteras',foto:'disponible',fotoUrl:'/catalogo/mujerblack/foto-aprobada.webp',precioARS:'100000'}
+ function foto(product=p){cursor=0;const tree=mod.exports.default({productos:[product]});const child=tree.props.children[0].props.children[0];return child.type(child.props)}
+ states.length=0
+ const local=foto().props.children
+ assert.equal(local.props.src,p.fotoUrl)
+ assert.match(local.props.srcSet,/_next\/image\?url=%2Fcatalogo%2Fmujerblack%2Ffoto-aprobada\.webp&w=384&q=75 384w/)
+ assert.match(local.props.sizes,/max-width: 699px/)
+ assert.equal(local.props.loading,'lazy')
+ local.props.onError()
+ const fallback=foto().props.children
+ assert.equal(fallback.props.src,p.fotoUrl)
+ assert.equal(fallback.props.srcSet,undefined)
+ fallback.props.onError()
+ assert.equal(foto().props.children,'Foto pendiente')
+ states.length=0
+ const reviewed=foto({...p,id:localFrames[0].productId,fotoUrl:localFrames[0].url}).props.children
+ assert.equal(reviewed.props.srcSet,undefined)
+ assert.equal(reviewed.props.src,localFrames[0].url)
+ states.length=0
+ const native=foto({...p,fotoUrl:'https://assets-2-prod.whop.com/public/uploads/other/image.webp'}).props.children
+ assert.equal(native.props.srcSet,undefined)
+})

@@ -21,19 +21,28 @@ export function encuadreNativoRevisado(productId:string,url:string,width:number,
 export function encuadreFotoRevisada(productId:string,url:string,width:number,height:number){
  return encuadreNativoRevisado(productId,url,width,height)??ENCUADRES_LOCALES_REVISADOS.find(f=>f.productId===productId&&f.url===url&&f.width===width&&f.height===height)
 }
+// The approved local square photo is a stable fallback. Browsers request an
+// appropriately sized optimized WebP for ordinary cards; optically reviewed
+// crops retain the exact original dimensions used by their framing assertions.
+const CATALOG_CARD_SIZES='(max-width: 359px) calc(100vw - 32px), (max-width: 699px) calc((100vw - 45px) / 2), (max-width: 1050px) calc((100vw - 92px) / 3), (max-width: 1408px) calc((100vw - 138px) / 3), 424px'
+function responsiveLocalPhoto(url:string){
+ return [256,384,640,828,1080,1200].map(w=>`/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=75 ${w}w`).join(', ')
+}
 function Foto({producto}:{producto:MirrorItem}){
- const [fallo,setFallo]=useState<string|null>(null),[medida,setMedida]=useState<{url:string;width:number;height:number}|null>(null)
+ const [fallo,setFallo]=useState<string|null>(null),[medida,setMedida]=useState<{url:string;width:number;height:number}|null>(null),[falloOptimizado,setFalloOptimizado]=useState<string|null>(null)
  const url=producto.fotoUrl?fotoCatalogoPublica(producto.fotoUrl,producto.id):null
+ const revisar=!!url&&[...ENCUADRES_NATIVOS_REVISADOS,...ENCUADRES_LOCALES_REVISADOS].some(f=>f.productId===producto.id&&f.url===url)
+ const srcSet=url&&!revisar&&falloOptimizado!==url&&url.startsWith('/catalogo/mujerblack/')?responsiveLocalPhoto(url):undefined
  const encuadre=url&&medida?.url===url?encuadreFotoRevisada(producto.id,url,medida.width,medida.height):undefined
  // React hydration can attach after a cached image has fired its load event. Read the
  // same dimensions at attachment, and ignore repeat observations to avoid render loops.
  function medir(imagen:HTMLImageElement){
-  if(!url)return
+  if(!url||!revisar)return
   const {naturalWidth:width,naturalHeight:height}=imagen
   if(!width||!height){if(fallo!==url)setFallo(url);return}
   if(medida?.url!==url||medida.width!==width||medida.height!==height)setMedida({url,width,height})
  }
- return <div className="flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#F5F1ED] p-0 text-center text-xs text-[#746A64]" style={encuadre?.frameColor&&fallo!==url?{backgroundColor:encuadre.frameColor}:undefined}>{url&&fallo!==url?<img src={url} alt={producto.nombre} loading="lazy" decoding="async" referrerPolicy="no-referrer" ref={imagen=>{if(imagen?.complete)medir(imagen)}} onLoad={e=>medir(e.currentTarget)} onError={()=>setFallo(url)} className="h-full w-full object-contain" style={{transform:encuadre?`scale(${encuadre.scale})`:'none',transformOrigin:encuadre?.origin??'center'}}/>:'Foto pendiente'}</div>
+ return <div className="flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#F5F1ED] p-0 text-center text-xs text-[#746A64]" style={encuadre?.frameColor&&fallo!==url?{backgroundColor:encuadre.frameColor}:undefined}>{url&&fallo!==url?<img src={url} srcSet={srcSet} sizes={srcSet?CATALOG_CARD_SIZES:undefined} alt={producto.nombre} loading="lazy" decoding="async" referrerPolicy="no-referrer" ref={imagen=>{if(imagen?.complete)medir(imagen)}} onLoad={e=>medir(e.currentTarget)} onError={()=>srcSet?setFalloOptimizado(url):setFallo(url)} className="h-full w-full object-contain" style={{transform:encuadre?`scale(${encuadre.scale})`:'none',transformOrigin:encuadre?.origin??'center'}}/>:'Foto pendiente'}</div>
 }
 export function checkoutURL(raw:unknown):string|null{
  if(typeof raw!=='string'||raw.length>300)return null

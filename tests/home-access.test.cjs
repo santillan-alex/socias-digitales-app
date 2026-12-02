@@ -97,6 +97,7 @@ function pagina({ perfil = socia, errorPerfil = null, user = { id: 'propia' }, e
     'next/navigation': { redirect: destino => { throw new Error('redirect:' + destino) } },
     '@/lib/supabase/server': { createClient: async () => db },
     './ProximaClase': { default: ({ variante }) => React.createElement('div', { 'data-proximo-hito': variante }) },
+    './RetoDashboardCard': { default: () => null },
     '@/components/ArrowIcon': icon, '@/components/NavigationIcon': icon,
     '@/components/StudentShellFrame': { default: Frame },
     '@/components/LockedModules': { default: LockedModules },

@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Playfair_Display, Poppins } from "next/font/google";
 import "./globals.css";
-import PushNotifications from "@/components/PushNotifications";
+import DeferredPushNotifications from "@/components/DeferredPushNotifications";
 import PlatformAppearance from "@/components/PlatformAppearance";
 
 const poppins = Poppins({
   variable: "--font-poppins",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800", "900"],
+  preload: false, // Only fetch weights when the current screen uses them.
 });
 
 const dmSans = DM_Sans({
@@ -74,7 +75,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <PlatformAppearance>{children}</PlatformAppearance>
-        <PushNotifications />
+        <DeferredPushNotifications />
       </body>
     </html>
   );

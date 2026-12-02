@@ -53,14 +53,17 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
 
   if (perfil?.rol === 'admin') redirect('/admin')
   if (errorPerfil || !perfil) return <main className="min-h-screen bg-[#F4EFEA] px-5 py-12"><section className="mx-auto max-w-xl rounded-3xl border border-[#E7DDD5] bg-[#FFFDFA] p-6"><h1 className="font-serif text-3xl">No pudimos comprobar tu acceso.</h1><p role="alert" className="mt-4 text-sm leading-6">Volvé a intentarlo. Tu cuenta y tus avances no se modificaron.</p><a href="/inicio" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Reintentar</a></section></main>
-  const [accesoResultados,accesoMetricas,accesoMiDia,accesoAfiliadas] = await Promise.all([permisoResultados(supabase,user.id),permisoMetricas(supabase,user.id),permisoMiDia(supabase,user.id),leerAccesoAfiliadas(supabase,user.id,perfil)])
-  const reto = retoDiciembreHabilitado() && perfil.estado === 'activa'
-    ? await supabase.from('reto_diciembre_membresias').select('estado').eq('usuaria_id',user.id).maybeSingle() : null
+  // These isolated, user-scoped reads do not depend on one another.
+  const [accesoResultados,accesoMetricas,accesoMiDia,accesoAfiliadas,reto] = await Promise.all([
+    permisoResultados(supabase,user.id), permisoMetricas(supabase,user.id), permisoMiDia(supabase,user.id),
+    leerAccesoAfiliadas(supabase,user.id,perfil),
+    retoDiciembreHabilitado() && perfil.estado === 'activa'
+      ? supabase.from('reto_diciembre_membresias').select('estado').eq('usuaria_id',user.id).maybeSingle() : null,
+  ])
   if (esPerfilBaseReto(perfil) && !accesoAfiliadas.habilitada && !accesoAfiliadas.error) {
     if (reto?.error) return <main className="min-h-dvh bg-[#F4EFEA] px-5 py-12"><h1 className="font-serif text-3xl">No pudimos comprobar tu acceso.</h1><p role="alert" className="mt-4 text-sm">Volvé a intentarlo.</p><Link href="/inicio" className="mt-4 inline-flex min-h-11 items-center text-[#294A38] underline">Reintentar</Link></main>
     if (esMembresiaReto(reto?.data?.estado)) redirect(RUTA_RETO_DICIEMBRE)
   }
-  const resumenAvisos = await leerAvisosSinLeer(supabase, user.id)
   const nombre = perfil?.nombre?.trim().split(' ')[0] || user.user_metadata?.nombre || 'Socia'
 
   const acceso = accesoInicio(perfil)
@@ -74,19 +77,25 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
   const ahoraInicial = await leerHoraServidor()
   const mesCalendario = (await searchParams)?.mes
   const esGratuito = acceso.gratuito
-  const solicitudFarmasi = perfil.estado === 'activa' && perfil.socias_farmaci_habilitada !== true
-    ? await supabase.from('solicitudes_socias_farmasi').select('usuaria_id').eq('usuaria_id', user.id).maybeSingle()
-    : null
+  // Keep the early role/cohort checks above; once resolved, gather the
+  // independent home widgets together instead of serial network round trips.
+  const [resumenAvisos, solicitudFarmasi, agendaResultado] = await Promise.all([
+    leerAvisosSinLeer(supabase, user.id),
+    perfil.estado === 'activa' && perfil.socias_farmaci_habilitada !== true
+      ? supabase.from('solicitudes_socias_farmasi').select('usuaria_id').eq('usuaria_id', user.id).maybeSingle() : null,
+    leerAgendaParaPerfil(supabase,user,perfil).then(agenda => ({ agenda, error: false as const })).catch(() => {
+      console.error('agenda_read_failed')
+      return { agenda: null, error: true as const }
+    }),
+  ])
   const farmasiPendiente = solicitudFarmasi?.data?.usuaria_id === user.id
   const farmasiSinComprobar = Boolean(solicitudFarmasi?.error)
   const soloPendienteFarmasi = esGratuito && (farmasiPendiente || farmasiSinComprobar) && !soloAfiliada
   const clasesGratuitas = esGratuito && !soloAfiliada && !soloFarmasi && !soloPendienteFarmasi && perfil ? await leerCatalogoClases(perfil) : []
   const accesoCerrado = perfil?.desafio_socias_estado === 'rechazada' || perfil?.desafio_socias_estado === 'bloqueada'
-  let hitos: HitoAgenda[] = [], errorAgenda = false
-  if(perfil) {
-    try { const agenda=await leerAgendaParaPerfil(supabase,user,perfil);mostrarAgenda=agenda.habilitada;hitos=agenda.hitos }
-    catch { errorAgenda = true;mostrarAgenda=mostrarClase||acceso.farmasi;console.error('agenda_read_failed') }
-  }
+  const hitos: HitoAgenda[] = agendaResultado.agenda?.hitos ?? []
+  const errorAgenda = agendaResultado.error
+  mostrarAgenda = agendaResultado.agenda?.habilitada ?? (mostrarClase || acceso.farmasi)
   return (
     <StudentShellFrame datos={{ nombre, formacion: mostrarClase, farmasi: acceso.farmasi, conocerSocias: acceso.conocerSocias, comunidad: puedeUsarComunidad(perfil), afiliadas: accesoAfiliadas.habilitada,
       herramientas: { resultados: accesoResultados.permitido && !accesoResultados.error, metricas: accesoMetricas.permitido && !accesoMetricas.error, miDia: accesoMiDia.permitido && !accesoMiDia.error, logros: puedeVerLogros(perfil) },
