@@ -58,7 +58,8 @@ const FOTOS_CATALOGO=[
  {productId:'prod_TXBv4EIBSTunP',variantId:'plan_GV1wPMUHtIswv',path:'/catalogo/mujerblack/400280314109-rowan-nav-fuente.webp'},
  {productId:'prod_7qYu7FWgiShMM',variantId:'plan_ENs6p6c2l7iZA',path:'/catalogo/mujerblack/400281647404-pink-mujer-refinada.webp'},
  {productId:'prod_6A16rXphByDMN',variantId:'plan_wmwbfXVeiSKm4',path:'/catalogo/mujerblack/400285132807-guess-shopper-black-refinada.webp'},
- {productId:'prod_Rgteqltk13R9t',variantId:'plan_4QVHGUgopRAeG',path:'/catalogo/mujerblack/400285949702-nanette-refinada.webp'}
+ {productId:'prod_Rgteqltk13R9t',variantId:'plan_4QVHGUgopRAeG',path:'/catalogo/mujerblack/400285949702-nanette-refinada.webp'},
+ {productId:'prod_F9RjUgBXPeFKs',variantId:'plan_t7YxeIrLe3aSI',path:'/catalogo/mujerblack/400284137087-ruby-ii-opti-refinada.webp'}
 ] as const
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
  const propia=FOTOS_CATALOGO.find(x=>x.productId===productId&&x.path===raw)
