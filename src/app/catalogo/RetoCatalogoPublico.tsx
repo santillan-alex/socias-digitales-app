@@ -42,7 +42,7 @@ function CarterasColgantes({espejo,pausado}:{espejo:MirrorPublic;pausado:boolean
  const photos=espejo.estado==='lista'?espejo.productos.filter(p=>p.categoria==='carteras'&&p.foto==='disponible'&&typeof p.fotoUrl==='string'&&/^\/catalogo\/mujerblack\/[a-z0-9-]+-refinada\.webp$/.test(p.fotoUrl)).slice(0,3):[]
  if(!photos.length)return null
  return <section aria-hidden="true" data-pausado={pausado?'true':'false'} className="sd-holiday-bag-strip">
-  <p className="sd-holiday-bag-title">Pequeños grandes regalos <span>✦</span></p>
+  <p className="sd-holiday-bag-title">Pequeños grandes regalos</p>
   <div className="sd-holiday-bag-row">{photos.map((p,i)=><div className="sd-holiday-bag" key={p.id}>
    <span className="sd-holiday-bag-ribbon"/>
    <div className="sd-holiday-bag-dangle">
@@ -51,7 +51,7 @@ function CarterasColgantes({espejo,pausado}:{espejo:MirrorPublic;pausado:boolean
      <g fill={'url(#sd-bow-'+i+')'} stroke="#681e30" strokeWidth=".7"><path d="M52 33C33 10 5 7 8 27s24 23 44 12z"/><path d="M55 33C75 8 102 8 100 27S75 50 55 39z"/><path d="M50 40Q36 56 25 68l14-3 8 7 9-29z"/><path d="M58 40Q72 57 85 67l-14-2-8 7-10-29z"/><rect x="48" y="30" width="12" height="13" rx="4"/></g>
      <path d="M14 23Q30 17 47 33M94 23Q79 17 62 33" fill="none" stroke="#e09aa2" strokeOpacity=".72" strokeWidth="1.1"/>
     </svg>
-    <div className="sd-holiday-bag-photo"><Image src={p.fotoUrl!} alt="" width={240} height={240} sizes="(max-width: 639px) 25vw, 144px" className="h-full w-full object-contain"/></div>
+    <div className="sd-holiday-bag-photo"><Image src={p.fotoUrl!} alt="" width={320} height={320} sizes="(max-width: 639px) 43vw, 224px" className="h-full w-full object-contain"/></div>
    </div>
   </div>)}</div>
  </section>
