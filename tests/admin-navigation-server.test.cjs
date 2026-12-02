@@ -9,8 +9,8 @@ function reader(options = {}) {
     const q = { table, filters: [] }, chain = { select(fields, opts) { q.fields = fields; q.opts = opts; return chain }, eq(k, v) { q.filters.push(['eq', k, v]); return chain }, neq(k, v) { q.filters.push(['neq', k, v]); return chain }, not(k, op, v) { q.filters.push(['not', k, op, v]); return chain }, maybeSingle() { return run() }, then(resolve, reject) { return run().then(resolve, reject) } }
     async function run() {
       calls.push(q); assert.ok(['perfiles','solicitudes_socias_farmasi'].includes(table))
-      if (table === 'solicitudes_socias_farmasi') return { count: options.farmasiCount === undefined ? 2 : options.farmasiCount, error: options.farmasiError ?? null }
-      if (q.opts?.head) { if (options.countThrow) throw options.countThrow; return { count: options.count === undefined ? 3 : options.count, error: options.countError ?? null } }
+      if (table === 'solicitudes_socias_farmasi') { if (options.countBarrier) await options.countBarrier; if (options.farmasiThrow) throw options.farmasiThrow; return { count: options.farmasiCount === undefined ? 2 : options.farmasiCount, error: options.farmasiError ?? null } }
+      if (q.opts?.head) { if (options.countBarrier) await options.countBarrier; if (options.countThrow) throw options.countThrow; return { count: options.count === undefined ? 3 : options.count, error: options.countError ?? null } }
       if (options.profileThrow) throw options.profileThrow
       return { data: options.profile === undefined ? { id: uid, nombre: ' Flor Schauman ', rol: 'admin' } : options.profile, error: options.profileError ?? null }
     }
@@ -55,4 +55,30 @@ test('badge Farmasi consulta cantidad exacta separada, y fallo no elimina el con
   assert.deepEqual(q.opts,{count:'exact',head:true}); assert.deepEqual(q.filters,[['not','usuaria_id','in','(prueba)']])
   const error=await reader({farmasiError:{}}).leerNavegacionAdmin()
   assert.equal(error.datos.solicitudesFarmasiPendientes,null); assert.equal(error.datos.solicitudesPendientes,3)
+})
+
+test('ambos conteos se inician antes de que termine el primero, sólo tras verificar sesión y perfil', async () => {
+  let release
+  const countBarrier = new Promise(resolve => { release = resolve })
+  const h = reader({ countBarrier }), result = h.leerNavegacionAdmin()
+  try {
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(h.calls.length, 3)
+    assert.equal(h.calls[0].opts, undefined)
+    assert.deepEqual(h.calls.slice(1).map(q => q.table).sort(), ['perfiles', 'solicitudes_socias_farmasi'])
+    assert.ok(h.calls.slice(1).every(q => q.opts?.head === true && q.opts?.count === 'exact'))
+  } finally { release() }
+  assert.deepEqual((await result).datos, { nombre: 'Flor', solicitudesPendientes: 3, solicitudesFarmasiPendientes: 2 })
+})
+test('conteos independientes conservan cero real, desconocido y control de Next en ambas direcciones', async () => {
+  for (const options of [{ farmasiCount: null }, { farmasiCount: -1 }, { farmasiCount: '3' }, { farmasiCount: 1.2 }, { farmasiThrow: new Error() }]) {
+    const r = await reader({ ...options, count: 0 }).leerNavegacionAdmin()
+    assert.equal(r.datos.solicitudesPendientes, 0)
+    assert.equal(r.datos.solicitudesFarmasiPendientes, null)
+  }
+  const r = await reader({ countError: {}, farmasiCount: 0 }).leerNavegacionAdmin()
+  assert.equal(r.datos.solicitudesPendientes, null); assert.equal(r.datos.solicitudesFarmasiPendientes, 0)
+  const ambos = await reader({ countThrow: new Error(), farmasiThrow: new Error() }).leerNavegacionAdmin()
+  assert.equal(ambos.datos.solicitudesPendientes, null); assert.equal(ambos.datos.solicitudesFarmasiPendientes, null)
+  await assert.rejects(reader({ farmasiThrow: control }).leerNavegacionAdmin(), e => e === control)
 })
