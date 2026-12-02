@@ -163,10 +163,19 @@ test('campaign cover keeps the complete supplied artwork visible at both aspect 
   assert.ok(fs.existsSync(path.join(root, 'public/art/reto-diciembre-portada-mobile.webp')))
 })
 
-test('campaign artwork is shared by both catalogues and Reto entry points', () => {
+test('campaign artwork remains shared by both catalogues and external Reto entry points', () => {
   for (const file of ['src/app/catalogo/RetoCatalogoPublico.tsx', 'src/app/catalogo/[alias]/page.tsx',
-    'src/app/login/page.tsx', 'src/app/reto-diciembre/RetoClassroom.tsx',
-    'src/app/reto-diciembre/RetoPendingDashboard.tsx', 'src/app/inicio/RetoDashboardCard.tsx']) {
+    'src/app/login/page.tsx', 'src/app/inicio/RetoDashboardCard.tsx']) {
     assert.match(fs.readFileSync(path.join(root, file), 'utf8'), /<RetoDiciembreCover(?:\s|\/)/, file)
   }
+})
+
+
+test('student Reto portal restores its pre-campaign approved and pending headers', () => {
+  const classroom = fs.readFileSync(path.join(root, 'src/app/reto-diciembre/RetoClassroom.tsx'), 'utf8')
+  const pending = fs.readFileSync(path.join(root, 'src/app/reto-diciembre/RetoPendingDashboard.tsx'), 'utf8')
+  assert.match(classroom, /Tu próximo <span[^>]*>gran paso\.<\/span>/)
+  assert.match(classroom, /reto-diciembre-editorial\.webp/)
+  assert.match(pending, /Socias Reto Diciembre/)
+  assert.doesNotMatch(classroom + pending, /RetoDiciembreCover|reto-diciembre-portada-/)
 })

@@ -195,7 +195,6 @@ test('approved Reto classroom welcomes the cohort and retains the normal survey 
 test('pending membership renders read-only dashboard preview with no module links or media',()=>{
  const React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
  const mod=load('src/app/reto-diciembre/RetoPendingDashboard.tsx',{
-  '@/components/RetoDiciembreCover':{default:()=>React.createElement('div',{'data-campaign-cover':true})},
   'next/link':{default:({children,...props})=>React.createElement('a',props,children)},
   '@/components/NavigationIcon':{default:()=>React.createElement('svg')},
   '@/lib/modules':load('src/lib/modules.ts')

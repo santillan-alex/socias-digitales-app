@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import NavigationIcon from '@/components/NavigationIcon'
 import { MODULOS_SOCIAS } from '@/lib/modules'
-import RetoDiciembreCover from '@/components/RetoDiciembreCover'
 
 const modulos = [
   { id: 'clases', nombre: 'Clases del Reto', descripcion: 'Las clases que Flor habilite para esta edición.', icon: 'clases' },
@@ -23,8 +22,8 @@ export default function RetoPendingDashboard() {
     </div></header>
     <div className="mx-auto max-w-4xl">
       <main className="min-w-0 px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
-        <RetoDiciembreCover priority className="w-full overflow-hidden rounded-[24px]" />
-        <h1 className="mt-6 font-serif text-3xl tracking-tight sm:text-4xl">¡Bienvenida al Reto Diciembre!</h1>
+        <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-[#294A38]">Socias Reto Diciembre</p>
+        <h1 className="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">¡Bienvenida al Reto Diciembre!</h1>
         <p className="mt-3 max-w-xl text-sm leading-6 text-[#655B56]">Ya estás dentro de tu espacio. Acá vas a encontrar las clases y herramientas que Flor habilite para esta edición.</p>
         <section aria-label="Estado de tu inscripción" className="mt-6 rounded-[24px] border border-[#EC9BB6] bg-[#FFFDFA] p-5 sm:p-7">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#294A38]">Solicitud recibida · Pendiente</p><h2 className="mt-2 font-serif text-2xl sm:text-3xl">Estamos revisando tu inscripción.</h2>
