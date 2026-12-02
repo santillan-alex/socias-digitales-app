@@ -13,9 +13,17 @@ test('Christmas hero preserves unavailable catalogue state and does not offer de
 })
 
 test('microinteractions stay scoped and respect reduced motion without artificial delays',()=>{
- const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');assert.match(source,/data-catalogo-general="true"/);assert.match(css,/prefers-reduced-motion: no-preference/);assert.match(css,/prefers-reduced-motion: reduce/);assert.match(css,/transition: none !important/);assert.match(css,/hover: hover\) and \(pointer: fine/);assert.doesNotMatch(css,/animation-duration|@keyframes|transition-delay|\.scale-\[/)
+ const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');assert.match(source,/data-catalogo-general="true"/);assert.match(css,/prefers-reduced-motion: no-preference/);assert.match(css,/prefers-reduced-motion: reduce/);assert.match(css,/transition: none !important/);assert.match(css,/hover: hover\) and \(pointer: fine/);assert.doesNotMatch(css,/transition-delay|\.scale-\[/)
 })
 
 test('Christmas design includes original decorative gifts and a scoped festive category palette without representing merchandise',()=>{
  const html=markup({estado:'lista',productos:[]},{estado:'lista',productos:[],consultadoEn:null});assert.match(html,/sd-holiday-gifts/);assert.match(html,/<svg aria-hidden="true" focusable="false" viewBox="0 0 520 178"/);assert.match(html,/id="navidad-papel"/);assert.match(html,/Imagen de ambientación ilustrativa/);const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');assert.match(css,/background: #7c1d2a !important/);assert.match(css,/sd-holiday-figure/);assert.doesNotMatch(html,/envoltorio incluido|regalos incluidos|pack de regalo/i)
+})
+
+test('ornament strip contains at most three existing public refined handbag assets, no invented products or new actions',()=>{
+ const valid=(id,url)=>({id,nombre:id,categoria:'carteras',foto:'disponible',fotoUrl:url})
+ const items=[valid('a','/catalogo/mujerblack/a-refinada.webp'),{...valid('makeup','/catalogo/mujerblack/m-refinada.webp'),categoria:'maquillaje'},valid('remote','https://example.invalid/b-refinada.webp'),{...valid('pending','/catalogo/mujerblack/p-refinada.webp'),foto:'pendiente'},valid('b','/catalogo/mujerblack/b-refinada.webp'),valid('c','/catalogo/mujerblack/c-refinada.webp'),valid('d','/catalogo/mujerblack/d-refinada.webp')]
+ const html=markup({estado:'lista',productos:[]},{estado:'lista',productos:items,consultadoEn:null});const strip=html.match(/<section aria-hidden="true" data-pausado="false" class="sd-holiday-bag-strip">[\s\S]*?<\/section>/)?.[0];assert.ok(strip);assert.equal((strip.match(/class="sd-holiday-bag-photo"/g)||[]).length,3);assert.match(strip,/a-refinada.webp/);assert.match(strip,/b-refinada.webp/);assert.match(strip,/c-refinada.webp/);assert.doesNotMatch(strip,/d-refinada|m-refinada|p-refinada|example.invalid|href=|<button/)
+ assert.doesNotMatch(markup({estado:'lista',productos:[]},{estado:'error',productos:[],consultadoEn:null}),/sd-holiday-bag-strip/)
+ const css=fs.readFileSync(path.resolve(__dirname,'../src/app/catalogo/catalogo-general.css'),'utf8');assert.match(css,/@media\(prefers-reduced-motion:no-preference\)\{\s*\[data-catalogo-general\] .sd-holiday-bag-dangle\{animation:sd-holiday-bag-float/);assert.match(css,/sd-holiday-bag-strip\[data-pausado="true"\] .sd-holiday-bag-dangle\{animation-play-state:paused/);assert.match(source,/object-contain/);assert.match(source,/CarterasColgantes espejo=\{espejo\} pausado=\{pausado\}/)
 })

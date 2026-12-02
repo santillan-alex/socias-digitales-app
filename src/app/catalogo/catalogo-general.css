@@ -120,3 +120,24 @@
 }
 @media(min-width:640px){[data-catalogo-general] [aria-label="Catálogo de diciembre"] > article:not(.col-span-full){padding:34px 15px 18px;}}
 @media(max-width:359px){[data-catalogo-general] [aria-label="Catálogo de diciembre"] > article:not(.col-span-full){padding:30px 10px 14px;}}
+
+/* Exact existing product photos form a small festive editorial rail. */
+[data-catalogo-general] .sd-holiday-bag-strip{margin:16px 0 20px;padding:16px 12px 12px;border:1px solid #d9bea0;border-radius:20px;overflow:hidden;background:radial-gradient(ellipse at top,#fffcf6,#f3e9da);position:relative;contain:layout paint;}
+[data-catalogo-general] .sd-holiday-bag-title{text-align:center;color:#7c1d2a;font-family:Georgia,serif;font-size:clamp(.9rem,3.5vw,1.3rem);letter-spacing:.02em;margin:0;line-height:1.25;}
+[data-catalogo-general] .sd-holiday-bag-title span{color:#ad8550;font-size:.8em;}
+[data-catalogo-general] .sd-holiday-bag-row{display:flex;justify-content:center;align-items:start;gap:clamp(7px,4vw,42px);margin:8px auto 0;max-width:670px;}
+[data-catalogo-general] .sd-holiday-bag{position:relative;flex:0 1 144px;min-width:0;padding-top:20px;padding-bottom:12px;--sd-bag-offset:0px;}
+[data-catalogo-general] .sd-holiday-bag:nth-child(2){--sd-bag-offset:13px;padding-top:33px;}
+[data-catalogo-general] .sd-holiday-bag:nth-child(3){--sd-bag-offset:5px;padding-top:25px;}
+[data-catalogo-general] .sd-holiday-bag-ribbon{position:absolute;top:0;left:50%;height:calc(48px + var(--sd-bag-offset));width:7px;transform:translateX(-50%);background:linear-gradient(90deg,#4d1322,#a53d51 40%,#d68a90 51%,#711e30 87%);box-shadow:1px 0 2px #4d132220;}
+[data-catalogo-general] .sd-holiday-bag-dangle{position:relative;padding-top:24px;}
+[data-catalogo-general] .sd-holiday-bag-bow{position:absolute;top:-7px;left:50%;transform:translateX(-50%);width:clamp(43px,11vw,79px);height:auto;z-index:1;}
+[data-catalogo-general] .sd-holiday-bag-photo{width:100%;aspect-ratio:1;border-radius:11px;overflow:hidden;background:#f4efe6;box-shadow:0 4px 12px #68453122;}
+@keyframes sd-holiday-bag-float{0%,100%{transform:translateY(-2px)}50%{transform:translateY(4px)}}
+@media(prefers-reduced-motion:no-preference){
+ [data-catalogo-general] .sd-holiday-bag-dangle{animation:sd-holiday-bag-float 5.8s ease-in-out infinite;}
+ [data-catalogo-general] .sd-holiday-bag:nth-child(2) .sd-holiday-bag-dangle{animation-delay:-1.9s;}
+ [data-catalogo-general] .sd-holiday-bag:nth-child(3) .sd-holiday-bag-dangle{animation-delay:-3.7s;}
+ [data-catalogo-general] .sd-holiday-bag-strip[data-pausado="true"] .sd-holiday-bag-dangle{animation-play-state:paused;}
+}
+@media(min-width:640px){[data-catalogo-general] .sd-holiday-bag-strip{margin-top:20px;padding:18px 22px 12px;}}
