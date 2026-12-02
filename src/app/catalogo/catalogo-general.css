@@ -1,3 +1,63 @@
+/* Seasonal ornamentation, scoped to this general storefront. */
+[data-catalogo-general] .sd-holiday-hero {
+  border-color: #d4b58a;
+}
+[data-catalogo-general] .sd-holiday-figure {
+  grid-template-rows: minmax(116px, .72fr) minmax(160px, 1fr) auto;
+  background: #f5eadd;
+}
+[data-catalogo-general] .sd-holiday-gifts {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #f5eadd;
+  border-bottom: 1px solid #c9a16d;
+}
+[data-catalogo-general] .sd-holiday-gifts svg {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+}
+[data-catalogo-general] .sd-holiday-photo {
+  position: relative;
+  min-height: 160px;
+  overflow: hidden;
+}
+[data-catalogo-general] .sd-holiday-caption {
+  padding: .35rem .7rem;
+  color: #655b56;
+  background: #f5eadd;
+  text-align: right;
+  font-size: .75rem;
+  line-height: 1.25;
+}
+[data-catalogo-general] .sd-holiday-eyebrow {
+  border: 1px solid #ba9560;
+}
+[data-catalogo-general] [aria-label="Buscar productos"] {
+  border: 1px solid #d9c2a6;
+  border-radius: 24px;
+  background: #faf7f3;
+  padding: 1rem;
+}
+[data-catalogo-general] [aria-label="Buscar productos"] [role="group"] button[aria-pressed="true"] {
+  border-color: #7c1d2a !important;
+  background: #7c1d2a !important;
+  color: #fffcf7 !important;
+}
+[data-catalogo-general] [aria-label="Catálogo de diciembre"] > article {
+  border-bottom-color: #d9c2a6;
+}
+@media (min-width: 640px) {
+  [data-catalogo-general] .sd-holiday-figure {
+    grid-template-rows: minmax(142px, .75fr) minmax(200px, 1fr) auto;
+  }
+  [data-catalogo-general] [aria-label="Buscar productos"] {
+    padding: 1.25rem 1.5rem;
+  }
+}
+
 /* Storefront-only interactions. No animations, layout shifts or changes to product images. */
 @media (prefers-reduced-motion: no-preference) {
   [data-catalogo-general] :is(a,button) {
@@ -9,7 +69,7 @@
     transition: transform 160ms ease-out, border-color 160ms ease-out;
   }
   [data-catalogo-general] [aria-label="Buscar productos"] button[aria-pressed="true"] {
-    border-color: #294a38;
+    border-color: #7c1d2a;
   }
   [data-catalogo-general] :is(a,button):active:not(:disabled) {
     transform: scale(.99);
