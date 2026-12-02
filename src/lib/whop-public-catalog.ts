@@ -25,7 +25,8 @@ const FOTOS_CATALOGO=[
  {productId:'prod_JmtWLhxkuke7k',variantId:'plan_2b2eX1UaXdzIk',path:'/catalogo/mujerblack/400278985779-chloe-refinada.webp'},
  {productId:'prod_o60590xtnrkQr',variantId:'plan_iDBlGNGoryNLg',path:'/catalogo/mujerblack/400284140926-joss-refinada.webp'},
  {productId:'prod_4R8I3XXi9SyS4',variantId:'plan_VjGQsO70eRWVp',path:'/catalogo/mujerblack/810131235642-lip-stain-refinada.webp'},
- {productId:'prod_BXXqFBZHHsCt6',variantId:'plan_M1S1FkvnV4Q6R',path:'/catalogo/mujerblack/flawless-complexion-sticks-refinada.webp'}
+ {productId:'prod_BXXqFBZHHsCt6',variantId:'plan_M1S1FkvnV4Q6R',path:'/catalogo/mujerblack/flawless-complexion-sticks-refinada.webp'},
+ {productId:'prod_CJ3s5vm0KsCRr',variantId:'plan_psM8j7IyE5QqG',path:'/catalogo/mujerblack/192317134629-mk-jet-set-negra-refinada.webp'}
 ] as const
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
  const propia=FOTOS_CATALOGO.find(x=>x.productId===productId&&x.path===raw)
