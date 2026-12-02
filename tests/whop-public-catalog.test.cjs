@@ -138,3 +138,22 @@ test('Bebe source photo only for exact selected product variant without native g
  const html=render(React.createElement(cards,{productos:[publicItem],comprasGenerales:true}));assert.ok(html.includes('src="'+photoPath+'"'));assert.ok(html.includes('href="'+item.productoUrl+'"'))
  const asset=fs.readFileSync(path.join(__dirname,'../public',photoPath));assert.equal(require('node:crypto').createHash('sha1').update(`blob ${asset.length}\0`).update(asset).digest('hex'),'9208ae739a8172cc42997e98fd416427fdb79c7b')
 })
+
+test('all approved photos are exact public selected provider pairs, no cross-product inheritance',()=>{
+ const rows=[{"product":"prod_aBT6k6SN3eUv0","variant":"plan_p3IVuCCRLfNxb","path":"/catalogo/mujerblack/192877938255-mk-jet-set-marron-refinada.png","sha":"b2da90f04ee0dec67158531636d727848c0fedc9"},{"product":"prod_4wJZ6zC8BE7Kb","variant":"plan_HJDEnjyiCyJSy","path":"/catalogo/mujerblack/400282769341-guess-rodney-refinada.png","sha":"bc7b93274bf25ab7a5fba0ab4dc06674e1cf584e"},{"product":"prod_JqRcf4sErA8At","variant":"plan_ci0roLJszWBNb","path":"/catalogo/mujerblack/400278935755-tommy-jackie-bw-refinada.png","sha":"eb04b3fc4884017b9dfc4d6d96659e389a6e395e"},{"product":"prod_C0kIn8PxBwH0V","variant":"plan_pY5yNeaZ54HoC","path":"/catalogo/mujerblack/400280314024-tommy-brielle-black-noir-refinada.png","sha":"be87b183007e69bf946877f5de50d849c359699a"}]
+ const project=items=>domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items})
+ const items=rows.map(x=>({productId:x.product,variantId:x.variant,title:'Fixture photo',priceARS:'1000',productoUrl:'https://whop.com/mujerblack/fixture'}))
+ const snapshot=project(items);assert.ok(domain.esMirrorPublico(snapshot.publico))
+ rows.forEach((r,i)=>{
+  assert.equal(snapshot.publico.productos[i].fotoUrl,r.path)
+  assert.equal(project([{...items[i],variantId:'plan_other'}]).publico.productos[0].foto,'pendiente')
+  assert.equal(project([{...items[i],productId:'prod_other'}]).publico.productos[0].foto,'pendiente')
+  assert.equal(domain.fotoCatalogoPublica(r.path,rows[(i+1)%rows.length].product),null)
+  assert.equal(project([{...items[i],fotoUrl:'https://img-v2-prod.whop.com/native.jpg'}]).publico.productos[0].fotoUrl,'https://img-v2-prod.whop.com/native.jpg')
+  assert.equal(project([{...items[i],fotoUrl:r.path}]),null)
+  const asset=fs.readFileSync(path.join(__dirname,'../public',r.path));assert.equal(require('node:crypto').createHash('sha1').update(`blob ${asset.length}\0`).update(asset).digest('hex'),r.sha)
+ })
+ const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
+ const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
+ const html=render(React.createElement(cards,{productos:snapshot.publico.productos,comprasGenerales:true}));rows.forEach(r=>assert.ok(html.includes('src="'+r.path+'"')))
+})

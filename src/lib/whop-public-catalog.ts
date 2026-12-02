@@ -7,11 +7,17 @@ export const WHOP_MIRROR_TTL=48*60*60*1000
 const PROD=/^prod_[A-Za-z0-9]{1,80}$/,PLAN=/^plan_[A-Za-z0-9]{1,80}$/,PRICE=/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0{0,4})?$/
 const textSafe=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s.length<=160&&s.trim()===s&&!/[\u0000-\u001f\u007f-\u009f]/.test(s)
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
-// Approved source-referenced product photo, only this exact immutable provider product/variant pair.
-const BEBE_PRODUCT='prod_eeuUeoVOKAiEu',BEBE_VARIANT='plan_j2uxnLCwK8EVd'
-const BEBE_PHOTO='/catalogo/mujerblack/400289522215-bebe-black-refinada.png'
+// Approved source-referenced photos for exact immutable provider product/variant pairs only.
+const FOTOS_CATALOGO=[
+ {productId:'prod_eeuUeoVOKAiEu',variantId:'plan_j2uxnLCwK8EVd',path:'/catalogo/mujerblack/400289522215-bebe-black-refinada.png'},
+ {productId:'prod_aBT6k6SN3eUv0',variantId:'plan_p3IVuCCRLfNxb',path:'/catalogo/mujerblack/192877938255-mk-jet-set-marron-refinada.png'},
+ {productId:'prod_4wJZ6zC8BE7Kb',variantId:'plan_HJDEnjyiCyJSy',path:'/catalogo/mujerblack/400282769341-guess-rodney-refinada.png'},
+ {productId:'prod_JqRcf4sErA8At',variantId:'plan_ci0roLJszWBNb',path:'/catalogo/mujerblack/400278935755-tommy-jackie-bw-refinada.png'},
+ {productId:'prod_C0kIn8PxBwH0V',variantId:'plan_pY5yNeaZ54HoC',path:'/catalogo/mujerblack/400280314024-tommy-brielle-black-noir-refinada.png'}
+] as const
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
- return raw===BEBE_PHOTO&&productId===BEBE_PRODUCT?BEBE_PHOTO:whopFotoPublica(raw,undefined,productId)
+ const propia=FOTOS_CATALOGO.find(x=>x.productId===productId&&x.path===raw)
+ return propia?.path??whopFotoPublica(raw,undefined,productId)
 }
 export type MirrorItem={id:string;nombre:string;precioARS:string;categoria:'carteras'|'maquillaje'|'otras';foto:'pendiente'|'disponible';fotoUrl?:string;productoUrl?:string}
 export type MirrorPrivate={productId:string;variantId:string;title:string;priceARS:string;fotoUrl?:string;productoUrl?:string}
@@ -43,7 +49,7 @@ export function mirrorCategory(title:string):MirrorItem['categoria']{
 export function mirrorSnapshot(raw:unknown,now=Date.now()):{revision:number;ids:string[];publico:MirrorPublic}|null{
  if(!obj(raw)||raw.key!==WHOP_MIRROR_KEY||!mirrorRevision(raw.revision)||typeof raw.observed_at!=='string'||!Array.isArray(raw.items)||raw.items.length<1||raw.items.length>WHOP_MIRROR_MAX||!raw.items.every(privateRow)||!distinct(raw.items))return null
  const at=Date.parse(raw.observed_at);if(!Number.isFinite(at)||at>now+60000)return null
- const publico:MirrorPublic=now-at>WHOP_MIRROR_TTL?invalid():{estado:'lista',consultadoEn:raw.observed_at,productos:raw.items.map(x=>{const fotoUrl=x.fotoUrl??(x.productId===BEBE_PRODUCT&&x.variantId===BEBE_VARIANT?BEBE_PHOTO:undefined);return {id:x.productId,nombre:x.title,precioARS:x.priceARS,categoria:mirrorCategory(x.title),foto:fotoUrl?'disponible':'pendiente',...(fotoUrl?{fotoUrl}:{}),...(x.productoUrl?{productoUrl:x.productoUrl}:{})}})}
+ const publico:MirrorPublic=now-at>WHOP_MIRROR_TTL?invalid():{estado:'lista',consultadoEn:raw.observed_at,productos:raw.items.map(x=>{const fotoUrl=x.fotoUrl??FOTOS_CATALOGO.find(f=>f.productId===x.productId&&f.variantId===x.variantId)?.path;return {id:x.productId,nombre:x.title,precioARS:x.priceARS,categoria:mirrorCategory(x.title),foto:fotoUrl?'disponible':'pendiente',...(fotoUrl?{fotoUrl}:{}),...(x.productoUrl?{productoUrl:x.productoUrl}:{})}})}
  return {revision:raw.revision,ids:raw.items.map(x=>x.productId),publico}
 }
 export function esMirrorPublico(x:unknown):x is MirrorPublic{
