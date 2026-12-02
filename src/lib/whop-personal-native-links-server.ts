@@ -37,7 +37,7 @@ export async function leerMisEnlacesNativos(){
   const a=await own();if(!a)return {status:401,enabled:false,eligible:false,links:[],products:[]}
   const links=await rows(createAdminClient(),a.id),enabled=nativeLinksEnabled()
   const mirror=enabled&&a.eligible?await leerEspejoWhopPublico():null
-  const products=mirror?.estado==='lista'?mirror.productos.filter(p=>p.productoUrl).map(p=>({id:p.id,name:p.nombre})):[] 
+  const products=mirror?.estado==='lista'?mirror.productos.filter(p=>p.productoUrl).map(p=>({id:p.id,name:p.nombre,productUrl:p.productoUrl})):[] 
   return {status:200,enabled,eligible:a.eligible,links,products}
  }catch{return {status:503,enabled:false,eligible:false,links:[],products:[]}}
 }

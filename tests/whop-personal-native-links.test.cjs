@@ -56,3 +56,12 @@ test('same DB service-only draft, no public consent bypass or provider writes',(
  assert.match(sql,/enable row level security/);assert.match(sql,/revoke all.*public,anon,authenticated,service_role/);assert.match(sql,/grant update\(native_url,state/);assert.doesNotMatch(sql,/security definer|grant .* to authenticated/)
  assert.doesNotMatch(server,/https:\/\/api.whop.com|checkout_configurations|WHOP_API_KEY/)
 })
+
+test('bulk native paste only exact distinct current product URL, one literal code; no derivation',()=>{
+ const a=mirror.productos[0],b={id:'prod_second',productoUrl:'https://whop.com/mujerblack/second'}
+ const products=[{id:a.id,productUrl:a.productoUrl},{id:b.id,productUrl:b.productoUrl}],other=b.productoUrl+'?a=fixture'
+ assert.deepEqual(rules.parseNativeLinkBatch('  '+url+'\n'+other+'  ',products),[{productId:productId,url},{productId:b.id,url:other}])
+ for(const raw of [url+'\n'+url,url+'\n'+b.productoUrl+'?a=other',url+'\nhttps://whop.com/mujerblack/not-listed?a=fixture',url+'\n'+other+'&other=x','fixture','',Array(61).fill(url).join('\n')]) assert.equal(rules.parseNativeLinkBatch(raw,products),null)
+ assert.equal(rules.parseNativeLinkBatch(url,[...products,{id:'prod_duplicate',productUrl:a.productoUrl}]),null)
+ assert.equal(rules.matchesNativeMirror(productId,url,{...mirror,productos:[a,{...a,id:'prod_duplicate'}]}),false)
+})

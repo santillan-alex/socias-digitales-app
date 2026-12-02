@@ -10,7 +10,7 @@ export function nativeProductLink(x:unknown):{url:string;productUrl:string}|null
 }
 export function matchesNativeMirror(productId:unknown,url:unknown,mirror:unknown):boolean{
  const e=nativeProductLink(url)
- return !!e&&mirrorId(productId)&&esMirrorPublico(mirror)&&mirror.estado==='lista'&&mirror.productos.filter(p=>p.id===productId&&p.productoUrl===e.productUrl).length===1
+ return !!e&&mirrorId(productId)&&esMirrorPublico(mirror)&&mirror.estado==='lista'&&mirror.productos.filter(p=>p.productoUrl===e.productUrl).length===1&&mirror.productos.some(p=>p.id===productId&&p.productoUrl===e.productUrl)
 }
 export type NativeLinkState='pendiente'|'aprobada'|'rechazada'|'retirada'
 export type NativeLink={productId:string;url:string|null;state:NativeLinkState;revision:number;showcaseRevision:number}
@@ -34,5 +34,27 @@ export function projectNativeLinks(rows:readonly NativeLink[],mirror:MirrorPubli
  const out:Record<string,string>={}
  if(!versionReto(showcaseRevision)||!esMirrorPublico(mirror)||mirror.estado!=='lista'||new Set(rows.map(r=>r.productId)).size!==rows.length)return out
  for(const r of rows)if(r.state==='aprobada'&&r.showcaseRevision===showcaseRevision&&typeof r.url==='string'&&matchesNativeMirror(r.productId,r.url,mirror))out[r.productId]=r.url
+ return out
+}
+
+/** Import only literal owner-copied links. Never generate links from a referral code. */
+export function nativeLinkCode(url:unknown):string|null{
+ const parsed=nativeProductLink(url)
+ return parsed?parsed.url.slice(parsed.url.lastIndexOf('?a=')+3):null
+}
+export function parseNativeLinkBatch(raw:unknown,products:readonly {id:string;productUrl?:string}[]):Array<{productId:string;url:string}>|null{
+ if(typeof raw!=='string'||raw.length>18100)return null
+ const urls=raw.trim().split(/\s+/)
+ if(urls.length<1||urls.length>60)return null
+ const out:Array<{productId:string;url:string}>=[],used=new Set<string>()
+ let code:string|null=null
+ for(const url of urls){
+  const parsed=nativeProductLink(url),current=nativeLinkCode(url)
+  if(!parsed||!current||code!==null&&code!==current)return null
+  code=current
+  const matches=products.filter(p=>p.productUrl===parsed.productUrl&&mirrorId(p.id))
+  if(matches.length!==1||used.has(matches[0].id))return null
+  used.add(matches[0].id);out.push({productId:matches[0].id,url})
+ }
  return out
 }
