@@ -27,10 +27,10 @@ export default function CatalogoNavidadHero({ titleId, eyebrow, description, col
             <Image src="/catalogo/mujerblack/400289522215-bebe-black-refinada.webp" alt="Cartera Bebe negra con cadena dorada" width={1254} height={1254} sizes="(max-width: 699px) 53vw, 32vw" priority />
           </div>
           <div className="sd-catalog-welcome-photo sd-catalog-welcome-photo-pink">
-            <Image src="/catalogo/mujerblack/400281647404-pink-mujer-refinada.webp" alt="Billetera Tommy Hilfiger rosa" width={1254} height={1254} sizes="(max-width: 699px) 34vw, 18vw" />
+            <Image src="/catalogo/mujerblack/400281647404-pink-mujer-refinada.webp" alt="Billetera Tommy Hilfiger rosa" width={1254} height={1254} sizes="(max-width: 699px) 34vw, 18vw" loading="eager" />
           </div>
           <div className="sd-catalog-welcome-photo sd-catalog-welcome-photo-beauty">
-            <Image src="/catalogo/mujerblack/400287345380-aceites-refinada.webp" alt="Set de aceites labiales" width={1254} height={1254} sizes="(max-width: 699px) 34vw, 18vw" />
+            <Image src="/catalogo/mujerblack/400287345380-aceites-refinada.webp" alt="Set de aceites labiales" width={1254} height={1254} sizes="(max-width: 699px) 34vw, 18vw" loading="eager" />
           </div>
         </div>
         <figcaption className="sd-catalog-welcome-caption">Detalles para regalar y regalarte <span aria-hidden="true">✦</span></figcaption>

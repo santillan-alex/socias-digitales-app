@@ -230,3 +230,13 @@ test('girly festive illustrations remain behind the catalogue and the welcome sc
   assert.match(css, /prefers-reduced-motion: reduce/)
   assert.doesNotMatch(css, /\.sd-catalog-grid[^{}]*img::(?:before|after)/)
 })
+
+
+test('all above-fold hero pictures load eagerly without compositing masks or cropping the product', () => {
+  const heroImages = [...heroSource.matchAll(/<Image[^>]+\/>/g)].map(x => x[0])
+  assert.equal(heroImages.length, 3)
+  assert.ok(heroImages.every(image => /priority|loading="eager"/.test(image)))
+  const photoRule = css.slice(css.indexOf('.sd-catalog-welcome-photo img')).split('}')[0]
+  assert.match(photoRule, /object-fit: contain/)
+  assert.doesNotMatch(photoRule, /mask-image|mask-composite|clip-path/)
+})
