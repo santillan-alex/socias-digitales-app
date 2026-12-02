@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
-const deps={'next/link':{default:({prefetch,...props})=>React.createElement('a',{'data-prefetch':String(prefetch),...props})},'@/lib/farmasi-registration':{RUTA_REGISTRO_RETO_DICIEMBRE:'/registro/reto-diciembre',RUTA_RETO_DICIEMBRE:'/reto-diciembre'}}
+const deps={'@/components/RetoDiciembreCover':{default:()=>React.createElement('div',{'data-campaign-cover':true})},'next/link':{default:({prefetch,...props})=>React.createElement('a',{'data-prefetch':String(prefetch),...props})},'@/lib/farmasi-registration':{RUTA_REGISTRO_RETO_DICIEMBRE:'/registro/reto-diciembre',RUTA_RETO_DICIEMBRE:'/reto-diciembre'}}
 const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read('src/app/inicio/RetoDashboardCard.tsx'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(n=>n in deps?deps[n]:require(n),m,m.exports)
 const Card=m.exports.default
 const render=(estado,cuentaElegible=true,error=null)=>renderToStaticMarkup(React.createElement(Card,{cuentaElegible,resultado:{data:estado===null?null:{estado},error}}))

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import Image from 'next/image'
+import RetoDiciembreCover from '@/components/RetoDiciembreCover'
 import RetoVideo from './RetoVideo'
 import MiCatalogoPersonalLink from '@/components/MiCatalogoPersonalLink'
 import { RankingGeneralAlumna } from '@/components/RankingGeneral'
@@ -10,12 +10,12 @@ function IconoReto({tipo}:{tipo:'play'|'bolso'|'meta'|'flecha'}) {
 export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario}:{clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:React.ReactNode}){
  return <main data-platform-role="member" className="min-h-dvh bg-[#F4EFEA] bg-[radial-gradient(ellipse_at_top_right,_#F4CAD8_0%,_transparent_42%)] px-5 pb-28 pt-7 text-[#211C19] sm:px-8">
  <div className="mx-auto max-w-5xl"><div className="flex flex-wrap items-center justify-between gap-3"><Link href={exclusivo?"/perfil":"/inicio"} className="inline-flex min-h-11 items-center text-sm text-[#294A38]">← {exclusivo?"Mi perfil":"Mi inicio"}</Link><Link href="/catalogo" className="inline-flex min-h-11 items-center text-sm font-medium text-[#294A38] underline underline-offset-4">Catálogo de diciembre</Link></div>
- <header className="relative mt-5 isolate overflow-hidden rounded-[28px] bg-[#294A38] text-white">
- <div className="relative z-10 grid min-w-0 sm:grid-cols-[1.1fr_.9fr]">
- <div className="min-w-0 p-6 sm:p-9 lg:p-12"><p className="inline-flex rounded-full border border-white/25 px-3 py-1.5 text-xs font-medium uppercase tracking-[.12em] text-[#F4CAD8]">Edición diciembre · Reto</p>
- <h1 className="mt-6 max-w-2xl font-serif text-[clamp(2.6rem,7vw,4.2rem)] leading-[.98] tracking-tight">Tu próximo <span className="italic text-[#F4CAD8]">gran paso.</span></h1><p className="mt-4 max-w-xs text-sm leading-6 text-[#FFFDFA]/85">¡Bienvenida al Reto Diciembre!</p>
- <Link href="#clases-reto" className="mt-7 inline-flex min-h-11 items-center gap-3 rounded-full bg-[#FFFDFA] px-5 py-3 text-sm font-medium text-[#294A38]">Ver mis clases <IconoReto tipo="flecha"/></Link></div>
- <figure className="relative m-3 min-h-44 overflow-hidden rounded-[20px] sm:ml-0 sm:min-h-64"><Image src="/art/reto-diciembre-editorial.webp" alt="Ambientación ilustrativa de la colección de diciembre" width={1200} height={800} priority className="absolute inset-0 h-full w-full object-cover"/><figcaption className="absolute bottom-2 right-2 rounded-full bg-[#FFFDFA]/90 px-2 py-1 text-[10px] text-[#655B56]">Imagen ilustrativa</figcaption></figure>
+ <header className="mt-5 overflow-hidden rounded-[26px] border border-[#E7DDD5] bg-[#FFFDFA]">
+ <RetoDiciembreCover priority className="w-full" />
+ <div className="flex min-w-0 flex-wrap items-center justify-between gap-5 p-5 sm:p-7">
+ <div className="min-w-0"><p className="text-xs font-medium uppercase tracking-[.12em] text-[#746A64]">Tu espacio de aprendizaje</p>
+ <h1 className="mt-2 font-serif text-2xl leading-tight sm:text-3xl">¡Bienvenida al Reto Diciembre!</h1></div>
+ <Link href="#clases-reto" className="inline-flex min-h-11 items-center gap-3 rounded-full bg-[#294A38] px-5 py-3 text-sm font-medium text-white">Ver mis clases <IconoReto tipo="flecha"/></Link>
  </div></header>
  <section aria-labelledby="primeros-pasos" className="mt-8">
  <h2 id="primeros-pasos" className="font-serif text-3xl">Empezá por acá</h2>

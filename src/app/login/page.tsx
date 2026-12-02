@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { FLUJO_FARMASI, RUTA_FARMASI, FLUJO_RETO_DICIEMBRE, RUTA_REGISTRO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 import { continuarAutenticacionFarmasi } from '@/lib/farmasi-request-client'
 import { createClient } from '@/lib/supabase/client'
+import RetoDiciembreCover from '@/components/RetoDiciembreCover'
 
 function LoginForm() {
   const router = useRouter()
@@ -83,7 +84,10 @@ function LoginForm() {
 
   return (
     <main className="min-h-screen bg-[#FAF7F3] text-[#171413] lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
-      <section className="relative hidden min-h-screen flex-col justify-between overflow-hidden bg-[#F4CAD8] px-12 py-10 lg:flex xl:px-20">
+      {esReto ? <section aria-label="Reto Diciembre" className="min-w-0 bg-[#7C1D2A] lg:flex lg:items-center lg:p-8 xl:p-12">
+        <h1 className="sr-only">Reto Diciembre · Socias Digitales</h1>
+        <RetoDiciembreCover priority className="w-full lg:overflow-hidden lg:rounded-[24px]" />
+      </section> : <section className="relative hidden min-h-screen flex-col justify-between overflow-hidden bg-[#F4CAD8] px-12 py-10 lg:flex xl:px-20">
         <Image
           src="/academy-stacked-color.png"
           alt="Socias Digitales Academy"
@@ -101,13 +105,13 @@ function LoginForm() {
             Clases, herramientas y seguimiento para tu camino digital.
           </p>
         </div>
-      </section>
+      </section>}
 
-      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
+      <section className={`flex items-center justify-center px-5 sm:px-10 ${esReto ? 'py-8 lg:min-h-screen lg:py-12' : 'min-h-screen py-10'}`}>
         <div className="w-full max-w-[420px]">
-          <div className="mb-10 text-center lg:hidden">
+          {!esReto && <div className="mb-10 text-center lg:hidden">
             <Image src="/academy-stacked-color.png" alt="Socias Digitales Academy" width={280} height={180} priority className="mx-auto h-auto w-44 object-contain" />
-          </div>
+          </div>}
 
           <div className="mb-8">
             <p className="mb-3 font-impact text-xs font-semibold uppercase tracking-[0.16em] text-[#294A38]">{esReto ? 'Reto Diciembre' : esFarmasi ? 'Socias Farmasi' : 'Tu espacio'}</p>
