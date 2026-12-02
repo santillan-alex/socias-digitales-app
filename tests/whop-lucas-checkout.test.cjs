@@ -1,0 +1,26 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
+function load(file,deps){const m={exports:{}};new Function('module','exports','require',ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(m,m.exports,n=>deps[n]??require(n));return m.exports}
+const seller='biz_wCQ2aqZn3wJXuV',pid='prod_CJ3s5vm0KsCRr',vid='plan_psM8j7IyE5QqG'
+const variant={id:vid,visibility:'visible',billing_type:'one_time',release_method:'buy_now',currency:'ars',initial_price_due:{currency:'ars',amount:'504000.00'},unlimited_stock:false,stock:1,account:{id:seller},product:{id:pid}}
+const product={id:pid,route:'cartera-michael-kors-jet-set-negra',visibility:'visible',account:{id:seller,route:'mujerblack'},global_affiliate_status:'enabled',global_affiliate_percentage:30,default_variant:{id:vid},variants:[variant]}
+const c={id:'ch_fixture',account_id:seller,mode:'payment',affiliate_code:'lucassion',redirect_url:null,purchase_url:'https://whop.com/checkout/ch_fixture/',variant:{id:vid,visibility:'visible',billing_type:'one_time',release_method:'buy_now',currency:'ars',initial_price:504000}}
+function fixture(responses,opts={}){
+ const calls=[],env={SOCIAS_WHOP_LUCAS_CHECKOUT_ENABLED:opts.disabled?'false':'true',WHOP_API_KEY:'synthetic_key'}
+ const s=load('src/lib/whop-lucas-checkout-server.ts',{'server-only':{},'./whop-connection':{WHOP_EXPECTED_BUSINESS:seller},'./whop-connection-server':{comprobarConexionWhop:async()=>({estado:'verificado',cuenta:{id:opts.foreign?'biz_wrong':seller}}),leerAcotado:r=>r.json()}})
+ const transport=async(url,init)=>{calls.push({url,method:init.method,body:init.body,idem:init.headers['Idempotency-Key'],redirect:init.redirect});const x=responses.shift();if(x===undefined)throw Error();return new Response(JSON.stringify(x.body??x),{status:x.status??200,headers:{'content-type':'application/json'}})}
+ return {calls,run:()=>s.generarCheckoutLucas(env,transport)}
+}
+test('disabled gate or wrong account never does product or checkout operations',async()=>{for(const o of [{disabled:true},{foreign:true}]){const f=fixture([],o);assert.notEqual((await f.run()).estado,'configuracion_confirmada');assert.equal(f.calls.length,0)}})
+test('exact existing variant, current stock, rate and price required before POST',async()=>{for(const p of [{...product,global_affiliate_percentage:29},{...product,global_affiliate_status:'disabled'},{...product,variants:[{...variant,stock:0}]},{...product,variants:[{...variant,initial_price_due:{amount:'500000',currency:'ars'}}]},{...product,variants:[{...variant,product:{id:'prod_other'}}]},{...product,account:{id:'biz_other',route:'mujerblack'}}]){const f=fixture([p]);assert.deepEqual(await f.run(),{estado:'producto_no_confirmado',url:null,atribucionComprobada:false});assert.equal(f.calls.length,1)}})
+test('single configuration POST and one authenticated GET readback, existing variant only, no payment',async()=>{
+ const f=fixture([product,c,c]);assert.deepEqual(await f.run(),{estado:'configuracion_confirmada',url:c.purchase_url,atribucionComprobada:false});assert.deepEqual(f.calls.map(x=>x.method),['GET','POST','GET']);assert.equal(f.calls[1].url,'https://api.whop.com/api/v1/checkout_configurations');assert.deepEqual(JSON.parse(f.calls[1].body),{account_id:seller,variant_id:vid,affiliate_code:'lucassion',mode:'payment'});assert.equal(f.calls[1].idem,'socias-mujerblack-lucas-mk-black-20261202-v1');assert.equal(f.calls[2].url,'https://api.whop.com/api/v1/checkout_configurations/ch_fixture')
+})
+test('ambiguous provider result blocks URL and retries; exact code/variant/url readback required',async()=>{
+ for(const data of [[product,{status:403,body:{error:'forbidden'}}],[product,c,{status:404,body:{error:'not found'}}],[product,c,{...c,affiliate_code:'someone-else'}],[product,{...c,purchase_url:'https://whop.com.evil.invalid/checkout/ch_fixture/'}],[product,c,{...c,variant:{...c.variant,id:'plan_other'}}],[product,c,{...c,redirect_url:'https://evil.invalid'}],[product]]){
+ const f=fixture(data);assert.deepEqual(await f.run(),{estado:'incierto_no_reintentar',url:null,atribucionComprobada:false});assert.equal(f.calls.filter(x=>x.method==='POST').length,1)
+ }
+ const f=fixture([product,{...c,purchase_url:'https://whop.com/checkout/'+vid+'/?session=ch_fixture'},{...c,purchase_url:'https://whop.com/checkout/'+vid+'/?session=ch_fixture'}]);assert.equal((await f.run()).estado,'configuracion_confirmada')
+})
+test('active admin empty same-origin POST, gated button, no repeat in session',()=>{const route=read('src/app/api/admin/afiliadas/productos/whop/lucas-checkout/route.ts'),view=read('src/app/admin/afiliadas/productos/whop/page.tsx'),ui=read('src/app/admin/afiliadas/productos/whop/LucasCheckout.tsx');assert.match(route,/autorizarChequeoWhop\(\)/);assert.match(route,/leerImagenAcotada\(request,0\)/);assert.match(route,/origenMetricasPermitido/);assert.match(view,/auth.status===200&&checkoutLucasHabilitado\(\)&&<LucasCheckout/);assert.match(ui,/disabled=\{busy\|\|used\}/)})
