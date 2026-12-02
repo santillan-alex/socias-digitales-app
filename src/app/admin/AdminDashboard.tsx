@@ -72,7 +72,7 @@ function formatFecha(fecha: string) {
 function etiquetaTipoUsuario(tipo: string | null | undefined) {
   if (tipo === 'desafio') return 'Desafío Socias'
   if (tipo === 'socia') return 'Socia'
-  return 'Gratuito'
+  return 'Plan base gratuito'
 }
 
 function AccesosAlumna({ alumna }: { alumna: Alumna }) {
@@ -112,20 +112,12 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
   const operacionEnCurso = useRef(false)
 
   const alumnasFiltradas = filtrarUsuariasPanel(alumnas, { busqueda, estado: filtroEstado, tipo: filtroTipo })
-  const cantidadesTipo = contarTiposPanel(alumnas)
   const baseTipos = filtrarUsuariasPanel(alumnas, { busqueda, estado: filtroEstado, tipo: 'todas' })
   const cantidadesFiltroTipo = contarTiposPanel(baseTipos)
   const baseEstados = filtrarUsuariasPanel(alumnas, { busqueda, estado: 'todas', tipo: filtroTipo })
   const cuentasFarmasiSinComprobar = alumnas.some(a => estadoFarmasiPanel(a) === 'sin_comprobar')
   const farmasiCuentaSeleccionada = alumnaSeleccionada ? estadoFarmasiPanel(alumnaSeleccionada) : 'sin_acceso'
   const soloFarmasi = Boolean(alumnaSeleccionada && tipoAcceso(alumnaSeleccionada) === 'gratuito' && farmasiCuentaSeleccionada !== 'sin_acceso')
-
-  function filtrarDesdeResumen(tipo: TipoFiltroAcceso) {
-    setFiltroTipo(tipo)
-    setFiltroEstado('todas')
-    setBusqueda('')
-    document.getElementById('acceso-actividad')?.scrollIntoView({ block: 'start' })
-  }
 
   const inactivasMes = alumnas.filter(a => {
     if (!a.ultimo_acceso) return true
@@ -201,12 +193,11 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
             <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#294A38]">Vista general</p><h1 className="mt-2 font-serif text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Panel de Flor</h1></div>
           </div>
 
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { label: 'Usuarias', value: stats.totalAlumnas, note: `+${stats.nuevasMes} este mes`, tone: 'bg-[#F4CAD8] border-transparent' },
               { label: 'Alumnas activas', value: stats.activas, note: `${activasPct}% del total`, tone: 'bg-[#EC9BB6] border-transparent' },
               { label: 'Solicitudes de acceso', value: stats.solicitudesTotal, note: stats.solicitudesTotal == null ? 'Sin comprobar' : 'Todas las inscripciones pendientes', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/solicitudes' },
-              { label: 'Reto Diciembre', value: stats.solicitudesRetoPendientes, note: !stats.solicitudesRetoHabilitada ? 'No habilitado' : stats.solicitudesRetoPendientes == null ? 'Sin comprobar' : 'Solicitudes pendientes', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/solicitudes?tipo=reto-diciembre' },
               { label: 'Ventas del mes', value: stats.ventasMes, note: 'Registradas en la plataforma', tone: 'bg-[#294A38] text-white border-transparent' },
             ].map(kpi => {
               const contenido = <><p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-65">{kpi.label}</p><p className="mt-3 font-impact text-4xl font-semibold tracking-[-0.04em]">{kpi.value ?? '—'}</p><p className="mt-2 text-xs font-medium opacity-65">{kpi.note}</p></>
@@ -216,14 +207,6 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
           </section>
 
           {rankingGeneral}
-          <section aria-label="Alumnas por tipo de acceso" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-            {TIPOS_ACCESO_PANEL.map(tipo => <button key={tipo.id} type="button" onClick={() => filtrarDesdeResumen(tipo.id)} aria-label={`Ver ${tipo.etiqueta}: ${cantidadesTipo[tipo.id] ?? 'sin comprobar'}`} className="flex items-center justify-between gap-4 rounded-[20px] border border-[#EC9BB6]/55 bg-[#F4EFEA] px-5 py-4 text-left transition-colors hover:bg-[#F4CAD8]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">
-              <span className="text-sm font-medium">{tipo.etiqueta}</span>
-              <span className="font-impact text-3xl font-semibold tabular-nums text-[#294A38]">{cantidadesTipo[tipo.id] ?? '—'}</span>
-            </button>)}
-          </section>
-
-          <p className="text-xs leading-5 text-[#746a64]">Farmasi puede combinarse con Socias o Desafío. Gratuitas no incluye solicitudes o accesos Farmasi.</p>
           <section className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
             <article className="rounded-[24px] border border-[#EC9BB6]/55 bg-[#F4EFEA] p-5 sm:p-6">
               <div className="flex items-center justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#746a64]">Estado de la comunidad</p><h2 className="mt-1.5 font-serif text-2xl font-semibold">Actividad de alumnas</h2></div><span className="font-impact text-sm font-semibold text-[#294A38]">{stats.totalAlumnas}</span></div>
@@ -231,7 +214,7 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
               <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#294A38]"/><span className="text-xs font-semibold">Activas</span></div><p className="mt-2 font-impact text-2xl font-semibold">{stats.activas}</p></div><div className="rounded-xl bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#EC9BB6]"/><span className="text-xs font-semibold">Otras</span></div><p className="mt-2 font-impact text-2xl font-semibold">{Math.max(stats.totalAlumnas - stats.activas, 0)}</p></div></div>
             </article>
             <article className="rounded-[24px] bg-[#F4CAD8] p-5 sm:p-6">
-              <div className="flex items-start justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#746a64]">Requieren atención</p><p className="mt-2 font-impact text-4xl font-semibold">{stats.solicitudesTotal == null ? '—' : inactivasMes + stats.solicitudesTotal}</p></div><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FAF7F3] text-[#294A38]" aria-hidden="true">!</span></div>
+              <div className="flex items-start justify-between"><div><h2 className="mt-2 font-serif text-2xl font-semibold">Tareas pendientes</h2></div><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FAF7F3] text-[#294A38]" aria-hidden="true">!</span></div>
               <div className="mt-5 space-y-2 text-sm"><a href="/admin/solicitudes?tipo=desafio" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Desafío</span><strong className="font-impact">{stats.solicitudesDesafioPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes?tipo=farmasi" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Farmasi</span><strong className="font-impact">{stats.solicitudesFarmasiPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes?tipo=reto-diciembre" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Reto Diciembre</span><strong className="font-impact">{!stats.solicitudesRetoHabilitada ? 'No habilitado' : stats.solicitudesRetoPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline">Ver todas las solicitudes</a><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Sin ingreso reciente</span><strong className="font-impact">{inactivasMes}</strong></div><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Perfil por completar</span><strong className="font-impact">{perfilesIncompletos}</strong></div></div>
             </article>
           </section>
@@ -241,8 +224,9 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
             {errorDirectorio && <div role="alert" className="mb-4 rounded-xl border border-[#EC9BB6] bg-[#F4CAD8]/35 p-4 text-sm leading-6 text-[#655B56]"><p className="font-semibold text-[#211C19]">No pudimos consultar el directorio de cuentas.</p><p className="mt-1">La lista de alumnas sigue disponible, pero el estado del email no está verificado. No significa que la cuenta no exista o que falte confirmar el correo.</p><a href="/admin" className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#294A38] underline underline-offset-4">Recargar directorio</a></div>}
             {cuentasFarmasiSinComprobar && <p role="alert" className="mb-4 rounded-xl border border-[#EC9BB6] bg-[#FAF7F3] p-4 text-sm leading-6 text-[#655B56]">Hay accesos o solicitudes Farmasi sin comprobar. No los contamos como gratuitas; recargá para consultar su estado.</p>}
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#746a64]">Usuarias</p><h2 className="mt-1 font-serif text-2xl font-semibold">Acceso y actividad</h2></div>
+              <div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#746a64]">Usuarias</p><h2 className="mt-1 font-serif text-2xl font-semibold">Edición rápida · plan base y Farmasi</h2><p className="mt-2 max-w-md text-xs leading-5 text-[#746A64]">Para consultar y filtrar los accesos de Reto Diciembre y Afiliadas, abrí Todas las alumnas. Esta vista muestra el plan base y Farmasi.</p></div>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <a href="/admin/alumnas" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline underline-offset-4">Todas las alumnas</a>
                 <a href="/api/exportar-alumnas" download className="text-sm font-medium text-[#294A38]">Descargar lista&nbsp; ↓</a>
                 <input type="text" aria-label="Buscar alumnas por nombre, email o país" placeholder="Nombre, email o país" value={busqueda} onChange={e => setBusqueda(e.target.value)} className="min-h-11 min-w-0 w-full rounded-full border-0 bg-[#F4EFEA] px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-[#EC9BB6] sm:w-auto" />
               </div>
@@ -273,7 +257,7 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
 
             <div role="group" aria-label="Filtrar por tipo de acceso" className="mt-3 flex flex-wrap items-center gap-2">
               <span className="mr-1 text-[11px] font-medium text-[#746a64]">Tipo de acceso</span>
-              {[{ id: 'todas' as const, etiqueta: 'Todos', cantidad: baseTipos.length }, ...TIPOS_ACCESO_PANEL.map(tipo => ({ ...tipo, cantidad: cantidadesFiltroTipo[tipo.id] }))].map(tipo => <button key={tipo.id} type="button" aria-pressed={filtroTipo === tipo.id} onClick={() => setFiltroTipo(tipo.id)} className={`min-h-11 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${filtroTipo === tipo.id ? 'border-[#294A38] bg-[#294A38] text-white' : 'border-[#EC9BB6]/55 bg-[#FAF7F3] text-[#655B56] hover:bg-[#F4CAD8]/40'}`}>{tipo.etiqueta} <span className="ml-1 tabular-nums opacity-75">({tipo.cantidad ?? '—'})</span></button>)}
+              {[{ id: 'todas' as const, etiqueta: 'Todos', cantidad: baseTipos.length }, ...TIPOS_ACCESO_PANEL.map(tipo => ({ ...tipo, cantidad: cantidadesFiltroTipo[tipo.id] }))].map(tipo => <button key={tipo.id} type="button" aria-pressed={filtroTipo === tipo.id} onClick={() => setFiltroTipo(tipo.id)} className={`min-h-11 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${filtroTipo === tipo.id ? 'border-[#294A38] bg-[#294A38] text-white' : 'border-[#EC9BB6]/55 bg-[#FAF7F3] text-[#655B56] hover:bg-[#F4CAD8]/40'}`}>{tipo.id === 'gratuito' ? 'Plan base gratuito sin Farmasi' : tipo.etiqueta} <span className="ml-1 tabular-nums opacity-75">({tipo.cantidad ?? '—'})</span></button>)}
               <span role="status" aria-live="polite" className="ml-auto text-xs text-[#746a64]">{alumnasFiltradas.length} de {stats.totalAlumnas} alumnas</span>
             </div>
 

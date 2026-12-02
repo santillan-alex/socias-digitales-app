@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import NavigationIcon from './NavigationIcon'
 import { ADMIN_SECTIONS } from '@/lib/admin-sections'
 import { ADMIN_NAVIGATION_GROUPS, seccionAdminActiva, seccionesGrupoAdmin, type AdminNavigationData, type AdminNavigationSection } from '@/lib/admin-navigation'
-const iconosGrupo = { personas: 'solicitudes', formacion: 'clases', negocio: 'productos' } as const
+const iconosGrupo = { personas: 'solicitudes', formacion: 'clases', productos: 'productos', negocio: 'resultados' } as const
 const foco = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]'
 function EnlaceAdmin({ item, activo, pendientes, farmasiPendientes, onNavigate }: { item: AdminNavigationSection; activo: string | null; pendientes: number | null; farmasiPendientes: number | null; onNavigate?: () => void }) {
   const cantidad = item.href === '/admin/desafio' ? pendientes : item.href === '/admin/invitar' ? farmasiPendientes : undefined

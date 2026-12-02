@@ -1,5 +1,5 @@
 // Only provider-origin HTTPS gallery images; no arbitrary stored/user URLs or credentials.
-const WHOP_IMAGE_HOSTS=new Set(['img-v2-prod.whop.com','img.whop.com','cdn.whop.com','assets.whop.com','images.whop.com'])
+const WHOP_IMAGE_HOSTS=new Set(['img-v2-prod.whop.com','img.whop.com','cdn.whop.com','assets.whop.com','assets-2-prod.whop.com','images.whop.com'])
 const pathSafe=/^\/[A-Za-z0-9_./%~-]{1,1200}$/
 export const fotoHostValido=(host:unknown):host is string=>typeof host==='string'&&host.length<=100&&/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(host)&&(host==='whop.com'||host.endsWith('.whop.com')||host.endsWith('.s3.amazonaws.com'))
 export function whopFotoPublica(raw:unknown,secret?:string,productId?:string):string|null{

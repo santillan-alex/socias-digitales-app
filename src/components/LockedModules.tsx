@@ -8,6 +8,7 @@ type Modulo = typeof MODULOS_SOCIAS[number]
 type Props = {
   venta?: boolean
   compacto?: boolean
+  omitirActivos?: boolean
   resultadosHabilitados?: boolean
   metricasHabilitadas?: boolean
   miDiaHabilitado?: boolean
@@ -35,7 +36,7 @@ function TarjetaModulo({ modulo, abierto, error, compacta=false }: { modulo: Mod
   </Link>
 }
 
-export default function LockedModules({venta=false, compacto=false, resultadosHabilitados=false, metricasHabilitadas=false, miDiaHabilitado=false, logrosHabilitados=false, comunidadHabilitada=false, erroresPermiso=[]}: Props) {
+export default function LockedModules({venta=false, compacto=false, omitirActivos=false, resultadosHabilitados=false, metricasHabilitadas=false, miDiaHabilitado=false, logrosHabilitados=false, comunidadHabilitada=false, erroresPermiso=[]}: Props) {
   const errorPermiso=(id:string)=>erroresPermiso.some(modulo => modulo === id)
   const abierto=(id:string)=>!errorPermiso(id) && ((id === 'resultados' && resultadosHabilitados)||(id === 'metricas' && metricasHabilitadas)||(id==='checklist' && miDiaHabilitado)||(id==='logros' && logrosHabilitados)||(id==='comunidad' && comunidadHabilitada))
   // El recorrido gratuito conserva su presentación comercial, incluso si un
@@ -43,13 +44,14 @@ export default function LockedModules({venta=false, compacto=false, resultadosHa
   const modoCompacto=compacto && !venta
   const activos=MODULOS_SOCIAS.filter(modulo => abierto(modulo.id))
   const restringidos=MODULOS_SOCIAS.filter(modulo => !abierto(modulo.id))
+  if(modoCompacto && omitirActivos && restringidos.length===0)return null
   return <section id="plan-socias" className="mt-9 scroll-mt-6" aria-labelledby="modulos-socias">
     <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 id="modulos-socias" className="text-xl font-semibold">{modoCompacto ? 'Mis herramientas' : 'Tu espacio Socias Digitales'}</h2>
+      <h2 id="modulos-socias" className="text-xl font-semibold">{modoCompacto ? omitirActivos ? 'Otros espacios' : 'Mis herramientas' : 'Tu espacio Socias Digitales'}</h2>
       {!modoCompacto && <span className="rounded-full bg-[#F4CAD8] px-3 py-2 text-xs text-[#294A38]">Con el plan Socias</span>}
     </div>
     {modoCompacto ? <>
-      {activos.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{activos.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} abierto error={false} compacta />)}</div>}
+      {!omitirActivos && activos.length > 0 && <div className="grid gap-3 sm:grid-cols-2">{activos.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} abierto error={false} compacta />)}</div>}
       {restringidos.length > 0 && <details className="group mt-4 rounded-[20px] border border-[#E7DDD5] bg-[#FFFDFA] p-4">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-[#294A38] focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#294A38] [&::-webkit-details-marker]:hidden"><span>Otros espacios del plan Socias</span><span className="shrink-0"><ArrowIcon className="rotate-90 transition group-open:-rotate-90" /></span></summary>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{restringidos.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} abierto={false} error={errorPermiso(modulo.id)} />)}</div>

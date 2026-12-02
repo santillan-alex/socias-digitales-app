@@ -76,3 +76,18 @@ test('actual public gallery reference round-trips, old snapshots remain compatib
   assert.equal(domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items:[{...items[0],fotoUrl:bad}]}),null)
  }
 })
+
+test('personal sample rechecks consent after mirror and never exposes private DTO',async()=>{
+ const {leerMuestraConEspejo}=load('src/lib/catalogo-personal-espejo.ts',{'./whop-public-catalog':domain})
+ const display={alias:'lucas-ventas',productos:[]}
+ const mirror=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items:domain.mirrorSelection(inventory,sel.ids)}).publico
+ let reads=0,provider=0
+ assert.equal(await leerMuestraConEspejo(display.alias,async()=>null,async()=>{provider++;return mirror}),null)
+ assert.equal(provider,0)
+ assert.equal(await leerMuestraConEspejo(display.alias,async()=>++reads===1?display:null,async()=>mirror),null)
+ assert.equal(reads,2)
+ assert.deepEqual(await leerMuestraConEspejo(display.alias,async()=>display,async()=>mirror),{catalogo:display,espejo:mirror})
+ assert.equal((await leerMuestraConEspejo(display.alias,async()=>display,async()=>({...mirror,productos:[{...mirror.productos[0],variantId:'private'}]}))).espejo.estado,'error')
+ assert.equal(photo.whopFotoPublica('https://assets-2-prod.whop.com/example.webp'),'https://assets-2-prod.whop.com/example.webp')
+ assert.equal(photo.whopFotoPublica('https://assets-2-prod.whop.com.example.invalid/example.webp'),null)
+})

@@ -13,7 +13,6 @@ import { RUTA_AULA_FARMASI, RUTA_FARMASI, RUTA_RETO_DICIEMBRE } from '@/lib/farm
 import { tieneAccesoFarmaci } from '@/lib/class-access'
 import { leerCatalogoClases } from '@/lib/class-catalog'
 import { leerAvisosSinLeer } from '@/lib/unread-notices'
-import { UnreadNoticeLink } from '@/components/UnreadNotices'
 import { permisoResultados } from '@/lib/results-server'
 import { permisoMetricas } from '@/lib/metrics-server'
 import { permisoMiDia } from '@/lib/my-day-server'
@@ -71,10 +70,6 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
   const esDesafio = tipoUsuario === 'desafio'
   const mostrarClase = acceso.formacion
   let mostrarAgenda = false
-  const { data: accesoEstrategia, error: errorEstrategia } = await supabase.from('accesos_estrategia').select('habilitada').eq('usuaria_id', user.id).maybeSingle()
-  // El guardado heredado de Estrategia aún exige Desafío en RLS. No anunciar
-  // un módulo habilitado para una Socia que todavía no puede persistirlo.
-  const estrategiaHabilitada = habilitada && Boolean(perfil.desafio_socias_habilitada && accesoEstrategia?.habilitada)
   const ahoraInicial = await leerHoraServidor()
   const mesCalendario = (await searchParams)?.mes
   const esGratuito = acceso.gratuito
@@ -102,7 +97,6 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
               <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#294A38]">{soloPendienteFarmasi ? farmasiPendiente ? 'Socias Farmasi · Pendiente' : 'Tu cuenta' : soloAfiliada ? 'Afiliadas' : acceso.etiqueta}</p>
               <h1 className="mt-2 font-serif text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Hola, {nombre}.</h1>
             </div>
-            <Link href="/perfil" className="inline-flex items-center gap-2 text-sm font-medium text-[#294A38]">Mi perfil <ArrowIcon diagonal /></Link>
           </div>
 
           {tieneAccesoFarmaci(perfil) && !soloFarmasi && <section aria-label="Socias Farmasi" className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5"><div><h2 className="text-xl font-semibold">Socias Farmasi</h2><p className="mt-1 text-sm text-[#746A64]">Tus clases exclusivas están en la biblioteca.</p></div><Link href={RUTA_AULA_FARMASI} prefetch={false} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white">Ir a mis clases <ArrowIcon /></Link></section>}
@@ -134,18 +128,15 @@ export default async function InicioPage(props: { searchParams: Promise<Record<s
             <>
               <Suspense fallback={<HomeCampusLoading />}><CampusFormation supabase={supabase} usuariaId={user.id} perfil={perfil} permisoMiDia={accesoMiDia} fecha={fechaArgentina(new Date(ahoraInicial))} /></Suspense>
               {mostrarAgenda && <Suspense fallback={<HomeCalendarLoading />}><PersonalCalendar supabase={supabase} usuariaId={user.id} perfil={perfil} permisoMiDia={accesoMiDia} hoy={fechaArgentina(new Date(ahoraInicial))} mes={mesCalendario} hitos={hitos} errorAgenda={errorAgenda} /></Suspense>}
-              <section aria-label="Otros espacios" className="mt-3 grid gap-3 sm:grid-cols-3">
+              <section aria-label="Otros espacios" className="mt-3 grid gap-3">
                 {[
                   { label: 'Materiales', href: '/clases/materiales', note: 'Documentos y enlaces de tus clases', tone: 'bg-[#FFFDFA] border border-[#E7DDD5]' },
-                  { label: 'Estrategia', href: '/lanzamiento', note: errorEstrategia ? 'Acceso sin comprobar' : estrategiaHabilitada ? 'Etapas y tareas' : 'Pendiente de habilitación', tone: 'bg-[#FFFDFA] border border-[#E7DDD5]' },
-                  { label: 'Mi perfil', href: '/perfil', note: 'Tus datos y cuenta', tone: 'bg-[#F4EFEA] border border-[#EC9BB6]/60' },
                 ].map(item => <Link key={item.href} href={item.href} prefetch={item.href === '/clases/materiales' ? false : undefined} className={`flex min-h-20 items-center justify-between gap-3 rounded-[20px] px-5 py-4 transition hover:border-[#EC9BB6] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#294A38] ${item.tone}`}><span><span className="block text-sm font-semibold">{item.label}</span><span className="mt-1 block text-xs text-[#746a64]">{item.note}</span></span><ArrowIcon diagonal /></Link>)}
               </section>
             </>
           )}
           {mostrarAgenda && !mostrarClase && !soloPendienteFarmasi && <Suspense fallback={<HomeCalendarLoading />}><PersonalCalendar supabase={supabase} usuariaId={user.id} perfil={perfil} permisoMiDia={{ permitido: false }} hoy={fechaArgentina(new Date(ahoraInicial))} mes={mesCalendario} hitos={hitos} errorAgenda={errorAgenda} hrefClases={acceso.farmasi?RUTA_AULA_FARMASI:soloAfiliada?null:'/clases'} /></Suspense>}
-          {!habilitada && <UnreadNoticeLink variante="tarjeta" />}
-          {!soloAfiliada && !soloFarmasi && !soloPendienteFarmasi && <LockedModules compacto={habilitada} erroresPermiso={[...(accesoResultados.error ? ['resultados' as const] : []), ...(accesoMetricas.error ? ['metricas' as const] : []), ...(accesoMiDia.error ? ['checklist' as const] : [])]} venta={esGratuito} resultadosHabilitados={accesoResultados.permitido} metricasHabilitadas={accesoMetricas.permitido} miDiaHabilitado={accesoMiDia.permitido} logrosHabilitados={puedeVerLogros(perfil)} comunidadHabilitada={puedeUsarComunidad(perfil)} />}
+          {!soloAfiliada && !soloFarmasi && !soloPendienteFarmasi && <LockedModules compacto={habilitada} omitirActivos={habilitada} erroresPermiso={[...(accesoResultados.error ? ['resultados' as const] : []), ...(accesoMetricas.error ? ['metricas' as const] : []), ...(accesoMiDia.error ? ['checklist' as const] : [])]} venta={esGratuito} resultadosHabilitados={accesoResultados.permitido} metricasHabilitadas={accesoMetricas.permitido} miDiaHabilitado={accesoMiDia.permitido} logrosHabilitados={puedeVerLogros(perfil)} comunidadHabilitada={puedeUsarComunidad(perfil)} />}
         </main>
     </StudentShellFrame>
   )

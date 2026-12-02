@@ -63,8 +63,8 @@ test('emails de consulta nunca pasan al PATCH de permisos y una confirmación no
 test('dashboard distingue Farmasi en ambas vistas y permite aprobar desde ficha sin editar el plan base', async () => {
   const pendiente = { ...base, nombre: 'Solicitud ficticia', socias_farmasi_pendiente: true }
   const view = ui({ alumnas: [pendiente], solicitudesFarmasiPendientes: 1 })
-  assert.match(view.html(), /aria-label="Ver Gratuitas: 0"/)
-  assert.match(view.html(), /aria-label="Ver Farmasi pendientes: 1"/)
+  assert.match(view.html(), /Plan base gratuito sin Farmasi <span[^>]*>\(0\)<\/span>/)
+  assert.match(view.html(), /Farmasi pendientes <span[^>]*>\(1\)<\/span>/)
   assert.equal((view.html().match(/>Farmasi pendiente</g) || []).length, 2)
   assert.match(view.html(), /href="\/admin\/solicitudes\?tipo=farmasi"/)
   view.button('Ver ficha').props.onClick()
@@ -85,10 +85,10 @@ test('dashboard distingue Farmasi en ambas vistas y permite aprobar desde ficha 
 })
 test('dashboard Farmasi habilitada mantiene sus otros planes, advertencia explícita si solicitud no se comprueba', () => {
   const activa = ui({ alumnas: [{ ...base, socias_farmaci_habilitada: true }] }).html()
-  assert.equal((activa.match(/>Socias Farmasi</g) || []).length, 3)
+  assert.equal((activa.match(/>Socias Farmasi</g) || []).length, 2)
   assert.doesNotMatch(activa, />Gratuito</)
   const mixta = ui({ alumnas: [{ ...base, tipo_usuario: 'socia', socias_farmaci_habilitada: true }] }).html()
   assert.match(mixta, />Socias Farmasi</); assert.match(mixta, />Socia</)
   const desconocida = ui({ alumnas: [{ ...base, socias_farmasi_pendiente: null }], solicitudesFarmasiPendientes: null }).html()
-  assert.match(desconocida, /Farmasi sin comprobar/); assert.match(desconocida, /Ver Gratuitas: sin comprobar/); assert.doesNotMatch(desconocida, />Gratuito</)
+  assert.match(desconocida, /Farmasi sin comprobar/); assert.match(desconocida, /Plan base gratuito sin Farmasi <span[^>]*>\(—\)<\/span>/); assert.doesNotMatch(desconocida, />Gratuito</)
 })
