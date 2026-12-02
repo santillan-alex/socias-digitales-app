@@ -83,12 +83,11 @@
 
 /* Christmas front cover: a single editorial spread, type on velvet / real products on paper. */
 [data-catalogo-general] .sd-catalog-welcome {
-  display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); min-height: clamp(420px, 36vw, 520px);
-  padding-top: 5px; border-top: 1px solid var(--catalog-wine); border-bottom: 1px solid var(--catalog-line);
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch;
 }
 [data-catalogo-general] .sd-catalog-welcome-copy {
   position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  min-width: 0; padding: clamp(34px, 4.1vw, 68px); overflow: hidden;
+  min-width: 0; min-height: 0; padding: clamp(18px, 1.8vw, 34px) clamp(32px, 3.7vw, 58px); overflow: hidden;
   background: radial-gradient(ellipse at 85% 8%, #8e3549 0%, transparent 56%), linear-gradient(120deg, #3e0a18, #63182e 78%);
   color: #fff8ed;
 }
@@ -98,25 +97,25 @@
   filter: brightness(1.9) saturate(.65);
 }
 [data-catalogo-general] .sd-catalog-welcome-kicker {
-  margin: 0 0 20px; display: flex; gap: 10px; align-items: center; color: #ecd8ac; font-size: 11px;
+  margin: 0 0 14px; display: flex; gap: 10px; align-items: center; color: #ecd8ac; font-size: 11px;
   line-height: 1.5; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; overflow-wrap: anywhere;
 }
 [data-catalogo-general] .sd-catalog-welcome-kicker span { color: #eabf86; flex: 0 0 auto; font-size: 17px; line-height: 1; }
 [data-catalogo-general] .sd-catalog-welcome h1 {
-  margin: 0; font-family: var(--font-playfair), Georgia, serif; font-size: clamp(42px, 4.8vw, 78px); line-height: 1.04;
+  margin: 0; font-family: var(--font-playfair), Georgia, serif; font-size: clamp(42px, 4.2vw, 67px); line-height: 1.04;
   letter-spacing: -.045em; font-weight: 500; color: #fff9ee;
 }
 [data-catalogo-general] .sd-catalog-welcome h1 em { display: block; color: #f3c4d1; font-weight: 500; }
-[data-catalogo-general] .sd-catalog-welcome-lead { max-width: 430px; margin: 22px 0 0; color: #fff4e8; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.7; }
+[data-catalogo-general] .sd-catalog-welcome-lead { max-width: 430px; margin: 16px 0 0; color: #fff4e8; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.7; }
 [data-catalogo-general] .sd-catalog-welcome-action {
-  min-height: 48px; margin-top: 26px; display: inline-flex; align-items: center; justify-content: space-between; gap: 22px;
+  min-height: 48px; margin-top: 20px; display: inline-flex; align-items: center; justify-content: space-between; gap: 22px;
   padding: 11px 23px; background: #f9ebd8; border: 1px solid #f9ebd8; border-radius: 9px;
   color: var(--catalog-deep); font: 600 14px/1.3 var(--font-dm-sans), sans-serif; cursor: pointer;
 }
 [data-catalogo-general] .sd-catalog-welcome-action:focus-visible { outline-color: #f1c7d1; }
 [data-catalogo-general] .sd-catalog-welcome-action::after { content: '↘'; font-size: 19px; font-weight: 400; line-height: 1; }
 [data-catalogo-general] .sd-catalog-welcome-signature {
-  margin: 27px 0 0; padding-top: 13px; border-top: 1px solid #efc4ce55; color: #edc7ce;
+  margin: 18px 0 0; color: #edc7ce;
   font-size: 10px; letter-spacing: .09em; text-transform: uppercase;
 }
 [data-catalogo-general] .sd-catalog-welcome-scene {
@@ -129,15 +128,10 @@
 [data-catalogo-general] .sd-catalog-welcome-scene-image img {
   position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; object-position: center;
 }
-[data-catalogo-general] .sd-catalog-welcome-caption {
-  margin: 0; padding: 9px 16px; flex: none; font-size: 10px; letter-spacing: .12em;
-  text-transform: uppercase; font-weight: 600; color: var(--catalog-wine); line-height: 1.5; text-align: right;
-}
-[data-catalogo-general] .sd-catalog-welcome-caption span { color: var(--catalog-rose); margin-left: 6px; }
 [data-catalogo-general] .sd-catalog-santa-lane {
   --santa-width: clamp(108px, 12.8vw, 174px);
   position: relative; grid-column: 1 / -1; min-width: 0; height: clamp(55px, 6.5vw, 82px); overflow: hidden;
-  border-top: 1px solid var(--catalog-line); background: var(--catalog-paper); pointer-events: none;
+  background: var(--catalog-paper); pointer-events: none;
 }
 [data-catalogo-general] .sd-catalog-welcome-santa {
   position: absolute; bottom: 5px; left: calc(100% - var(--santa-width) - 12px); width: var(--santa-width); aspect-ratio: 192 / 82;
@@ -145,10 +139,10 @@
 }
 @keyframes sd-catalog-santa-pass {
   0% { left: calc(0px - var(--santa-width)); }
-  100% { left: calc(100% - var(--santa-width) - 12px); }
+  100% { left: 100%; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-catalogo-general] .sd-catalog-welcome-santa { animation: sd-catalog-santa-pass 4.4s linear .12s 1 both; }
+  [data-catalogo-general] .sd-catalog-welcome-santa { animation: sd-catalog-santa-pass 8s linear infinite; }
 }
 
 [data-catalogo-general] .sd-catalog-primary {
@@ -295,8 +289,7 @@
   [data-catalogo-general] .sd-catalog-welcome h1 { font-size: clamp(38px, 10.5vw, 54px); }
   [data-catalogo-general] .sd-catalog-welcome-lead { font-size: 14px; margin-top: 16px; line-height: 1.55; }
   [data-catalogo-general] .sd-catalog-welcome-action { min-height: 46px; margin-top: 19px; font-size: 13px; padding: 10px 18px; }
-  [data-catalogo-general] .sd-catalog-welcome-signature { margin-top: 18px; padding-top: 10px; font-size: 9px; }
-  [data-catalogo-general] .sd-catalog-welcome-caption { padding: 7px 12px; font-size: 9px; letter-spacing: .08em; }
+  [data-catalogo-general] .sd-catalog-welcome-signature { margin-top: 18px; font-size: 9px; }
   [data-catalogo-general] .sd-catalog-primary { min-height: 46px; font-size: 13px; padding: 12px 19px; }
   [data-catalogo-general] .sd-catalog-shop { margin-top: 36px; }
   [data-catalogo-general] .sd-catalog-collection-heading { align-items: flex-start; flex-direction: column; gap: 10px; margin-bottom: 20px; }
@@ -324,6 +317,9 @@
   [data-catalogo-general] .sd-catalog-footer { margin-top: 45px; padding-top: 17px; gap: 12px; }
   [data-catalogo-general] .sd-catalog-footer img { width: 113px; }
   [data-catalogo-general] .sd-catalog-footer > p:not(.sd-catalog-footer-edition) { flex-basis: 100%; order: 3; font-size: 12px; }
+}
+@media (max-width: 699px) and (prefers-reduced-motion: no-preference) {
+  [data-catalogo-general] .sd-catalog-welcome-santa { animation-duration: 5s; }
 }
 @media (max-width: 359px) {
   [data-catalogo-general] .sd-catalog-grid { grid-template-columns: 1fr; }
