@@ -13,13 +13,16 @@ export function parseSingleReference(x:unknown):SingleReference|null{
  const p=nativeProductLink(x),code=p?new URL(p.url).searchParams.get('a'):null
  return code&&CODE.test(code)?{reference:x,code}:null
 }
+/** Paste-friendly input: only trim accidental surrounding whitespace; canonical URL validation stays strict. */
+export function parseSingleReferenceInput(x:unknown):SingleReference|null{return typeof x==='string'&&x.length<=320?parseSingleReference(x.trim()):null}
 export const codeFromNativeLink=(url:unknown):string|null=>nativeProductLink(url)?parseSingleReference(url)?.code??null:null
 export type SingleCodeInput={action:'submit';expected:number|null;consentVersion:2;reference:string}|{action:'withdraw';expected:number}
 export function parseSingleCodeInput(x:unknown):SingleCodeInput|null{
  if(!obj(x))return null
  if(x.action==='withdraw'&&keys(x,'action,expected')&&versionReto(x.expected))return {action:'withdraw',expected:x.expected}
- if(x.action!=='submit'||!keys(x,'action,consentVersion,expected,reference')||x.consentVersion!==2||x.expected!==null&&!versionReto(x.expected)||!parseSingleReference(x.reference))return null
- return {action:'submit',expected:x.expected as number|null,consentVersion:2,reference:x.reference as string}
+ if(x.action!=='submit'||!keys(x,'action,consentVersion,expected,reference')||x.consentVersion!==2||x.expected!==null&&!versionReto(x.expected))return null
+ const ref=parseSingleReferenceInput(x.reference);if(!ref)return null
+ return {action:'submit',expected:x.expected as number|null,consentVersion:2,reference:ref.reference}
 }
 export type BoundAffiliate={sellerId:string;affiliateId:string;userId:string;code:string}
 export function exactAffiliateFromProvider(raw:unknown,code:string):BoundAffiliate|null{
