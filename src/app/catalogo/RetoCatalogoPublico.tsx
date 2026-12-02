@@ -45,6 +45,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
   }
   return (
     <main data-catalogo-general="true" className="sd-catalog">
+      <div className="sd-holiday-ribbon"><span aria-hidden="true">✦</span><p>Edición especial de Navidad</p><span aria-hidden="true">✦</span></div>
       <header className="sd-catalog-header sd-catalog-width">
         <a href="/catalogo" className="sd-catalog-logo" aria-label="Socias Digitales · Catálogo">
           <Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="160px" priority />
@@ -57,6 +58,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
       <div className="sd-catalog-width">
         <section aria-labelledby="navidad-catalogo" className="sd-catalog-campaign">
           <RetoDiciembreCover priority />
+          <div className="sd-catalog-cover-caption"><span>Team Socias × The Revolution Argentina</span><span>Reto diciembre · 01</span></div>
           <div className="sd-catalog-intro">
             <div>
               <p className="sd-holiday-eyebrow">Navidad · Edición diciembre</p>
@@ -84,13 +86,13 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
             <section id="productos-reto" className="sd-catalog-shop" aria-labelledby="sd-catalog-collection">
               <div className="sd-catalog-collection-heading">
                 <div>
-                  <p className="sd-catalog-kicker">La selección</p>
-                  <h2 id="sd-catalog-collection">Tu próxima buena elección.</h2>
+                  <p className="sd-catalog-kicker"><span aria-hidden="true">01 /</span> La selección</p>
+                  <h2 id="sd-catalog-collection">La colección de diciembre.</h2>
                 </div>
                 <p>Elegí por categoría o buscá ese regalo<br className="sd-catalog-desktop-break" /> que tenés en mente.</p>
               </div>
 
-              <FiltrosReto busqueda={busqueda} alBuscar={setBusqueda} categoria={categoria} alCategoria={setCategoria} />
+              <FiltrosReto editorial busqueda={busqueda} alBuscar={setBusqueda} categoria={categoria} alCategoria={setCategoria} />
 
               <div className="sd-catalog-results">
                 <p role="status">{totalVisibles} {totalVisibles === 1 ? 'producto' : 'productos'}{busqueda || categoria !== 'todas' ? ' en tu selección' : ' para descubrir'}</p>
@@ -121,6 +123,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
         )}
 
         <footer className="sd-catalog-footer">
+          <p className="sd-catalog-footer-edition"><span aria-hidden="true">✦</span> Edición especial · Diciembre 2026</p>
           <Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="140px" />
           <p>Precio final y stock en Whop.</p>
           <a href="#navidad-catalogo">Volver arriba</a>

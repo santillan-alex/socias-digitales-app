@@ -19,14 +19,17 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
  const {catalogo,espejo}=resultado
  const [enlacesPersonales,checkoutIds]=await Promise.all([leerEnlacesNativosPublicos(alias),checkoutPublicProducts(alias,espejo.productos.map(p=>p.id))]),hayCheckout=checkoutIds.length>0,hayEnlaces=!hayCheckout&&espejo.productos.some(p=>Boolean(enlacesPersonales[p.id]))
  const totalProductos=catalogo.productos.length+espejo.productos.length
- return <main data-catalogo-general="true" className="sd-catalog">
+ return <main data-catalogo-general="true" className="sd-catalog" data-catalogo-personal="true">
+  <div className="sd-holiday-ribbon"><span aria-hidden="true">✦</span><p>Edición especial de Navidad</p><span aria-hidden="true">✦</span></div>
   <header className="sd-catalog-header sd-catalog-width">
-   <Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} className="h-10 w-auto max-w-[49%] object-contain sm:h-12" priority/>
-   <p className="min-w-0 text-right text-xs font-medium uppercase tracking-[.12em] text-[#294A38]">Catálogo personal</p>
+   <div className="sd-catalog-logo"><Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="160px" priority/></div>
+   <p className="sd-catalog-edition">La guía de regalos <span>Diciembre · 2026</span></p>
+   <p className="sd-catalog-personal-name">Catálogo personal</p>
   </header>
   <div className="sd-catalog-width">
    <section aria-labelledby="personal-titulo" className="sd-catalog-campaign">
     <RetoDiciembreCover priority />
+    <div className="sd-catalog-cover-caption"><span>Team Socias × The Revolution Argentina</span><span>Reto diciembre · 01</span></div>
     <div className="sd-catalog-intro">
      <div>
       <p className="sd-holiday-eyebrow">Selección de {catalogo.alias}</p>
@@ -38,16 +41,16 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
      </div>
     </div>
    </section>
-   <section aria-labelledby="productos-personales" className="mt-8 border-t border-[#E7DDD5] pt-6 sm:mt-10">
-    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
-     <div className="min-w-0"><p className="text-xs font-medium uppercase tracking-[.14em] text-[#294A38]">La colección</p><h2 id="productos-personales" className="mt-1 scroll-mt-4 font-serif text-3xl font-medium tracking-tight sm:text-4xl">Productos.</h2></div>
-     {espejo.estado==='lista'&&totalProductos>0&&<p className="text-sm text-[#655B56]">{totalProductos} {totalProductos===1?'producto':'productos'}</p>}
+   <section aria-labelledby="productos-personales" className="sd-catalog-shop">
+    <div className="sd-catalog-collection-heading">
+     <div className="min-w-0"><p className="sd-catalog-kicker"><span aria-hidden="true">01 /</span> La selección</p><h2 id="productos-personales">La colección de diciembre.</h2></div>
+     {espejo.estado==='lista'&&totalProductos>0&&<p className="sd-catalog-personal-count">{totalProductos} {totalProductos===1?'producto':'productos'}</p>}
     </div>
-    {totalProductos===0&&espejo.estado==='lista'&&<p role="status" className="mt-4 rounded-[20px] border border-[#E7DDD5] bg-[#FAF7F3] p-5 text-sm text-[#655B56]">Flor todavía no publicó productos. Volvé pronto.</p>}
-    {espejo.estado==='error'&&<p role="status" className="mt-4 rounded-[20px] border border-[#E7DDD5] bg-[#FAF7F3] p-5 text-sm text-[#655B56]">No pudimos consultar el catálogo común. Volvé pronto.</p>}
+    {totalProductos===0&&espejo.estado==='lista'&&<p role="status" className="sd-catalog-message">Flor todavía no publicó productos. Volvé pronto.</p>}
+    {espejo.estado==='error'&&<p role="status" className="sd-catalog-message">No pudimos consultar el catálogo común. Volvé pronto.</p>}
     {totalProductos>0&&<div className="sd-catalog-grid">
      {catalogo.productos.map(p=><article key={p.id} className="flex h-full min-w-0 flex-col border-b border-[#E7DDD5] pb-4">
-      <ImagenProductoReto producto={p} admin={false} className="!rounded-[20px] !border-0 !bg-[#F5F1ED] !p-0 overflow-hidden"/>
+      <ImagenProductoReto producto={p} admin={false} className="!rounded-[2px] !border-0 !bg-[#F5F1ED] !p-0 overflow-hidden"/>
       <p className="mt-3 text-xs font-medium text-[#294A38]">{RETO_NOMBRES_CATEGORIA[p.categoria]}</p>
       <h3 className="mt-2 break-words text-base font-medium uppercase leading-tight sm:text-lg">{p.nombre}</h3>
       {p.marca&&<p className="mt-1 break-words text-xs text-[#746A64]">{p.marca}</p>}
@@ -57,7 +60,9 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
      {hayCheckout?<WhopMirrorCards productos={espejo.productos} checkoutAlias={alias} checkoutProductIds={checkoutIds}/>:hayEnlaces?<ManualNativeMirrorCards productos={espejo.productos} enlaces={enlacesPersonales}/>:<WhopMirrorCards productos={espejo.productos}/>}
     </div>}
    </section>
-   <footer className="mt-10 flex flex-col gap-2 border-t border-[#E7DDD5] pt-5 text-xs leading-5 text-[#655B56]">
+   <footer className="sd-catalog-footer">
+    <p className="sd-catalog-footer-edition"><span aria-hidden="true">✦</span> Edición especial · Diciembre 2026</p>
+    <Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="140px"/>
     <p>{hayCheckout?'Comprá en Whop. Comprobamos disponibilidad y enlace antes de continuar; el pago y stock final se gestionan en Whop. La titular puede recibir una comisión.':hayEnlaces?'Precio final y stock en Whop. Enlaces aportados por la titular; atribución no verificada.':'Catálogo informativo, sin compra en línea.'}</p>
    </footer>
   </div>

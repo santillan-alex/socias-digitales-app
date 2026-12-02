@@ -121,7 +121,7 @@ test('periodic reconciliation keeps approved IDs independent of availability, no
  assert.equal(sync.reconciliarCatalogoWhop(['prod_fixture1','prod_fixture1'],inventory),null)
 })
 
-test('Bebe source photo only for exact selected product variant without native gallery',()=>{
+test('Bebe source photo only for exact selected product variant, including with native gallery',()=>{
  const photoPath='/catalogo/mujerblack/400289522215-bebe-black-refinada.webp',productId='prod_eeuUeoVOKAiEu',variantId='plan_j2uxnLCwK8EVd'
  const item={productId,variantId,title:'Crossbody Bebe Black',priceARS:'100000',productoUrl:'https://whop.com/mujerblack/crossbody-bebe-black'}
  const project=(...items)=>domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items})
@@ -129,7 +129,7 @@ test('Bebe source photo only for exact selected product variant without native g
  assert.equal(publicItem.fotoUrl,photoPath);assert.equal(publicItem.foto,'disponible');assert.ok(domain.esMirrorPublico(project(item).publico))
  assert.equal(publicItem.productoUrl,item.productoUrl)
  for(const mismatched of [{...item,variantId:'plan_other'},{...item,productId:'prod_other'}])assert.equal(project(mismatched).publico.productos[0].foto,'pendiente')
- const provider='https://img-v2-prod.whop.com/verified-photo.jpg';assert.equal(project({...item,fotoUrl:provider}).publico.productos[0].fotoUrl,provider)
+ const provider='https://img-v2-prod.whop.com/verified-photo.jpg';assert.equal(project({...item,fotoUrl:provider}).publico.productos[0].fotoUrl,photoPath)
  assert.equal(project({...item,fotoUrl:photoPath}),null);assert.equal(domain.fotoCatalogoPublica(photoPath,'prod_other'),null)
  assert.equal(domain.fotoCatalogoPublica(photoPath+'?x=1',productId),null)
  const stale=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:'2020-01-01T00:00:00Z',items:[item]});assert.deepEqual(stale.publico.productos,[])
@@ -149,7 +149,7 @@ test('all approved photos are exact public selected provider pairs, no cross-pro
   assert.equal(project([{...items[i],variantId:'plan_other'}]).publico.productos[0].foto,'pendiente')
   assert.equal(project([{...items[i],productId:'prod_other'}]).publico.productos[0].foto,'pendiente')
   assert.equal(domain.fotoCatalogoPublica(r.path,rows[(i+1)%rows.length].product),null)
-  assert.equal(project([{...items[i],fotoUrl:'https://img-v2-prod.whop.com/native.jpg'}]).publico.productos[0].fotoUrl,'https://img-v2-prod.whop.com/native.jpg')
+  assert.equal(project([{...items[i],fotoUrl:'https://img-v2-prod.whop.com/native.jpg'}]).publico.productos[0].fotoUrl,r.path)
   assert.equal(project([{...items[i],fotoUrl:r.path}]),null)
   const asset=fs.readFileSync(path.join(__dirname,'../public',r.path));assert.ok(asset.length<=250000);assert.equal(asset.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha1').update(`blob ${asset.length}\0`).update(asset).digest('hex'),r.sha)
  })

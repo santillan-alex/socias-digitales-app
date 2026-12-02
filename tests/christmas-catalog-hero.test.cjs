@@ -179,3 +179,20 @@ test('student Reto portal restores its pre-campaign approved and pending headers
   assert.match(pending, /Socias Reto Diciembre/)
   assert.doesNotMatch(classroom + pending, /RetoDiciembreCover|reto-diciembre-portada-/)
 })
+
+
+test('both catalogue spreads use a consistent holiday masthead, visible burgundy palette and uppercase titles without overlay cards', () => {
+  const personal = fs.readFileSync(path.join(root, 'src/app/catalogo/[alias]/page.tsx'), 'utf8')
+  for (const view of [source, personal]) {
+    assert.match(view, /className="sd-holiday-ribbon"/)
+    assert.match(view, /Edición especial de Navidad/)
+    assert.match(view, /className="sd-catalog-cover-caption"/)
+    assert.match(view, /La colección de diciembre\./)
+    assert.doesNotMatch(view, /envío gratis|envío gratuito|envío sin cargo/i)
+  }
+  assert.match(css, /--catalog-wine:\s*#731e31/)
+  assert.match(css, /\.sd-catalog-grid article :is\(h2, h3\)\s*\{[^}]*text-transform:\s*uppercase/)
+  assert.match(css, /\.sd-catalog-grid article > div:first-child\s*\{[^}]*border-radius:\s*2px/)
+  assert.doesNotMatch(css, /:hover[^{}]*img\s*\{[^}]*transform/)
+  assert.match(css, /\.sd-catalog-grid article > div:first-child img\s*\{[^}]*object-fit:\s*contain/)
+})

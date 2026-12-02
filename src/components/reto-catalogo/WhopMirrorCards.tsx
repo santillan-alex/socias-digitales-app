@@ -1,12 +1,39 @@
 'use client'
 import {useRef,useState} from 'react'
 import {formatearARS,enlaceProductoWhop,fotoCatalogoPublica,WHOP_MIRROR_CATEGORY_LABELS,type MirrorItem} from '@/lib/whop-public-catalog'
-// Exact 16:9 gallery files inspected for safe centered crop; other media retains its original framing.
-const GALERIA_HORIZONTAL_REVISADA=new Set(["https://assets-2-prod.whop.com/public/uploads/2026-12-02/cea4ce97-3f24-4922-b332-b7ac178ef93c/image.jpg","https://assets-2-prod.whop.com/public/uploads/2026-12-02/e2b8704f-1a60-48cc-82f1-6c9c8845545e/image.png","https://assets-2-prod.whop.com/public/uploads/2026-12-02/ef1a4a99-b695-4b9c-9c32-c6e426137ddb/image.jpg","https://assets-2-prod.whop.com/public/uploads/2026-12-02/28e7bff9-acf2-42ba-8033-a63139e1d704/image.png"])
+// Display-only framing for these exact gallery originals, visually reviewed with all tags,
+// handles and straps intact. Conservative content bounds include surrounding margin and shadows.
+// Every other image (including unreviewed local squares and replaced native media) stays full contain.
+export const ENCUADRES_NATIVOS_REVISADOS=[
+ {productId:'prod_8qsEmbnpg1hMc',url:'https://assets-2-prod.whop.com/public/uploads/2026-12-02/28e7bff9-acf2-42ba-8033-a63139e1d704/image.png',width:1672,height:941,content:[380,125,1285,865],scale:1672/941,frameColor:'#F3EEE9',origin:'center'},
+ {productId:'prod_VDV4dABSPtPmO',url:'https://assets-2-prod.whop.com/public/uploads/2026-12-02/95445584-d2af-400c-8dfc-45cc878eae41/image.webp',width:1280,height:720,content:[90,90,1195,655],scale:1.03,frameColor:'#FEFEFE',origin:'center'},
+] as const
+// Exact approved SKU source photos with fuller straps, or individually reviewed square margins.
+export const ENCUADRES_LOCALES_REVISADOS=[
+ {productId:'prod_JmtWLhxkuke7k',url:'/catalogo/mujerblack/400278985779-chloe-fuente.webp',width:1000,height:1000,content:[185,540,815,840],scale:1000/700,origin:'50% 100%',frameColor:undefined},
+ {productId:'prod_o60590xtnrkQr',url:'/catalogo/mujerblack/400284140926-joss-fuente.webp',width:1000,height:1000,content:[165,455,835,825],scale:1000/750,origin:'50% 100%',frameColor:undefined},
+ {productId:'prod_TfeeKEW0dMt2z',url:'/catalogo/mujerblack/400282596862-kinley-black-refinada.webp',width:1254,height:1254,content:[110,313,1119,966],scale:1.12,origin:'center',frameColor:undefined},
+ {productId:'prod_A4jXASr8YGrnr',url:'/catalogo/mujerblack/400280314390-mimi-white-refinada.webp',width:1254,height:1254,content:[75,318,1109,1044],scale:1.08,origin:'center',frameColor:undefined},
+] as const
+export function encuadreNativoRevisado(productId:string,url:string,width:number,height:number){
+ return ENCUADRES_NATIVOS_REVISADOS.find(f=>f.productId===productId&&f.url===url&&f.width===width&&f.height===height)
+}
+export function encuadreFotoRevisada(productId:string,url:string,width:number,height:number){
+ return encuadreNativoRevisado(productId,url,width,height)??ENCUADRES_LOCALES_REVISADOS.find(f=>f.productId===productId&&f.url===url&&f.width===width&&f.height===height)
+}
 function Foto({producto}:{producto:MirrorItem}){
- const [fallo,setFallo]=useState<string|null>(null)
+ const [fallo,setFallo]=useState<string|null>(null),[medida,setMedida]=useState<{url:string;width:number;height:number}|null>(null)
  const url=producto.fotoUrl?fotoCatalogoPublica(producto.fotoUrl,producto.id):null
- return <div className="flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#F5F1ED] p-0 text-center text-xs text-[#746A64]">{url&&fallo!==url?<img src={url} alt={producto.nombre} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={()=>setFallo(url)} className={`h-full w-full object-contain${GALERIA_HORIZONTAL_REVISADA.has(url)?' scale-[1.4]':''}`}/>:'Foto pendiente'}</div>
+ const encuadre=url&&medida?.url===url?encuadreFotoRevisada(producto.id,url,medida.width,medida.height):undefined
+ // React hydration can attach after a cached image has fired its load event. Read the
+ // same dimensions at attachment, and ignore repeat observations to avoid render loops.
+ function medir(imagen:HTMLImageElement){
+  if(!url)return
+  const {naturalWidth:width,naturalHeight:height}=imagen
+  if(!width||!height){if(fallo!==url)setFallo(url);return}
+  if(medida?.url!==url||medida.width!==width||medida.height!==height)setMedida({url,width,height})
+ }
+ return <div className="flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#F5F1ED] p-0 text-center text-xs text-[#746A64]" style={encuadre?.frameColor&&fallo!==url?{backgroundColor:encuadre.frameColor}:undefined}>{url&&fallo!==url?<img src={url} alt={producto.nombre} loading="lazy" decoding="async" referrerPolicy="no-referrer" ref={imagen=>{if(imagen?.complete)medir(imagen)}} onLoad={e=>medir(e.currentTarget)} onError={()=>setFallo(url)} className="h-full w-full object-contain" style={{transform:encuadre?`scale(${encuadre.scale})`:'none',transformOrigin:encuadre?.origin??'center'}}/>:'Foto pendiente'}</div>
 }
 export function checkoutURL(raw:unknown):string|null{
  if(typeof raw!=='string'||raw.length>300)return null
