@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
 function load(file,deps={},globals={}){const m={exports:{}};new Function('require','module','exports',...Object.keys(globals),ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(n=>deps[n]??require(n),m,m.exports,...Object.values(globals));return m.exports}
-const reto=load('src/lib/reto-catalogo.ts'),rules=load('src/lib/catalogo-personal.ts',{'./reto-catalogo':reto}),testAccounts=load('src/lib/test-accounts.ts')
+const reto=load('src/lib/reto-catalogo.ts'),testAccounts=load('src/lib/test-accounts.ts'),rules=load('src/lib/catalogo-personal.ts',{'./reto-catalogo':reto,'./test-accounts':testAccounts})
 const ranking=load('src/lib/ranking-general.ts',{'./results':load('src/lib/results.ts'),'./test-accounts':testAccounts})
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`,owner=id(1),product=id(2),date='2026-12-01T12:00:00Z',url='https://whop.com/checkout/plan_synthetic'
 const raw={id:product,nombre:'Cartera de prueba',descripcion:'Ficha sintética',categoria:'carteras',marca:'',opciones:'',estado:'publicado',foto_ref:'a'.repeat(64),version:7,actualizado_en:date}

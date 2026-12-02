@@ -50,15 +50,16 @@ export async function leerMiAfiliacionReto():Promise<{estado:EstadoAfiliacionRet
   const before=await read()
   if(!before||before.state==='retirada')return {estado:'sin_conectar'}
   if(before.state!=='revisada'||!before.binding)return {estado:'pendiente'}
-  const manualQa=esCuentaPrueba(user.id)&&permitePilotoComercialPrueba(user.id)
-  const identity=manualQa?null:await leerMiIdentidadWhopVerificada()
-  if(!manualQa&&(identity?.ownerId!==user.id||identity.userId!==before.binding.userId))return {estado:'pendiente'}
+  // A commercial QA pilot permits testing, not a substitute for real ownership.
+  // The new Reto experience requires the same identity evidence for every owner.
+  const identity=await leerMiIdentidadWhopVerificada()
+  if(identity?.ownerId!==user.id||identity.userId!==before.binding.userId)return {estado:'pendiente'}
   const verified=await verificarVinculacionWhop(before.binding)
   if(!verified||JSON.stringify(verified)!==JSON.stringify(before.binding))return {estado:'pendiente'}
-  const [after,stillInscribed,authAfter,identityAfter]=await Promise.all([read(),soyInscriptaRetoDiciembreValida(user.id),session.auth.getUser(),manualQa?Promise.resolve(null):leerMiIdentidadWhopVerificada()])
+  const [after,stillInscribed,authAfter,identityAfter]=await Promise.all([read(),soyInscriptaRetoDiciembreValida(user.id),session.auth.getUser(),leerMiIdentidadWhopVerificada()])
   const current=authAfter.data.user
   if(authAfter.error||current?.id!==user.id||current.is_anonymous||!current.email||!current.email_confirmed_at||!stillInscribed)return {estado:'sin_acceso'}
-  if(!manualQa&&(identityAfter?.ownerId!==user.id||identityAfter.userId!==before.binding.userId))return {estado:'pendiente'}
+  if(identityAfter?.ownerId!==user.id||identityAfter.userId!==before.binding.userId)return {estado:'pendiente'}
   return JSON.stringify(after)===JSON.stringify(before)&&await soyMiembroRetoDiciembreAprobado(user.id)?{estado:'verificada'}:{estado:'pendiente'}
  }catch{return {estado:'error'}}
 }

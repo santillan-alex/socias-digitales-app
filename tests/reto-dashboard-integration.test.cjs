@@ -55,6 +55,20 @@ test('rollout is closed by default, validates owner and keeps an exact optional 
  for(const id of [undefined,null,'invalid'])assert.equal(experience.retoExperienciaNuevaPara(id,rollout),false)
  assert.equal(experience.retoExperienciaNuevaPara(owner,{...rollout,SOCIAS_RETO_REVOLUTION_ENABLED:'false'}),false)
 })
+test('explicit multi-owner pilot admits both exact owners without opening other accounts or replacing the legacy owner',()=>{
+ const third='00000000-0000-4000-8000-000000000005',variable='SOCIAS_RETO_REVOLUTION_PILOT_OWNER_IDS',legacy='SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID'
+ const flags={...rollout,[legacy]:owner,[variable]:`${owner},${other}`}
+ assert.equal(experience.retoExperienciaNuevaPara(owner,flags),true)
+ assert.equal(experience.retoExperienciaNuevaPara(other,flags),true)
+ assert.equal(experience.retoExperienciaNuevaPara(third,flags),false)
+ assert.equal(experience.retoExperienciaNuevaPara(other,{...flags,[legacy]:undefined}),true)
+ for(const malformed of ['',other,`${owner},`,`${owner}, ${other}`,`${owner},${owner}`,`${owner},invalid`,Array.from({length:17},(_,i)=>`00000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`).join(',')]){
+  assert.equal(experience.retoExperienciaNuevaPara(owner,{...flags,[variable]:malformed}),false)
+  assert.equal(experience.retoExperienciaNuevaPara(other,{...flags,[variable]:malformed}),false)
+ }
+ assert.equal(experience.retoExperienciaNuevaPara(owner,{...flags,[legacy]:'invalid'}),false)
+ assert.equal(experience.retoExperienciaNuevaPara(third,{...flags,[legacy]:undefined,[variable]:undefined}),true)
+})
 test('real members outside the pilot keep the current classroom without any new affiliate, business or progress reads',async()=>{
  for(const flags of [{},{...rollout,SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID:other},{...rollout,SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID:''}]){
   const f=pageFixture({rollout:flags,affiliation:'pendiente'}),v=await f.m.default()

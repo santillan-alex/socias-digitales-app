@@ -8,13 +8,14 @@ const realEnv = { ...process.env }
 process.env.NEXT_PUBLIC_SITE_URL = 'https://app.sociasdigitales.com'
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'unit-test-only'
 process.env.RESEND_API_KEY = 'unit-test-only'
-function endpoint(reservation = { allowed: true, exists: false, confirmed: false }, consentError = null, mailOK = true, retoError = null, retoEnabled = true) {
+function endpoint(reservation = { allowed: true, exists: false, confirmed: false }, consentError = null, mailOK = true, retoError = null, retoEnabled = true, encuestaPropia = false) {
   let generated, sent, consent, retoPending, retoPendingBeforeSend
   const exports = {}
   new Function('require', 'exports', ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/app/api/registro/route.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(name => {
     if (name === 'node:crypto') return require(name)
     if (name === '@/lib/farmasi-registration') return { FLUJO_FARMASI: 'farmasi', FLUJO_RETO_DICIEMBRE:'reto-diciembre' }
     if (name === '@/lib/reto-diciembre-server') return { retoDiciembreHabilitado:()=>retoEnabled }
+    if (name === '@/lib/reto-encuesta-access') return { encuestaRetoPara:id=> { assert.equal(id,'test-only'); return encuestaPropia } }
     if (name === '@/lib/perfil-preguntas') {
       const mockModule = {exports:{}}
       new Function('module','exports',ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'../src/lib/perfil-preguntas.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText)(mockModule,mockModule.exports)
@@ -107,4 +108,27 @@ test('Reto pending write failure preserves confirmation and authenticated retry;
   const disabled=endpoint(undefined,null,true,null,false)
   assert.equal((await disabled.POST(req({...input,flujo:'reto-diciembre'}))).status,503)
   assert.equal(disabled.generated(),undefined);assert.equal(disabled.retoPending(),undefined)
+})
+test('Reto confirmation email describes enrollment neutrally or explains Whop only in the new account rollout',async()=>{
+  const keys=['RETO_ENCUESTA_ENABLED','RETO_ENCUESTA_SCHEMA_READY'],old=keys.map(key=>process.env[key])
+  for(const key of keys)process.env[key]='true'
+  try{
+    const legacy=endpoint(),pilot=endpoint(undefined,null,true,null,true,true)
+    for(const api of [legacy,pilot]){
+      assert.equal((await api.POST(req({...input,flujo:'reto-diciembre'}))).status,200)
+      assert.match(api.sent().text,/Confirmá tu correo/)
+      assert.doesNotMatch(api.sent().text,/Flor revisará|revisión de Flor|encuesta habitual/)
+      assert.equal(api.retoPending().data.estado,'pendiente')
+    }
+    assert.doesNotMatch(legacy.sent().text,/Whop/)
+    assert.match(legacy.sent().text,/completá los pasos de inscripción/)
+    assert.match(pilot.sent().text,/verificar tu afiliación en Whop y activar tu catálogo y tu aula/)
+    const farmasi=endpoint(),desafio=endpoint()
+    assert.equal((await farmasi.POST(req({...input,flujo:'farmasi'}))).status,200)
+    assert.equal((await desafio.POST(req(input))).status,200)
+    assert.match(farmasi.sent().text,/Flor revisará tu solicitud/)
+    assert.match(desafio.sent().text,/Flor revisará tu inscripción/)
+    assert.doesNotMatch(farmasi.sent().text,/Whop/)
+    assert.doesNotMatch(desafio.sent().text,/Whop/)
+  }finally{keys.forEach((key,i)=>old[i]===undefined?delete process.env[key]:process.env[key]=old[i])}
 })

@@ -38,7 +38,7 @@ test('valida tipos, fechas, teléfono, opciones y propiedad de la foto',()=>{
 function endpoint({user={id:'alumna'},rol='alumna',configured=true,estado=null,perfil={},saveError=null,stateError=null}={}) {
   let escritura=null,progreso=null
   const exports={}
-  const profile={...Object.fromEntries(preguntas.PASOS_PERFIL.map(p=>[p.campo,null])),nombre:'Alumna',...perfil,rol}
+  const profile={...Object.fromEntries(preguntas.PASOS_PERFIL.map(p=>[p.campo,null])),nombre:'Alumna',estado:'activa',...perfil,rol}
   const code=ts.transpileModule(fs.readFileSync(path.resolve(__dirname,'../src/app/api/cuenta/bienvenida/route.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText
   new Function('require','exports',code)(name=>{
     if(name==='next/server')return {NextResponse:{json:(body,options={})=>({body,status:options.status??200})}}
@@ -83,6 +83,19 @@ test('no completa sin pasar por las preguntas; finalizar no habilita clases ni e
   assert.equal(api.progreso().paso,10)
   assert.ok(api.progreso().completado_at)
   assert.deepEqual(api.escritura(),{avatar_url:null})
+})
+test('una bienvenida ya guardada reconoce un reintento sin reescribir las respuestas ni la foto',async()=>{
+  const estado={completado_at:'2026-12-02T20:00:00Z',paso:10,respondidas:preguntas.PASOS_PERFIL.map(p=>p.campo)}
+  for(const campo of ['avatar_url','nombre']){
+    const api=endpoint({estado,perfil:{avatar_url:'foto existente'}})
+    const res=await api.POST(request({campo,valor:null,eleccion_explicita:true}))
+    assert.equal(res.status,409);assert.equal(res.body.completado,true)
+    assert.equal(api.escritura(),null);assert.equal(api.progreso(),null)
+  }
+  for(const options of [{rol:'admin'},{perfil:{estado:'inactiva'}},{stateError:{}}]){
+    const api=endpoint({estado,...options}),res=await api.POST(request({campo:'avatar_url',valor:null,eleccion_explicita:true}))
+    assert.equal(res.body.completado,undefined);assert.equal(api.escritura(),null);assert.equal(api.progreso(),null)
+  }
 })
 test('no permite respuestas vacías; preferencias personales son elecciones explícitas',async()=>{
   for(const campo of ['nombre','whatsapp','ocupacion','titulo_profesional','pais','provincia']) {

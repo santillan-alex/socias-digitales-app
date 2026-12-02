@@ -4,7 +4,7 @@ import {unstable_rethrow} from 'next/navigation'
 import {createClient} from './supabase/server'
 import {createAdminClient} from './supabase/admin'
 import {estadoRetoDiciembre} from './reto-diciembre-server'
-import {retoExperienciaNuevaPara} from './reto-experience'
+import {propietarioPermitidoEnPiloto,retoExperienciaNuevaPara} from './reto-experience'
 import {encuestaRetoPara} from './reto-encuesta-access'
 
 // Provider endpoints are fixed, never supplied by the browser, token claims or
@@ -36,7 +36,7 @@ function configuration(env:Env):Config|null{
  return env.VERCEL_ENV==='production'&&env.SOCIAS_WHOP_OAUTH_ENABLED==='true'&&env.WHOP_OAUTH_REDIRECT_URI===callback&&typeof clientId==='string'&&/^app_[A-Za-z0-9]{1,80}$/.test(clientId)&&typeof secret==='string'&&secret.length>=16&&secret.length<=4096&&!/[\x00-\x20\x7f]/.test(secret)?{clientId,secret}:null
 }
 export function whopOAuthDisponible(env:Env=process.env):boolean{return configuration(env)!==null}
-function pilotAllowed(ownerId:string,env:Env){const pilot=env.SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID;return pilot===undefined||uuid(pilot)&&pilot===ownerId}
+function pilotAllowed(ownerId:string,env:Env){return propietarioPermitidoEnPiloto(ownerId,env.SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID,env.SOCIAS_WHOP_OAUTH_PILOT_OWNER_IDS)}
 async function owner(env:Env=process.env):Promise<Owner|null>{
  const db=await createClient(),u=await db.auth.getUser()
  if(u.error||!u.data.user||u.data.user.is_anonymous||!uuid(u.data.user.id)||!u.data.user.email_confirmed_at||!pilotAllowed(u.data.user.id,env))return null

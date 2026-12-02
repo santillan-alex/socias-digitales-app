@@ -7,6 +7,7 @@ function load(file,deps={}) {
   return m.exports
 }
 const reglas=load('src/lib/admin-solicitudes.ts')
+const cuentas=load('src/lib/test-accounts.ts')
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 const fecha='2026-12-01T13:00:00.000Z'
 const rows={
@@ -17,10 +18,10 @@ const rows={
 function reader(opts={}){
  const calls=[]
  const db={from(table){
-  const call={table,filters:[]},q={select(fields,options){Object.assign(call,{fields,options});return q},eq(k,v){call.filters.push(['eq',k,v]);return q},neq(k,v){call.filters.push(['neq',k,v]);return q},not(k,op,v){call.filters.push(['not',k,op,v]);return q},order(k){call.filters.push(['order',k]);return q},in(k,v){call.filters.push(['in',k,v]);return q},range(from,to){call.range=[from,to];return q},then(resolve){calls.push(call);const source=opts.rows?.[table]??rows[table]??[];return resolve({error:opts.error===table?{}:null,count:opts.badCount===table?null:source.length,data:call.options.head?null:source.slice(...(call.range?[call.range[0],call.range[1]+1]:[0]))})}}
+  const call={table,filters:[]},q={select(fields,options){Object.assign(call,{fields,options});return q},eq(k,v){call.filters.push(['eq',k,v]);return q},neq(k,v){call.filters.push(['neq',k,v]);return q},not(k,op,v){call.filters.push(['not',k,op,v]);return q},order(k){call.filters.push(['order',k]);return q},in(k,v){call.filters.push(['in',k,v]);return q},range(from,to){call.range=[from,to];return q},then(resolve){calls.push(call);const source=(opts.rows?.[table]??rows[table]??[]).filter(row=>call.filters.every(([method,field,op,values])=>method!=='not'||op!=='in'||!values.slice(1,-1).split(',').includes(row[field])));return resolve({error:opts.error===table?{}:null,count:opts.badCount===table?null:source.length,data:call.options.head?null:source.slice(...(call.range?[call.range[0],call.range[1]+1]:[0]))})}}
   return q
  }}
- const api=load('src/lib/admin-solicitudes-server.ts',{'server-only':{},'./admin-auth':{},'./supabase/admin':{createAdminClient:()=>({auth:{admin:{getUserById:async uid=>{calls.push({auth:uid});return {data:{user:opts.identityError?null:{id:uid,email:'synthetic@example.invalid',email_confirmed_at:opts.unconfirmed?null:fecha}},error:opts.identityError??null}}}}})},'./reto-diciembre-server':{retoDiciembreHabilitado:()=>opts.enabled!==false},'./test-accounts':{FILTRO_CUENTAS_PRUEBA:'(test)'},'./admin-solicitudes':reglas})
+ const api=load('src/lib/admin-solicitudes-server.ts',{'server-only':{},'./admin-auth':{},'./supabase/admin':{createAdminClient:()=>({auth:{admin:{getUserById:async uid=>{calls.push({auth:uid});return {data:{user:opts.identityError?null:{id:uid,email:'synthetic@example.invalid',email_confirmed_at:opts.unconfirmed?null:fecha}},error:opts.identityError??null}}}}})},'./reto-diciembre-server':{retoDiciembreHabilitado:()=>opts.enabled!==false},'./test-accounts':cuentas,'./admin-solicitudes':reglas})
  const auth={supabase:db,user:opts.anonymous?{is_anonymous:true}:{id:id(100)}};return {calls,read:(...params)=>api.leerSolicitudesUnificadas(auth,...params),prep:g=>api.leerPreparacionSolicitudes(auth,g)}
 }
 test('real pending selectors preserve cohort scope, bounded and independent; duplicate account counts as two requests',async()=>{
@@ -28,9 +29,16 @@ test('real pending selectors preserve cohort scope, bounded and independent; dup
  assert.equal(reglas.totalSolicitudes(result),3)
  assert.equal(result.farmasi.filas[0].id,result['reto-diciembre'].filas[0].id)
  assert.deepEqual(r.calls.map(x=>x.range),[[0,19],[0,19],[0,19]])
- assert.deepEqual(r.calls.find(x=>x.table==='reto_diciembre_membresias').filters[0],['eq','estado','pendiente'])
- assert.deepEqual(r.calls.find(x=>x.table==='perfiles').filters.slice(0,5),[['not','id','in','(test)'],['neq','rol','admin'],['eq','tipo_usuario','desafio'],['eq','desafio_socias_estado','pendiente'],['eq','desafio_socias_habilitada',false]])
+ assert.deepEqual(r.calls.find(x=>x.table==='reto_diciembre_membresias').filters.slice(0,2),[['eq','estado','pendiente'],['not','usuaria_id','in',cuentas.FILTRO_CUENTAS_PRUEBA]])
+ assert.deepEqual(r.calls.find(x=>x.table==='perfiles').filters.slice(0,5),[['not','id','in',cuentas.FILTRO_CUENTAS_PRUEBA],['neq','rol','admin'],['eq','tipo_usuario','desafio'],['eq','desafio_socias_estado','pendiente'],['eq','desafio_socias_habilitada',false]])
  assert.ok(r.calls.every(x=>x.options.count==='exact')); assert.ok(r.calls.every(x=>!x.fields.includes('email')))
+})
+test('both explicit QA accounts are excluded from the Reto request roster and exact head count',async()=>{
+ const fixtures=[...cuentas.CUENTAS_PRUEBA_IDS.map(usuaria_id=>({usuaria_id,solicitada_at:fecha,perfil:{nombre:'QA'}})),...rows.reto_diciembre_membresias]
+ const r=reader({rows:{reto_diciembre_membresias:fixtures}}),g=await r.read('reto-diciembre')
+ assert.equal(g['reto-diciembre'].total,1);assert.deepEqual(g['reto-diciembre'].filas.map(row=>row.id),[id(1)])
+ const heads=await r.read('todas',1,true);assert.equal(heads['reto-diciembre'].total,1)
+ assert.ok(r.calls.filter(c=>c.table==='reto_diciembre_membresias').every(c=>c.filters.some(f=>f[0]==='not'&&f[1]==='usuaria_id'&&f[3]===cuentas.FILTRO_CUENTAS_PRUEBA)))
 })
 test('failed or unchecked count is unknown; Reto disabled is omitted from total and never queried',async()=>{
  const r=reader({enabled:false,error:'perfiles'}),result=await r.read()

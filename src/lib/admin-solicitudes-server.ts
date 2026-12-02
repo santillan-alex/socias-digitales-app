@@ -54,7 +54,7 @@ export async function leerSolicitudesUnificadas(auth: Admin, filtro: FiltroSolic
       if (tipo === 'reto-diciembre') {
         if (!retoDiciembreHabilitado()) return disabledGrupo()
         const q = auth.supabase.from('reto_diciembre_membresias').select('usuaria_id,solicitada_at,perfil:perfiles!inner(nombre,estado,rol)', options)
-          .eq('estado', 'pendiente').order('solicitada_at').order('usuaria_id')
+          .eq('estado', 'pendiente').not('usuaria_id', 'in', FILTRO_CUENTAS_PRUEBA).order('solicitada_at').order('usuaria_id')
         return normalizar(await (soloContador ? q : q.range(desde, desde + TAMANO_SOLICITUDES - 1)), desde, soloContador, tipo)
       }
       const q = auth.supabase.from('perfiles').select('id,nombre,created_at', options)

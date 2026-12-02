@@ -15,11 +15,14 @@ export async function POST(request: Request) {
   if (indice < 0) return NextResponse.json({ error: 'Pregunta no válida.' }, { status: 400 })
   const campo = body.campo as CampoPerfil
   const [{ data: perfil, error: perfilError }, { data: estado, error: estadoError }] = await Promise.all([
-    supabase.from('perfiles').select('nombre,whatsapp,telefono,fecha_nacimiento,ocupacion,titulo_profesional,es_mama,ingresos_actuales,pais,provincia,avatar_url,rol').eq('id',user.id).maybeSingle(),
+    supabase.from('perfiles').select('nombre,whatsapp,telefono,fecha_nacimiento,ocupacion,titulo_profesional,es_mama,ingresos_actuales,pais,provincia,avatar_url,rol,estado').eq('id',user.id).maybeSingle(),
     supabase.from('bienvenida_perfiles').select('paso,respondidas,exenta,completado_at').eq('usuaria_id',user.id).maybeSingle(),
   ])
   if (perfilError || estadoError || !perfil) return NextResponse.json({ error: 'No pudimos leer tu perfil. Intentá nuevamente.' }, { status: 503 })
-  if (perfil.rol === 'admin' || estado?.completado_at) return NextResponse.json({ error: 'Tu perfil se edita desde Mi perfil.' }, { status: 409 })
+  if (perfil.rol === 'admin' || estado?.completado_at && perfil.estado !== 'activa') return NextResponse.json({ error: 'Tu perfil se edita desde Mi perfil.' }, { status: 409 })
+  // A stale form (e.g. the final write succeeded but its response was lost)
+  // cannot edit completed answers. It can safely resume from the saved status.
+  if (estado?.completado_at) return NextResponse.json({ error: 'Tu bienvenida ya está completa.', completado:true }, { status: 409 })
   if (indice > (estado?.paso ?? 0)) return NextResponse.json({ error: 'Completá las preguntas anteriores primero.' }, { status: 409 })
   let valor
   try { valor = normalizarRespuestaBienvenida(campo, body.valor, { userId:user.id, supabaseUrl:process.env.NEXT_PUBLIC_SUPABASE_URL!, anterior:perfil[campo] }, body.eleccion_explicita === true) }

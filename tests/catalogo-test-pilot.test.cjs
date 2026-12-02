@@ -13,11 +13,13 @@ function load(file, deps = {}, globals = {}) {
 }
 const accounts = load('src/lib/test-accounts.ts')
 const qa = accounts.CUENTAS_PRUEBA_IDS[0]
+const qaNew = accounts.CUENTAS_PRUEBA_IDS[1]
 const member = '00000000-0000-4000-8000-000000000002'
 const reto = load('src/lib/reto-catalogo.ts')
-const rules = load('src/lib/catalogo-personal.ts', { './reto-catalogo': reto })
+const rules = load('src/lib/catalogo-personal.ts', { './reto-catalogo': reto, './test-accounts': accounts })
+const experience = load('src/lib/reto-experience.ts', { 'server-only': {} })
 const allowed = { SOCIAS_WHOP_TEST_ACCOUNT_ENABLED: 'true', SOCIAS_WHOP_TEST_ACCOUNT_ID: qa }
-const pilotFor = env => load('src/lib/catalogo-test-pilot.ts', { 'server-only': {}, './test-accounts': accounts }, { process: { env } })
+const pilotFor = env => load('src/lib/catalogo-test-pilot.ts', { 'server-only': {}, './test-accounts': accounts, './reto-experience': experience }, { process: { env } })
 
 test('commercial QA requires the explicit enabled flag and the exact known test account', () => {
   const pilot = pilotFor({})
@@ -27,6 +29,27 @@ test('commercial QA requires the explicit enabled flag and the exact known test 
   assert.equal(pilot.permitePilotoComercialPrueba(qa, allowed), true)
   for (const value of [member, null, undefined, 'alex', 'synthetic@example.invalid']) assert.equal(pilot.permitePilotoComercialPrueba(value, allowed), false)
   assert.equal(pilotFor(allowed).permitePilotoComercialPrueba(qa), true)
+})
+
+test('the second explicit QA can join alongside the original without admitting ordinary members or malformed lists', () => {
+  const pilot = pilotFor({}), both = { ...allowed, SOCIAS_WHOP_TEST_ACCOUNT_IDS: `${qa},${qaNew}` }
+  assert.equal(pilot.permitePilotoComercialPrueba(qaNew, allowed), false)
+  for (const id of [qa, qaNew]) assert.equal(pilot.permitePilotoComercialPrueba(id, both), true)
+  assert.equal(pilot.permitePilotoComercialPrueba(member, both), false)
+  for (const list of ['', qaNew, `${qa},${qa}`, `${qa},${member}`, `${qa}, ${qaNew}`]) {
+    for (const id of [qa, qaNew]) assert.equal(pilot.permitePilotoComercialPrueba(id, { ...allowed, SOCIAS_WHOP_TEST_ACCOUNT_IDS: list }), false)
+  }
+  for (const id of [qa, qaNew]) {
+    assert.equal(pilot.permitePilotoComercialPrueba(id, { ...both, SOCIAS_WHOP_TEST_ACCOUNT_ENABLED: 'false' }), false)
+    assert.equal(pilot.permitePilotoComercialPrueba(id, { SOCIAS_WHOP_TEST_ACCOUNT_ENABLED: 'true' }), false)
+    assert.equal(accounts.esCuentaPrueba(id), true)
+    assert.ok(accounts.FILTRO_CUENTAS_PRUEBA.includes(id))
+    const profile = { id, rol: 'alumna', estado: 'activa', tipo_usuario: 'gratuito' }
+    assert.equal(rules.elegibleCatalogoPersonal(profile, false, true), false)
+    assert.equal(rules.elegibleCatalogoPersonal(profile, false, true, { permitirCuentaPrueba: true }), true)
+    const ranking = load('src/lib/ranking-general.ts', { './results': load('src/lib/results.ts'), './test-accounts': accounts })
+    assert.equal(ranking.participaRankingGeneral(profile, new Set(), new Set([id])), false)
+  }
 })
 
 test('QA eligibility remains separate from access grants, test classification and ranking', () => {

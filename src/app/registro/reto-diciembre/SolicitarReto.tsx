@@ -6,10 +6,10 @@ import type {EstadoEntradaReto} from '@/lib/reto-diciembre-server'
 import {DESTINO_INGRESO_RETO_DICIEMBRE,RUTA_RETO_DICIEMBRE,RUTA_REGISTRO_RETO_DICIEMBRE} from '@/lib/farmasi-registration'
 const copy:Record<EstadoEntradaReto,string>={
  sin_solicitud:'Tu encuesta está completa. Completá tu inscripción al Reto Diciembre desde el registro; tus otros accesos no cambian.',
- pendiente:'Tu solicitud está pendiente. Cuando Flor la acepte, podrás entrar a las clases exclusivas.',
+ pendiente:'Tu solicitud está pendiente. Comprobá el estado de tu acceso para continuar.',
  aprobada:'Tu acceso está habilitado.', revocada:'Tu acceso al Reto no está habilitado. Consultá con el equipo.',
  sin_sesion:'Ingresá para comprobar el acceso.', sin_confirmar:'Confirmá tu correo para completar la inscripción.',
- encuesta:'Completá la encuesta habitual para finalizar la inscripción.', inactiva:'Necesitás una cuenta activa.',
+ encuesta:'Completá la encuesta para continuar tu inscripción.', inactiva:'Necesitás una cuenta activa.',
  admin:'Revisá las solicitudes de esta edición desde el panel de Flor.',
  error:'No pudimos comprobar el estado de tu inscripción. Volvé a intentarlo.',
  deshabilitado:'Las inscripciones a esta edición todavía no están disponibles.',
