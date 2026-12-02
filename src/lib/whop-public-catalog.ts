@@ -7,9 +7,9 @@ export const WHOP_MIRROR_TTL=48*60*60*1000
 const PROD=/^prod_[A-Za-z0-9]{1,80}$/,PLAN=/^plan_[A-Za-z0-9]{1,80}$/,PRICE=/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0{0,4})?$/
 const textSafe=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s.length<=160&&s.trim()===s&&!/[\u0000-\u001f\u007f-\u009f]/.test(s)
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
-// Approved original product photo, only this exact immutable provider product/variant pair.
+// Approved source-referenced product photo, only this exact immutable provider product/variant pair.
 const BEBE_PRODUCT='prod_eeuUeoVOKAiEu',BEBE_VARIANT='plan_j2uxnLCwK8EVd'
-const BEBE_PHOTO='/catalogo/mujerblack/400289522215-bebe-black.jpg'
+const BEBE_PHOTO='/catalogo/mujerblack/400289522215-bebe-black-refinada.png'
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
  return raw===BEBE_PHOTO&&productId===BEBE_PRODUCT?BEBE_PHOTO:whopFotoPublica(raw,undefined,productId)
 }

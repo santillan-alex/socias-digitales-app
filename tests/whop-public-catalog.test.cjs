@@ -122,7 +122,7 @@ test('periodic reconciliation keeps approved IDs independent of availability, no
 })
 
 test('Bebe source photo only for exact selected product variant without native gallery',()=>{
- const photoPath='/catalogo/mujerblack/400289522215-bebe-black.jpg',productId='prod_eeuUeoVOKAiEu',variantId='plan_j2uxnLCwK8EVd'
+ const photoPath='/catalogo/mujerblack/400289522215-bebe-black-refinada.png',productId='prod_eeuUeoVOKAiEu',variantId='plan_j2uxnLCwK8EVd'
  const item={productId,variantId,title:'Crossbody Bebe Black',priceARS:'100000',productoUrl:'https://whop.com/mujerblack/crossbody-bebe-black'}
  const project=(...items)=>domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:now,items})
  const publicItem=project(item).publico.productos[0]
@@ -136,5 +136,5 @@ test('Bebe source photo only for exact selected product variant without native g
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
  const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
  const html=render(React.createElement(cards,{productos:[publicItem],comprasGenerales:true}));assert.ok(html.includes('src="'+photoPath+'"'));assert.ok(html.includes('href="'+item.productoUrl+'"'))
- const asset=fs.readFileSync(path.join(__dirname,'../public',photoPath));assert.equal(require('node:crypto').createHash('sha256').update(asset).digest('hex'),'c05f846a8550147d9f9014feb26de32bb3b0dd592f01da96dcd8bc0f56f6f7e7')
+ const asset=fs.readFileSync(path.join(__dirname,'../public',photoPath));assert.equal(require('node:crypto').createHash('sha1').update(`blob ${asset.length}\0`).update(asset).digest('hex'),'9208ae739a8172cc42997e98fd416427fdb79c7b')
 })
