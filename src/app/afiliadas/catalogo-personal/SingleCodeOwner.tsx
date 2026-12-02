@@ -24,7 +24,7 @@ export default function SingleCodeOwner({initial,enabled,eligible,pilotAvailable
   try{
    const input=action==='submit'?{action,expected:r?.revision??null,consentVersion:2,reference:parsed!.reference}:{action,expected:r!.revision}
    const response=await fetch('/api/whop-single-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),cache:'no-store',signal:AbortSignal.timeout(automatic?60000:12000)}),d=await response.json(),next=d.record as SingleCodeRecord
-   const revision=r?.revision??0,autoApproved=automatic&&action==='submit'&&next?.state==='revisada'&&next.revision===revision+2&&next.reference?.reference===parsed?.reference&&next.binding?.code===parsed?.code
+   const revision=r?.revision??0,autoApproved=automatic&&d.diagnostic==='connection_verified'&&action==='submit'&&next?.state==='revisada'&&next.revision===revision+2&&next.reference?.reference===parsed?.reference&&next.binding?.code===parsed?.code
    if(!response.ok||!next||!autoApproved&&(next.revision!==revision+1||next.state!==(action==='submit'?'pendiente':'retirada')))throw Error()
    setR(next);setVerified(autoApproved);setReference('');setConsent(false);setMessage(action==='withdraw'?'Conexión retirada.':autoApproved?'¡Tu catálogo ya está listo para compartir!':automatic?(d.diagnostic==='whop_identity_required'?'Conectá tu cuenta Whop para terminar.':d.diagnostic==='whop_identity_mismatch'?'El enlace pertenece a otra cuenta Whop. Revisá la cuenta conectada y tu enlace.':d.diagnostic==='whop_account_in_use'?'Esta cuenta Whop ya está vinculada a otro perfil. Contactá al equipo.':'Tu enlace quedó guardado. Comprobá tu afiliación en Whop para continuar.'):'Enlace enviado. Flor revisará tu conexión.')
   }catch{setBlocked(true);setMessage('No pudimos comprobar el cambio. Actualizá antes de reintentar.')}
@@ -36,7 +36,7 @@ export default function SingleCodeOwner({initial,enabled,eligible,pilotAvailable
   lock.current=true;setBusy(true);setMessage('')
   try{const response=await fetch('/api/whop-single-code/reverify',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(60000)}),d=await response.json(),next=d.record as SingleCodeRecord
    if(!response.ok||!next||next.ownerId!==r?.ownerId||next.state!=='pendiente'&&next.state!=='revisada'||next.revision!==r.revision+(r.state==='pendiente'&&next.state==='revisada'?1:0))throw Error()
-   const confirmed=next.state==='revisada'&&(r.state==='pendiente'||d.diagnostic==='connection_verified')
+   const confirmed=next.state==='revisada'&&d.diagnostic==='connection_verified'
    setR(next);setVerified(confirmed);setMessage(confirmed?'¡Tu catálogo ya está listo para compartir!':d.diagnostic==='whop_identity_required'?'Conectá tu cuenta Whop para terminar.':'Tu vinculación todavía no se pudo confirmar. Revisá tu cuenta y tu afiliación en Whop.')
   }catch{setBlocked(true);setMessage('No pudimos comprobar la vinculación. Actualizá antes de reintentar.')}finally{lock.current=false;setBusy(false)}
  }

@@ -46,8 +46,8 @@ function fixture(opts={}){
  const query={select(){return query},eq(){return query},in(_k,v){ids=v;return query},async maybeSingle(){return {data:{id:owner,rol:opts.admin?'admin':'alumna',estado:opts.inactive?'pausada':'activa'},error:opts.profileError?{}:null}},then(resolve){return resolve({data:ids.map(id=>({id,nombre:id===owner?'Ana':'Bea'})),error:null})}}
  const db={auth:{getUser:async()=>{authReads++;return {data:{user:opts.noUser?null:authReads>1&&opts.authChanged?{...user,id:other}:user},error:opts.authError?{}:null}}},from:()=>query}
  const admin={from:()=>query,rpc(_name,args){rpcCalls++;requestedOwner=args.p_owner;const rows=opts.rows??[zero],result={data:rows,error:opts.rpcError?{}:null,count:opts.partial?rows.length+1:rows.length};const chain={limit(){return chain},then(resolve){return resolve(result)}};return chain}}
- const m=load('src/lib/reto-business-server.ts',{'./reto-experience':{retoExperienciaNuevaPara:()=>opts.nonPilot!==true},'server-only':{},'node:crypto':require('node:crypto'),'next/navigation':{unstable_rethrow:()=>{}},'./supabase/server':{createClient:async()=>db},'./supabase/admin':{createAdminClient:()=>admin,isAdminSupabaseConfigured:()=>opts.noAdminConfig!==true},'./reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>{gates++;return {estado:opts.denied||opts.revoked&&gates>1?'sin_acceso':'verificada'}}},'./test-accounts':{esCuentaPrueba:id=>id===owner&&opts.test===true},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>opts.testAllowed===true},'./reto-catalogo':rules,'./reto-business':business})
- return {m,get rpcCalls(){return rpcCalls},get requestedOwner(){return requestedOwner}}
+ const m=load('src/lib/reto-business-server.ts',{'./reto-experience':{retoExperienciaNuevaPara:()=>opts.nonPilot!==true},'server-only':{},'node:crypto':require('node:crypto'),'next/navigation':{unstable_rethrow:()=>{}},'./supabase/server':{createClient:async()=>db},'./supabase/admin':{createAdminClient:()=>admin,isAdminSupabaseConfigured:()=>opts.noAdminConfig!==true},'./reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>{gates++;return {estado:opts.denied||opts.revoked&&gates>1?'sin_acceso':opts.affiliation??'verificada'}}},'./test-accounts':{esCuentaPrueba:id=>id===owner&&opts.test===true},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>opts.testAllowed===true},'./reto-catalogo':rules,'./reto-business':business})
+ return {m,get gates(){return gates},get rpcCalls(){return rpcCalls},get requestedOwner(){return requestedOwner}}
 }
 function enabled(){process.env.SOCIAS_RETO_BUSINESS_ENABLED='true';process.env.SOCIAS_RETO_BUSINESS_SCHEMA_READY='true'}
 test('own read is cohort/identity gated, bounded and unknown on failure, never legacy commission data',async()=>{
@@ -79,4 +79,10 @@ test('SQL foundation is private, append-only, no legacy import and exact idempot
 
 test('new business totals and ranking remain closed for a real member outside the experience rollout',async()=>{
  const f=fixture({nonPilot:true});assert.equal((await f.m.leerMiNegocioReto()).estado,'denegado');assert.equal((await f.m.leerRankingNegocioReto()).estado,'denegado')
+})
+
+test('QA pilot permission never replaces approved and verified Reto access, including revocation during its own totals read',async()=>{
+ enabled();for(const affiliation of ['pendiente','sin_conectar','sin_acceso','error']){const f=fixture({test:true,testAllowed:true,affiliation});assert.equal((await f.m.leerMiNegocioReto()).estado,'denegado');assert.equal(f.rpcCalls,0);assert.equal(f.gates,1)}
+ const active=fixture({test:true,testAllowed:true});assert.equal((await active.m.leerMiNegocioReto()).estado,'vista_previa');assert.equal(active.gates,2);assert.equal(active.rpcCalls,1)
+ const revoked=fixture({test:true,testAllowed:true,revoked:true});assert.equal((await revoked.m.leerMiNegocioReto()).estado,'denegado');assert.equal(revoked.gates,2);assert.equal((await revoked.m.leerRankingNegocioReto()).estado,'denegado')
 })

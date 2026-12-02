@@ -4,6 +4,8 @@ import {unstable_rethrow} from 'next/navigation'
 import {createClient} from './supabase/server'
 import {createAdminClient} from './supabase/admin'
 import {estadoRetoDiciembre} from './reto-diciembre-server'
+import {retoExperienciaNuevaPara} from './reto-experience'
+import {encuestaRetoPara} from './reto-encuesta-access'
 
 // Provider endpoints are fixed, never supplied by the browser, token claims or
 // environment. This is an OAuth code+PKCE flow: ID tokens are deliberately NOT
@@ -40,10 +42,10 @@ async function owner(env:Env=process.env):Promise<Owner|null>{
  if(u.error||!u.data.user||u.data.user.is_anonymous||!uuid(u.data.user.id)||!u.data.user.email_confirmed_at||!pilotAllowed(u.data.user.id,env))return null
  const c=await db.auth.getClaims(),claims=c.data?.claims
  if(c.error||!claims||claims.sub!==u.data.user.id||!uuid(claims.session_id))return null
- // This is the existing own-cohort gate, including active non-admin profile,
+ // This is the own-inscription gate, including active non-admin profile,
  // confirmed email and the edition's actual survey. No access is assigned here.
  const entry=await estadoRetoDiciembre()
- if(entry.estado!=='aprobada'||entry.usuariaId!==u.data.user.id)return null
+ if(!['pendiente','aprobada'].includes(entry.estado)||entry.usuariaId!==u.data.user.id||!retoExperienciaNuevaPara(u.data.user.id)||!encuestaRetoPara(u.data.user.id))return null
  const active=await createAdminClient().rpc('whop_oauth_session_is_active',{p_owner:u.data.user.id,p_session:claims.session_id})
  return !active.error&&active.data===true?{ownerId:u.data.user.id,sessionId:claims.session_id}:null
 }

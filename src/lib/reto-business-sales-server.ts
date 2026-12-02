@@ -26,7 +26,7 @@ export async function autorizarVentasReto(scope:'own'|'admin'|'proof'='own'){
   const admin=p.data.rol==='admin',test=esCuentaPrueba(user.id)
   if(p.data.estado!=='activa'||scope==='admin'&&!admin||scope==='own'&&admin||!admin&&p.data.rol!=='alumna')return {error:ventasRetoJson({error:'Acceso no disponible.'},403)} as const
   if(!admin&&!retoExperienciaNuevaPara(user.id))return {error:ventasRetoJson({error:'Acceso no disponible.'},403)} as const
-  if(!admin&&(test?!permitePilotoComercialPrueba(user.id):(await leerMiAfiliacionReto()).estado!=='verificada'))return {error:ventasRetoJson({error:'Completá la conexión de tu cuenta para registrar ventas.'},403)} as const
+  if(!admin&&(test&&!permitePilotoComercialPrueba(user.id)||(await leerMiAfiliacionReto()).estado!=='verificada'))return {error:ventasRetoJson({error:'Completá la conexión de tu cuenta para registrar ventas.'},403)} as const
   if(!isAdminSupabaseConfigured())return {error:ventasRetoJson({error:'Servicio no disponible.'},503)} as const
   return {user,admin,test,db:createAdminClient()} as const
  }catch{return {error:ventasRetoJson({error:'No pudimos comprobar tu acceso.'},503)} as const}

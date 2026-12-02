@@ -1,0 +1,67 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
+const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
+function load(file,deps={},env={}){const mod={exports:{}};new Function('require','module','exports','process',ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(name=>Object.hasOwn(deps,name)?deps[name]:require(name),mod,mod.exports,{env});return mod.exports}
+const uid='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222',stamp='2026-01-01T00:00:00Z',key='reto-diciembre/'+id+'/33333333-3333-4333-8333-333333333333.mp4'
+const esUuid=x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x)
+function learning(options={}){
+ const calls=[],state={status:'pendiente',valid:true,pilot:true,tipo:'bienvenida',...options},clase={id,activo:state.active!==false,tipo:state.tipo,video_key:key};let authReads=0
+ const auth=async()=>({estado:++authReads>1&&state.revoke?'revocada':state.status,usuariaId:uid})
+ const db={from(table){calls.push(table);const q={select(){return q},eq(){return q},in(){return q},limit:async()=>table==='reto_diciembre_clases'?{data:[clase],count:1,error:null}:{data:[{usuaria_id:uid,clase_id:id,completada_at:stamp}],count:1,error:null},maybeSingle:async()=>({data:clase,error:null})};return q},rpc:async(name,args)=>{calls.push([name,args]);return{data:{clase_id:id,completada_at:stamp},error:null}}}
+ const gate={leerMiAfiliacionReto:async()=>({estado:state.affiliation??'sin_conectar'}),soyInscriptaRetoDiciembreValida:async()=>state.valid}
+ const domain={estadoRetoDiciembre:auth,retoAprendizajeHabilitado:()=>state.learning!==false,claveVideoReto:(value,k)=>value===id&&k===key}
+ const base={'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/admin':{createAdminClient:()=>db},'./reto-diciembre-server':domain,'./reto-affiliate-gate-server':gate,'./class-management':{esUuid},'./reto-experience':{retoExperienciaNuevaPara:()=>state.pilot}}
+ const server=load('src/lib/reto-learning-server.ts',base)
+ const video=load('src/app/api/reto-diciembre/[id]/video/route.ts',{'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':domain,'@/lib/supabase/admin':{createAdminClient:()=>db},'@/lib/class-management':{esUuid},'@/lib/r2-upload':{firmarVideoReto:()=>{calls.push('signed');return'https://fixture.invalid/private'},r2Configurado:()=>true},'@/lib/reto-affiliate-gate-server':gate,'@/lib/reto-experience':{retoExperienciaNuevaPara:()=>state.pilot}})
+ return{calls,state,server,video}
+}
+test('pending valid pilot can watch and complete only the explicitly published welcome',async()=>{
+ const video=learning();assert.equal((await video.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,200);assert.ok(video.calls.includes('signed'))
+ const progress=learning();assert.equal((await progress.server.registrarProgresoReto(id)).status,200);assert.equal(progress.calls.find(Array.isArray)[0],'registrar_progreso_reto_diciembre_inscripta')
+ const reader=learning();assert.deepEqual(await reader.server.leerProgresoReto([id]),{estado:'lista',completadas:[id]})
+})
+test('pending normal lessons, nonpilot, missing own survey, revoked and unpublished welcome stay closed',async()=>{
+ for(const config of [{tipo:'clase'},{pilot:false},{valid:false},{status:'revocada'},{status:'admin'},{active:false},{learning:false}]){
+  const v=learning(config),response=await v.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})});assert.notEqual(response.status,200,JSON.stringify(config));assert.ok(!v.calls.includes('signed'))
+  const p=learning(config);assert.notEqual((await p.server.registrarProgresoReto(id)).status,200);assert.ok(!p.calls.some(Array.isArray))
+ }
+})
+test('pending progress reader never returns normal lesson completion and revocation prevents signatures/writes',async()=>{
+ assert.equal((await learning({tipo:'clase'}).server.leerProgresoReto([id])).estado,'sin_acceso')
+ const v=learning({revoke:true});assert.equal((await v.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,403);assert.ok(!v.calls.includes('signed'))
+ const p=learning({revoke:true});assert.equal((await p.server.registrarProgresoReto(id)).status,403);assert.ok(!p.calls.some(Array.isArray))
+})
+test('legacy approved welcome playback and normal class affiliation gate remain unchanged',async()=>{
+ const legacy=learning({status:'aprobada',pilot:false,tipo:'clase'});assert.equal((await legacy.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,200)
+ const normal=learning({status:'aprobada',tipo:'clase',affiliation:'sin_conectar'});assert.equal((await normal.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,403)
+})
+const rules=load('src/lib/reto-catalogo.ts'),personal=load('src/lib/catalogo-personal.ts',{'./reto-catalogo':rules})
+function catalog(options={}){
+ const calls=[],state={member:'pendiente',valid:true,scope:true,...options};let row=options.alias?{owner_id:uid,slug:'tienda-bridge',consentimiento_publico:false,revision:1,muestra_publica:false,revision_muestra:1,version_consentimiento_muestra:null}:null
+ const db={auth:{getUser:async()=>({data:{user:{id:uid,email:'fixture@example.invalid',email_confirmed_at:stamp}},error:null}),admin:{getUserById:async()=>({data:{user:{id:uid,email:'fixture@example.invalid',email_confirmed_at:stamp}},error:null})}},from(table){calls.push(table);const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:table==='perfiles'?{id:uid,rol:'alumna',estado:'activa',tipo_usuario:'gratuito'}:table==='accesos_afiliadas'?null:table==='reto_diciembre_membresias'?{usuaria_id:uid,estado:state.member}:table==='catalogo_personal_aliases'?row:null,error:null})};return q},rpc:async(name,args)=>{calls.push([name,args]);if(name.startsWith('guardar_alias_'))row={owner_id:uid,slug:args.p_alias,consentimiento_publico:false,revision:1,muestra_publica:false,revision_muestra:1,version_consentimiento_muestra:null};else if(name.startsWith('guardar_muestra_'))row={...row,muestra_publica:args.p_publica,revision_muestra:row.revision_muestra+1,version_consentimiento_muestra:3};else throw Error(name);return{data:'guardado',error:null}}}
+ const env={RETO_DICIEMBRE_ENABLED:'true',RETO_ENCUESTA_ENABLED:'true',RETO_ENCUESTA_SCHEMA_READY:'true',SOCIAS_CATALOGO_PERSONAL_HABILITADO:'true',SOCIAS_CATALOGO_PERSONAL_MUESTRA_SCHEMA_READY:'true',SOCIAS_CATALOGO_PERSONAL_MUESTRA_HABILITADO:'true'}
+ const server=load('src/lib/catalogo-personal-server.ts',{'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>db},'./supabase/admin':{createAdminClient:()=>db},'./test-accounts':{esCuentaPrueba:()=>false},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>false},'./catalogo-personal':personal,'./catalogo-personal-provider-server':{proveedorCatalogoPersonalDisponible:()=>false},'./reto-catalogo-server':{pilotoRetoHabilitado:()=>true},'./reto-catalogo':rules,'./reto-encuesta-access':{encuestaRetoPara:()=>state.scope,leerCompletitudEncuestaReto:async()=>state.valid?'completa':'pendiente'},'./reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>state.valid&&state.scope}},env)
+ return{server,calls,state}
+}
+test('own pending preparation reserves privately and stores actual V3 consent without publishing a public catalog',async()=>{
+ const c=catalog();assert.equal((await c.server.leerMiCatalogoPersonal()).elegible,true)
+ assert.equal((await c.server.guardarMiAliasPersonal({alias:'tienda-bridge',consentimiento:false,esperado:null})).status,200)
+ assert.equal(c.calls.find(Array.isArray)[0],'guardar_alias_catalogo_personal_reto_inscripta')
+ assert.equal((await c.server.leerMiMuestra()).elegible,true)
+ const r=await c.server.guardarMiMuestra({publica:true,revision:1,consentVersion:3});assert.equal(r.status,200);assert.equal(r.muestra.publica,true)
+ assert.equal(c.calls.filter(Array.isArray).at(-1)[0],'guardar_muestra_catalogo_personal_reto_inscripta')
+ assert.equal(await c.server.leerMuestraPersonalPublica('tienda-bridge'),null)
+ assert.ok(c.calls.every(call=>!Array.isArray(call)||!String(call[0]).includes('aprobar')))
+})
+test('pending preparation remains unavailable outside pilot, without survey or when revoked',async()=>{
+ for(const opts of [{scope:false},{valid:false},{member:'revocada'}]){
+  const c=catalog(opts);assert.equal((await c.server.leerMiCatalogoPersonal()).elegible,false)
+  assert.equal((await c.server.guardarMiAliasPersonal({alias:'tienda-bridge',consentimiento:false,esperado:null})).status,403);assert.ok(!c.calls.some(Array.isArray))
+ }
+})
+test('pending bridge migration is additive, consented/CAS service-only and never approves a cohort or financial result',()=>{
+ const sql=read('supabase/migrations/20261202225541_reto_inscripta_welcome_and_catalog_consent.sql')
+ assert.match(sql,/p_consentimiento is distinct from false/);assert.match(sql,/p_consent_version is distinct from 3/);assert.match(sql,/revision_muestra=p_revision/);assert.match(sql,/completado_at is not null/)
+ assert.match(sql,/membership='pendiente' and \(p_tipo<>'bienvenida'/)
+ assert.doesNotMatch(sql,/create or replace|security definer|update public\.(?:reto_diciembre_membresias|perfiles)|insert into.*(?:ranking|venta|comision)|grant[^;]+to (?:anon|authenticated)/i)
+})

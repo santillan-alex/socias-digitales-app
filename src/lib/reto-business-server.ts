@@ -28,8 +28,9 @@ export async function leerMiNegocioReto():Promise<VistaNegocioReto>{
   if(profile.error||profile.data?.id!==user.id)return unknown('error')
   if(profile.data.rol!=='alumna'||profile.data.estado!=='activa')return unknown('denegado')
   // QA reads only the separate own test projection, never the real ranking.
+  // Its pilot permission does not replace approved cohort + live affiliation.
   const preview=esCuentaPrueba(user.id)
-  if(preview&&!permitePilotoComercialPrueba(user.id)||!preview&&(await leerMiAfiliacionReto()).estado!=='verificada')return unknown('denegado')
+  if(preview&&!permitePilotoComercialPrueba(user.id)||(await leerMiAfiliacionReto()).estado!=='verificada')return unknown('denegado')
   if(!isAdminSupabaseConfigured())return unknown('error')
   const result=await createAdminClient().rpc(preview?'reto_business_test_totals':'reto_business_totals',{p_owner:user.id})
   if(result.error||!Array.isArray(result.data)||result.data.length!==1)return unknown('error')
@@ -37,7 +38,7 @@ export async function leerMiNegocioReto():Promise<VistaNegocioReto>{
   if(row&&row.owner_id!==user.id)return unknown('error')
   const totals=resumirNegocioReto(row)
   if(!totals)return unknown('error')
-  const [again,access]=await Promise.all([session.auth.getUser(),preview?Promise.resolve({estado:permitePilotoComercialPrueba(user.id)?'verificada':'sin_acceso'}):leerMiAfiliacionReto()])
+  const [again,access]=await Promise.all([session.auth.getUser(),leerMiAfiliacionReto()])
   if(again.error||again.data.user?.id!==user.id||again.data.user.is_anonymous||!again.data.user.email_confirmed_at||access.estado!=='verificada'||!retoExperienciaNuevaPara(user.id))return unknown('denegado')
   return {estado:preview?'vista_previa':'listo',negocio:totals}
  }catch(e){unstable_rethrow(e);return unknown('error')}

@@ -1,13 +1,13 @@
 # Reto Diciembre: recorrido nuevo y aceptación
 
-El catálogo nativo de Alex Prueba está validado en producción. Esta etapa agrega identidad Whop mediante OAuth, encuesta propia versionada, bienvenida, progreso y un registro separado de ventas brutas. El intercambio OAuth real todavía requiere su credencial de servidor y la aceptación con la cuenta de prueba. No presentarlo como comprobado hasta cerrar ese recorrido.
+El catálogo nativo de Alex Prueba está validado en producción. Esta etapa agrega identidad Whop mediante OAuth, encuesta propia versionada, bienvenida, progreso y un registro separado de ventas brutas. El secreto de la App ya fue guardado por el usuario como variable sensible de producción, sin leer su valor. El piloto está publicado únicamente para Alex Prueba; el intercambio OAuth real todavía requiere aceptación con esa cuenta. No presentarlo como comprobado hasta cerrar ese recorrido.
 
 ## Publicación y compatibilidad
 
 - `SOCIAS_RETO_REVOLUTION_ENABLED=true` habilita el recorrido nuevo. `SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID` lo restringe a un UUID exacto; vacío o inválido cierra el acceso nuevo. El resto conserva `LegacyRetoClassroom`, copiado de la portada restaurada publicada.
 - La encuesta propia, el aprendizaje y las ventas tienen sus condiciones de disponibilidad y de esquema. El piloto debe respetarse también en el formulario, los redireccionamientos y las aprobaciones administrativas.
 - Bienvenida se selecciona mediante el tipo explícito de clase. No se inventa un video ni se reutiliza una clase general. Flor puede cargarlo en la administración del Reto.
-- Una identidad Whop no habilita planes. Cohorte, encuesta, titularidad y afiliación comercial se verifican por separado. Después de la prueba de titularidad y afiliación, la vinculación no exige una segunda revisión manual en Socias.
+- La inscripción pendiente con encuesta propia completa permite preparar el alias y su consentimiento, ver la bienvenida y conectar Whop. No habilita videos normales, ventas ni catálogo comercial. Después de comprobar titularidad OAuth y afiliación comercial vigentes, una mutación del servidor activa únicamente la membresía del Reto. No exige una segunda revisión manual en Socias ni modifica planes; nunca reactiva una membresía revocada. Un fallo parcial puede recuperarse mediante «Comprobar vinculación» y no se presenta como éxito.
 
 ## OAuth
 
@@ -33,8 +33,8 @@ Las ventas manuales requieren comprobante privado y aprobación de Flor. Las pru
 
 ## Pendientes de aceptación real
 
-1. Retorno OAuth guardado y secreto configurado en Vercel por canal seguro.
-2. Alex completa su encuesta propia y entra a la cohorte aprobada.
+1. Retorno OAuth guardado y secreto configurado en Vercel por canal seguro: completado.
+2. Alex completó su encuesta propia 9/9 en Chrome. Se detectó y corrigió el bloqueo que exigía aprobar la cohorte antes de vincular Whop; verificar ahora pending → conexión → aprobación automática. La otra cuenta QA comprobada conserva el recorrido anterior.
 3. Autoriza su Whop, presenta un enlace y obtiene catálogo sin una segunda aprobación en Socias; comprobar retiro y reintento.
 4. Registrar una venta de prueba desde la app, revisarla en el panel y comprobar los totales privados y la exclusión del ranking.
 5. Cargar el video real de bienvenida y comprobar reproducción y progreso. Hasta entonces se muestra su disponibilidad pendiente.
@@ -42,3 +42,9 @@ Las ventas manuales requieren comprobante privado y aprobación de Flor. Las pru
 Las vistas locales de diseño usan datos ficticios identificados y no equivalen a estos recorridos autenticados. Se comprobaron 60 combinaciones de aula/ventas, alumnas/administración y estados en 320/360/390/430/1280 px sin desborde; se ajustó la cifra protagonista en celular y se volvió a comprobar. La encuesta también pasó aislamiento RLS, inicialización, CAS e inmutabilidad de versión en Postgres real, con ROLLBACK. El avance de clases pasó idempotencia, clase inexistente y retiro de publicación con ROLLBACK.
 
 Suite completa de la etapa: 1.449 pruebas, 1.424 correctas y los mismos 25 fallos heredados de fixtures/navegación/categorías/inventario. La regresión posterior de premios y ventas pasó 29/29. Compilación webpack, TypeScript y lint focalizado correctos. No se presenta esta evidencia como aceptación OAuth ni como una compra/comisión real.
+
+## Corrección del alta pendiente
+
+Migraciones aditivas `20261202225130` y `20261202225541` aplicadas: activación del Reto tras prueba Whop, preparación propia de alias/consentimiento y bienvenida previa a afiliación. Las cuatro RPC tienen escritura solo de servidor; las anteriores no se sustituyen. La prueba estructural de activación pasó en Postgres real con ROLLBACK, incluidas revocación, revisión obsoleta e idempotencia. No equivale a OAuth real.
+
+En la regresión ampliada: 349 pruebas, 345 correctas y cuatro fixtures heredados de categorías/inventario ya identificados. Las suites específicas del puente pasaron 94/94, negocio y aprobación 24/24, OAuth/afiliación 41/41; los grupos se superponen. Se corrigió también la retirada de una clase durante la comprobación final de Whop.

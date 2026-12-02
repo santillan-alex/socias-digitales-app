@@ -10,7 +10,7 @@ function fixture(opts={}){
  const user={id:owner,email:'fixture@example.invalid',email_confirmed_at:'confirmed',is_anonymous:false,...opts.user}
  const q={select(){return q},eq(k,v){assert.equal(k,'owner_id');assert.equal(v,owner);return q},async maybeSingle(){reads++;return {data:opts.missing?null:{owner_id:owner},error:opts.dbError?{}:null}}}
  const m=load('src/lib/reto-affiliate-gate-server.ts',{
-  './reto-experience':{retoExperienciaNuevaPara:()=>opts.nonPilot!==true},'server-only':{},'./supabase/server':{createClient:async()=>({auth:{getUser:async()=>{authReads++;return {data:{user:opts.noUser?null:authReads>1&&opts.authChanged?{...user,id:other}:user},error:opts.authError?{}:null}}}})},
+  './reto-encuesta-access':{encuestaRetoPara:()=>opts.noOwnSurvey!==true},'./reto-experience':{retoExperienciaNuevaPara:()=>opts.nonPilot!==true},'server-only':{},'./supabase/server':{createClient:async()=>({auth:{getUser:async()=>{authReads++;return {data:{user:opts.noUser?null:authReads>1&&opts.authChanged?{...user,id:other}:user},error:opts.authError?{}:null}}}})},
   './supabase/admin':{createAdminClient:()=>({from:table=>{assert.equal(table,'whop_single_affiliate_connections');return q}})},
   './reto-diciembre-server':{estadoRetoDiciembre:async()=>{cohortReads++;return {estado:opts.cohort??(cohortReads>1&&opts.revoked?'revocada':'aprobada'),usuariaId:opts.foreignCohort?other:owner}}},
   './reto-catalogo':{idReto:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x)},'./test-accounts':{esCuentaPrueba:()=>opts.test===true},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>opts.testAllowed===true},
@@ -22,7 +22,7 @@ function fixture(opts={}){
 }
 test('dedicated Reto gate requires the own approved cohort, confirmed session and explicit QA permission',async()=>{
  process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY='true'
- for(const opts of [{nonPilot:true},{noUser:true},{authError:true},{user:{is_anonymous:true}},{user:{email_confirmed_at:null}},{user:{email:null}},{cohort:'pendiente'},{cohort:'revocada'},{cohort:'sin_solicitud'},{cohort:'admin'},{cohort:'deshabilitado'},{foreignCohort:true},{test:true}]){
+ for(const opts of [{nonPilot:true},{noUser:true},{authError:true},{user:{is_anonymous:true}},{user:{email_confirmed_at:null}},{user:{email:null}},{noOwnSurvey:true},{cohort:'revocada'},{cohort:'sin_solicitud'},{cohort:'admin'},{cohort:'deshabilitado'},{foreignCohort:true},{test:true}]){
   const f=fixture(opts);assert.deepEqual(await f.m.leerMiAfiliacionReto(),{estado:'sin_acceso'});assert.equal(f.calls,0)
  }
  assert.equal(await fixture().m.soyMiembroRetoDiciembreAprobado(other),false)
@@ -49,4 +49,10 @@ test('the gate never writes plans, membership, affiliations or other classrooms'
  const source=read('src/lib/reto-affiliate-gate-server.ts')
  assert.doesNotMatch(source,/\.(?:insert|update|upsert|delete|rpc)\s*\(/)
  assert.doesNotMatch(source,/from\(['"]classroom|socias_farmaci_habilitada|desafio_socias_habilitada|tipo_usuario/)
+})
+
+test('pending inscription can begin its own connection but never returns verified classroom access',async()=>{
+ const pending=fixture({cohort:'pendiente'});assert.equal(await pending.m.soyInscriptaRetoDiciembreValida(owner),true);assert.equal(await pending.m.soyMiembroRetoDiciembreAprobado(owner),false);assert.deepEqual(await pending.m.leerMiAfiliacionReto(),{estado:'pendiente'})
+ assert.deepEqual(await fixture({cohort:'pendiente',missing:true}).m.leerMiAfiliacionReto(),{estado:'sin_conectar'})
+ for(const opts of [{cohort:'revocada'},{cohort:'sin_solicitud'},{cohort:'encuesta'},{nonPilot:true},{noOwnSurvey:true}])assert.equal(await fixture(opts).m.soyInscriptaRetoDiciembreValida(owner),false)
 })

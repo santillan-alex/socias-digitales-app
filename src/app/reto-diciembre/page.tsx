@@ -14,7 +14,7 @@ import RetoPendingDashboard from './RetoPendingDashboard'
 import {leerAgendaParaPerfil} from '@/lib/agenda-access-server'
 import AgendaSegmento from '@/components/AgendaSegmento'
 import {encuestaRetoPara} from '@/lib/reto-encuesta-access'
-import {leerMiAfiliacionReto} from '@/lib/reto-affiliate-gate-server'
+import {leerMiAfiliacionReto,soyInscriptaRetoDiciembreValida} from '@/lib/reto-affiliate-gate-server'
 import {leerProgresoReto} from '@/lib/reto-learning-server'
 import {leerMiNegocioReto,leerRankingNegocioReto} from '@/lib/reto-business-server'
 import {negocioRetoDesconocido} from '@/lib/reto-business'
@@ -62,21 +62,23 @@ export default async function RetoPage(){
  const {estado,usuariaId}=await estadoRetoDiciembre()
  if(estado==='sin_sesion')redirect(DESTINO_INGRESO_RETO_DICIEMBRE)
  if(estado==='encuesta')redirect(usuariaId&&encuestaRetoPara(usuariaId)?'/reto-diciembre/encuesta':'/bienvenida')
- if(estado==='pendiente'&&usuariaId)return <RetoPendingDashboard/>
- if(estado!=='aprobada'||!usuariaId)return <SolicitarReto inicial={estado}/>
+ const piloto=Boolean(usuariaId&&retoExperienciaNuevaPara(usuariaId))
+ if(estado==='pendiente'&&usuariaId&&!piloto)return <RetoPendingDashboard/>
+ if((estado!=='aprobada'&&!(estado==='pendiente'&&piloto))||!usuariaId)return <SolicitarReto inicial={estado}/>
  if(!retoExperienciaNuevaPara(usuariaId))return aulaAnterior(usuariaId)
+ if(estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <RetoPendingDashboard/>
  const supabase=await createClient()
  const perfil=await supabase.from('perfiles').select('id,rol,tipo_usuario,estado,desafio_socias_habilitada,socias_farmaci_habilitada').eq('id',usuariaId).maybeSingle()
  if(perfil.error||perfil.data?.id!==usuariaId||perfil.data.rol!=='alumna'||perfil.data.estado!=='activa')return <main className="p-6"><h1>Reto Diciembre</h1><p role="alert">No pudimos comprobar tu acceso. Volvé a intentar.</p></main>
  const aprendizaje=retoAprendizajeHabilitado()
  const [clasesBase,afiliacion,muestra,comunidad]=await Promise.all([leerClasesReto(aprendizaje),leerMiAfiliacionReto(),leerMiMuestra(),autorizarComunidad()])
- const conectada=afiliacion.estado==='verificada'
+ const conectada=estado==='aprobada'&&afiliacion.estado==='verificada'
  const [progreso,negocio,ranking]=await Promise.all([
-  clasesBase&&aprendizaje?leerProgresoReto(clasesBase.map(c=>c.id)):Promise.resolve({estado:'deshabilitado' as const,completadas:[]}),
+  clasesBase&&aprendizaje?leerProgresoReto(clasesBase.filter(c=>estado==='aprobada'||c.tipo==='bienvenida').map(c=>c.id)):Promise.resolve({estado:'deshabilitado' as const,completadas:[]}),
   conectada?leerMiNegocioReto():Promise.resolve({estado:'denegado' as const,negocio:negocioRetoDesconocido()}),
   conectada?leerRankingNegocioReto():Promise.resolve({estado:'denegado' as const,filas:[]}),
  ])
- const completadas=new Set(progreso.completadas),clases=clasesBase?.map(c=>({...c,...(progreso.estado==='lista'?{completada:completadas.has(c.id)}:{})}))??null
+ const completadas=new Set(progreso.completadas),clases=clasesBase?.map(c=>({...c,...(progreso.estado==='lista'&&(estado==='aprobada'||c.tipo==='bienvenida')?{completada:completadas.has(c.id)}:{})}))??null
  const bienvenida=clases?.find(c=>c.tipo==='bienvenida')??null
  const mostrarUpgrade=!perfil.error && Boolean(perfil.data) && perfil.data?.tipo_usuario!=='socia'
  const afiliadas = perfil.data ? await leerAccesoAfiliadas(supabase,usuariaId,perfil.data) : {habilitada:false,error:true}
@@ -88,8 +90,8 @@ export default async function RetoPage(){
  }
  const calendario=agendaError?<p role="alert" className="mt-5 text-sm">No pudimos comprobar tu calendario. Volvé a intentar.</p>:agenda?.habilitada?<AgendaSegmento hitos={agenda.hitos} error={false}/>:null
  const [actual,afiliacionActual]=await Promise.all([estadoRetoDiciembre(),leerMiAfiliacionReto()])
- if(actual.estado!=='aprobada'||actual.usuariaId!==usuariaId)return <SolicitarReto inicial={actual.estado}/>
- const activa=afiliacionActual.estado==='verificada'
+ if((actual.estado!=='aprobada'&&actual.estado!=='pendiente')||actual.usuariaId!==usuariaId||!retoExperienciaNuevaPara(usuariaId)||actual.estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <SolicitarReto inicial={actual.estado}/>
+ const activa=actual.estado==='aprobada'&&afiliacionActual.estado==='verificada'
  const onboarding:OnboardingReto={estado:activa?'activa':afiliacionActual.estado==='sin_conectar'?'sin_conectar':afiliacionActual.estado==='pendiente'?'pendiente':'error',enlaceUrl:'/afiliadas/catalogo-personal',...(activa&&muestra.elegible&&muestra.muestra?.publica&&aliasCatalogoPersonal(muestra.muestra.alias)?{catalogoUrl:'/catalogo/'+muestra.muestra.alias}:{})}
  return <RetoClassroom clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} calendario={calendario} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada}/>:undefined} registroProgreso={progreso.estado==='lista'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} ranking={activa?<><RetoVentasCliente mostrarResumen={false}/><RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/></>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
 }

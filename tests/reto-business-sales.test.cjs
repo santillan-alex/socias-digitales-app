@@ -46,11 +46,11 @@ test('manual review requires authenticated admin, exact receipt reference, CAS a
 })
 function serviceFixture(opts={}){
  const user={id:owner,email:'fixture@example.invalid',email_confirmed_at:'confirmed',is_anonymous:false,...opts.user},row={id,owner_id:owner,origin:'manual',is_test:opts.test===true,provider:'whop',reference_digest:refHash('Sale_123'),sale_date:'2026-12-01',gross_currency:'ARS',claimed_gross_minor:170000,commission_currency:null,claimed_commission_minor:null,receipt_digest:digest,proof_key:business.clavePruebaNegocioReto(owner,id,digest),state:'pending',revision:1,submitted_at:'2026-12-01T12:00:00Z',...opts.row}
- let downloads=0
+ let downloads=0,affiliationReads=0
  function from(table){let filters={};const q={select(){return q},eq(k,v){filters[k]=v;return q},in(){return q},async maybeSingle(){if(table==='perfiles')return {data:{id:owner,rol:opts.admin?'admin':'alumna',estado:opts.inactive?'pausada':'activa'},error:null};return {data:row.owner_id===filters.owner_id||!filters.owner_id?row:null,error:null}},then(resolve){return resolve({data:[],count:0,error:null})}};return q}
  const auth={user,admin:false,test:opts.test===true,db:{from,storage:{from:()=>({download:async()=>{downloads++;return {data:new Blob([normalized],{type:'image/webp'}),error:null}}})}}}
- const m=load('src/lib/reto-business-sales-server.ts',{'./reto-experience':{retoExperienciaNuevaPara:()=>opts.nonPilot!==true},'server-only':{},'node:crypto':require('node:crypto'),'./supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user},error:null})},from})},'./supabase/admin':{createAdminClient:()=>auth.db,isAdminSupabaseConfigured:()=>true},'./reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>({estado:opts.denied?'sin_acceso':'verificada'})},'./test-accounts':{esCuentaPrueba:()=>opts.test===true},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>opts.testAllowed===true},'./reto-catalogo':rules,'./ranking-usd-server':{normalizarPruebaUsd:opts.normalize??(async()=>normalized)},'./reto-business-server':{hashReferenciaNegocioReto:refHash},'./reto-business':business})
- return {m,auth,row,get downloads(){return downloads}}
+ const m=load('src/lib/reto-business-sales-server.ts',{'./reto-experience':{retoExperienciaNuevaPara:()=>opts.nonPilot!==true},'server-only':{},'node:crypto':require('node:crypto'),'./supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user},error:null})},from})},'./supabase/admin':{createAdminClient:()=>auth.db,isAdminSupabaseConfigured:()=>true},'./reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>{affiliationReads++;return {estado:opts.denied?'sin_acceso':opts.affiliation??'verificada'}}},'./test-accounts':{esCuentaPrueba:()=>opts.test===true},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>opts.testAllowed===true},'./reto-catalogo':rules,'./ranking-usd-server':{normalizarPruebaUsd:opts.normalize??(async()=>normalized)},'./reto-business-server':{hashReferenciaNegocioReto:refHash},'./reto-business':business})
+ return {m,auth,row,get affiliationReads(){return affiliationReads},get downloads(){return downloads}}
 }
 test('sales authorization isolates real Reto, active administrators and the explicitly permitted QA intake',async()=>{
  process.env.SOCIAS_RETO_BUSINESS_ENABLED='true';process.env.SOCIAS_RETO_BUSINESS_SCHEMA_READY='true'
@@ -83,4 +83,10 @@ test('new sales endpoints deny nonpilot owners and admin targets before returnin
  const own=serviceFixture({nonPilot:true});assert.equal((await own.m.autorizarVentasReto()).error.status,403)
  const admin=serviceFixture({admin:true,nonPilot:true});admin.auth.admin=true;assert.equal((await admin.m.autorizarVentasReto('admin')).admin,true);assert.equal(await admin.m.leerVentaReto(admin.auth,id),null);assert.equal((await admin.m.abrirPruebaReto(admin.auth,id)).status,404);assert.equal(admin.downloads,0)
  await assert.rejects(admin.m.proyectarVentasReto(admin.auth,[admin.row]),/Invalid history/)
+})
+
+test('QA own sales and receipt authorization also require approved verified affiliation, not only the test pilot',async()=>{
+ process.env.SOCIAS_RETO_BUSINESS_ENABLED='true';process.env.SOCIAS_RETO_BUSINESS_SCHEMA_READY='true'
+ for(const affiliation of ['pendiente','sin_conectar','sin_acceso','error']){for(const scope of ['own','proof']){const f=serviceFixture({test:true,testAllowed:true,affiliation});assert.equal((await f.m.autorizarVentasReto(scope)).error.status,403);assert.equal(f.affiliationReads,1);assert.equal(f.downloads,0)}}
+ const active=serviceFixture({test:true,testAllowed:true});assert.equal((await active.m.autorizarVentasReto('own')).test,true);assert.equal(active.affiliationReads,1)
 })

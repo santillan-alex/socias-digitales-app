@@ -5,18 +5,19 @@ function load(file,deps={}){const mod={exports:{}};new Function('require','modul
 const owner='00000000-0000-4000-8000-000000000001'
 const simple=(label)=>props=>React.createElement('div',{'data-component':label,'data-automatic':String(props.automatic===true),'data-available':String(props.whopAvailable===true),'data-connected':String(props.whopConnected===true)})
 function elements(node){if(!node||typeof node!=='object')return[];return[node,...React.Children.toArray(node.props?.children).flatMap(elements)]}
-async function page({estado='aprobada',identityOwner=owner,available=true,record=null,alias=true,nativeLinks=[],eligible=true,reserved=true,privateSample=false,pilot=true}={}){
+async function page({estado='aprobada',identityOwner=owner,available=true,record=null,alias=true,nativeLinks=[],eligible=true,reserved=true,privateSample=false,pilot=true,inscripta=true,afiliacion='verificada'}={}){
  const Mi=simple('Mi'),Muestra=simple('Muestra'),Single=simple('Single'),Native=simple('Native'),calls=[]
  const deps={'next/navigation':{redirect:value=>{throw Error(value)}},'./MuestraPersonal':{default:Muestra},'./MiCatalogoPersonal':{default:Mi},'./SingleCodeOwner':{default:Single},'./NativeLinksOwner':{default:Native},'@/lib/catalogo-personal-server':{leerMiCatalogoPersonal:async()=>({estado:'lista',elegible:eligible,alias:reserved?{alias:'tienda-ejemplo',consentimiento:false,revision:1}:null}),leerMiMuestra:async()=>({muestra:alias?{alias:'tienda-ejemplo',publica:!privateSample,revision:1}:null,elegible:true,habilitada:true})},'@/lib/whop-personal-native-links-server':{leerMisEnlacesNativos:async()=>({enabled:true,eligible:true,links:nativeLinks,products:[]})},'@/lib/whop-single-affiliate-server':{leerMiCodigoWhop:async()=>({enabled:true,eligible,record,products:[],pilotAvailable:false})},'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado,usuariaId:owner})},'@/lib/whop-oauth-server':{leerMiIdentidadWhopVerificada:async()=>{calls.push('identity');return identityOwner?{ownerId:identityOwner,userId:'user_fixture'}:null},whopOAuthDisponibleParaMi:async()=>{calls.push('available');return available}}}
  deps['@/lib/reto-experience']={retoExperienciaNuevaPara:id=>pilot&&id===owner}
+ deps['@/lib/reto-affiliate-gate-server']={soyInscriptaRetoDiciembreValida:async()=>inscripta,leerMiAfiliacionReto:async()=>{calls.push('affiliate');return{estado:afiliacion}}}
  const tree=await load('src/app/afiliadas/catalogo-personal/page.tsx',deps).default()
  return{tree,calls,Mi,Muestra,Single,Native}
 }
 test('approved Reto cohort receives automatic owner flow and own verified Whop state',async()=>{
- const r=await page(),all=elements(r.tree)
+ const r=await page({record:{state:'revisada',binding:{userId:'user_fixture'}}}),all=elements(r.tree)
  for(const component of [r.Mi,r.Muestra,r.Single])assert.equal(all.find(n=>n.type===component).props.automatic,true)
  const single=all.find(n=>n.type===r.Single);assert.equal(single.props.whopAvailable,true);assert.equal(single.props.whopConnected,true);assert.equal(single.props.catalogoUrl,'/catalogo/tienda-ejemplo')
- assert.deepEqual(r.calls.sort(),['available','identity'])
+ assert.deepEqual(r.calls.sort(),['affiliate','available','identity'])
  assert.ok(all.findIndex(n=>n.type===r.Single)<all.findIndex(n=>n.type===r.Muestra))
  assert.ok(all.some(n=>n.props?.id==='conexion-whop'))
 })
@@ -26,11 +27,16 @@ test('missing prerequisites explain the actual next step without inventing a Who
   assert.equal(all.some(n=>n.type===r.Single),false);assert.equal(all.some(n=>n.type===r.Native),false);assert.ok(markup.includes(copy));assert.ok(all.some(n=>n.props?.id==='conexion-whop'))
  }
 })
-test('pending, revoked, survey-incomplete and unrelated cohorts retain legacy defaults without OAuth reads',async()=>{
- for(const estado of ['pendiente','revocada','encuesta','sin_solicitud','deshabilitado','error']){
+test('revoked, survey-incomplete and unrelated cohorts retain legacy defaults without OAuth reads',async()=>{
+ for(const estado of ['revocada','encuesta','sin_solicitud','deshabilitado','error']){
   const r=await page({estado}),single=elements(r.tree).find(n=>n.type===r.Single)
   assert.equal(single.props.automatic,false,estado);assert.equal(single.props.whopAvailable,false);assert.equal(single.props.whopConnected,false);assert.deepEqual(r.calls,[])
  }
+})
+test('pending valid pilot can connect Whop but reviewed alone never marks the catalog ready',async()=>{
+ const r=await page({estado:'pendiente',afiliacion:'pendiente',record:{state:'revisada',binding:{userId:'user_fixture'}}}),all=elements(r.tree),single=all.find(n=>n.type===r.Single),muestra=all.find(n=>n.type===r.Muestra)
+ assert.equal(single.props.automatic,true);assert.equal(single.props.whopAvailable,true);assert.equal(single.props.initialVerified,false);assert.equal(single.props.catalogoUrl,undefined);assert.equal(muestra.props.catalogoHabilitado,false)
+ const denied=await page({estado:'pendiente',inscripta:false});assert.equal(elements(denied.tree).find(n=>n.type===denied.Single).props.automatic,false);assert.deepEqual(denied.calls,[])
 })
 test('an approved cohort outside the pilot retains the legacy catalog with no OAuth prompt',async()=>{
  const r=await page({pilot:false}),all=elements(r.tree),single=all.find(n=>n.type===r.Single),mi=all.find(n=>n.type===r.Mi)

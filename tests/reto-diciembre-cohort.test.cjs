@@ -64,7 +64,7 @@ test('published class video is offered only to an approved cohort member',async(
   const route=load('src/app/api/reto-diciembre/[id]/video/route.ts',{'@/lib/reto-experience':{retoExperienciaNuevaPara:()=>true},
    'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':x.module,'@/lib/class-management':{esUuid:v=>v===id},
    '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>{calls.push(table);return query}})},
-   '@/lib/reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>({estado:'verificada'})},
+   '@/lib/reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>false,leerMiAfiliacionReto:async()=>({estado:'verificada'})},
    '@/lib/r2-upload':{firmarVideoReto:()=> 'https://example.invalid/video',r2Configurado:()=>true}
   })
   const response=await route.GET(new Request('https://example.invalid'),{params:Promise.resolve({id})})
@@ -110,7 +110,7 @@ test('entry pages route normal users back to survey, review or approved classroo
   '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>{tables.push(table);return query}})},
   '@/lib/class-management':{esUuid:v=>v===id},
   '@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>false,encuestaRetoPara:()=>false},
-  '@/lib/reto-affiliate-gate-server':{leerMiAfiliacionReto:async()=>({estado:'verificada'})},
+  '@/lib/reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>false,leerMiAfiliacionReto:async()=>({estado:'verificada'})},
   '@/lib/reto-learning-server':{leerProgresoReto:async()=>({estado:'deshabilitado',completadas:[]})},
   '@/lib/reto-business-server':{leerMiNegocioReto:async()=>({estado:'deshabilitado',negocio:{facturacionUSD:null,comisionUSD:null,puntos:null}}),leerRankingNegocioReto:async()=>({estado:'deshabilitado',filas:[]})},
   '@/lib/reto-business':{negocioRetoDesconocido:()=>({facturacionUSD:null,comisionUSD:null,puntos:null})},

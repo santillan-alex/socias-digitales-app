@@ -31,7 +31,7 @@ async function sesion():Promise<Sesion|FallaSesion>{
   return {db,id:user.id,confirmada:Boolean(user.email&&user.email_confirmed_at)}
  }catch(e){unstable_rethrow(e);return {estado:'error'}}
 }
-async function elegibilidad(db:Db,id:string):Promise<boolean|null>{
+async function elegibilidad(db:Db,id:string,preparacion=false):Promise<boolean|null>{
  const permitirCuentaPrueba=permitePilotoComercialPrueba(id)
  if(esCuentaPrueba(id)&&!permitirCuentaPrueba)return false
  const [perfil,afiliada,reto]=await Promise.all([
@@ -40,6 +40,7 @@ async function elegibilidad(db:Db,id:string):Promise<boolean|null>{
   db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',id).maybeSingle(),
  ])
  if(perfil.error||!perfil.data||perfil.data.id!==id||afiliada.error||reto.error||afiliada.data&&afiliada.data.usuaria_id!==id||reto.data&&reto.data.usuaria_id!==id)return null
+ if(preparacion&&reto.data?.estado==='pendiente'&&perfil.data.rol==='alumna'&&perfil.data.estado==='activa'&&await preparacionPendienteReto(db,id))return true
  return elegibleCatalogoPersonal(perfil.data,afiliada.data?.habilitada===true,reto.data?.estado==='aprobada',{permitirCuentaPrueba})
 }
 async function leerAlias(s:Sesion){
@@ -52,7 +53,7 @@ export async function leerMiCatalogoPersonal():Promise<EstadoMiCatalogo>{
  try{
   const alias=await leerAlias(s)
   if(!catalogoPersonalHabilitado()||!s.confirmada){if(alias?.consentimiento)return {estado:'lista',elegible:false,alias,urlPropuesta:null};return {estado:!catalogoPersonalHabilitado()?'deshabilitado':'sin_confirmar'}}
-  const elegible=await elegibilidad(s.db,s.id)
+  const elegible=await elegibilidad(s.db,s.id,true)
   if(elegible===null&&!alias?.consentimiento)return {estado:'error'}
   return {estado:'lista',elegible:elegible===true,alias,urlPropuesta:null}
  }catch(e){unstable_rethrow(e);return {estado:catalogoPersonalHabilitado()?'error':'deshabilitado'}}
@@ -69,13 +70,13 @@ export async function guardarMiAliasPersonal(input:unknown):Promise<ResultadoGua
   const actual=await leerAlias(s)
   const retirar=actual!==null&&!entrada.consentimiento
   if(!retirar&&(!catalogoPersonalHabilitado()||!s.confirmada))return {status:403,mensaje:'Tu acceso no permite reservar el alias.'}
-  const elegible=retirar?false:await elegibilidad(s.db,s.id)
+  const elegible=retirar?false:await elegibilidad(s.db,s.id,true)
   if(!retirar&&elegible!==true)return {status:elegible===null?503:403,mensaje:'Tu acceso todavía no permite reservar un alias.'}
   if(actual&&actual.alias!==entrada.alias)return {status:409,mensaje:'El alias reservado no se puede cambiar.'}
   if((actual?.revision??null)!==entrada.esperado)return {status:409,mensaje:'La autorización cambió. Recargá y comprobá.'}
   if(actual&&actual.consentimiento===entrada.consentimiento)return {status:200,alias:actual}
   const revisionEsperada=actual?actual.revision+1:1
-  const {data,error}=await createAdminClient().rpc('guardar_alias_catalogo_personal',{p_actor:s.id,p_alias:entrada.alias,p_consentimiento:entrada.consentimiento,p_esperado:entrada.esperado})
+  const {data,error}=await createAdminClient().rpc(await preparacionPendienteReto(s.db,s.id)?'guardar_alias_catalogo_personal_reto_inscripta':'guardar_alias_catalogo_personal',{p_actor:s.id,p_alias:entrada.alias,p_consentimiento:entrada.consentimiento,p_esperado:entrada.esperado})
   if(!error&&data==='no_disponible')return {status:409,mensaje:'Ese alias no está disponible. Elegí otro.'}
   if(!error&&data==='sin_acceso')return {status:403,mensaje:'Tu acceso no permite reservar el catálogo.'}
   const confirmado=await leerAlias(s)
@@ -124,11 +125,16 @@ function dtoMuestra(row:unknown,id:string):ConsentimientoMuestra|null{
 async function leerMuestra(s:Sesion){const r=await s.db.from('catalogo_personal_aliases').select(camposMuestra).eq('owner_id',s.id).maybeSingle();return r.error?null:dtoMuestra(r.data,s.id)}
 const encuestaPropiaReto=()=>process.env.RETO_DICIEMBRE_ENABLED==='true'&&process.env.RETO_ENCUESTA_ENABLED==='true'&&process.env.RETO_ENCUESTA_SCHEMA_READY==='true'
 async function encuestaRetoDelActor(id:string){return encuestaPropiaReto()&&(await import('./reto-encuesta-access')).encuestaRetoPara(id)}
-async function bienvenidaCompletaCatalogo(db:Db,id:string){
+async function preparacionPendienteReto(db:Db,id:string){
+ if(!await encuestaRetoDelActor(id))return false
+ const r=await db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',id).maybeSingle()
+ return !r.error&&r.data?.usuaria_id===id&&r.data.estado==='pendiente'&&await (await import('./reto-affiliate-gate-server')).soyInscriptaRetoDiciembreValida(id)
+}
+async function bienvenidaCompletaCatalogo(db:Db,id:string,preparacion=false){
  if(await encuestaRetoDelActor(id)){
   const miembro=await db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',id).maybeSingle()
   if(miembro.error||miembro.data&&miembro.data.usuaria_id!==id)return false
-  if(miembro.data?.estado==='aprobada'){const {leerCompletitudEncuestaReto}=await import('./reto-encuesta-access');return await leerCompletitudEncuestaReto(db,id)==='completa'}
+  if(miembro.data?.estado==='aprobada'||preparacion&&miembro.data?.estado==='pendiente'){const {leerCompletitudEncuestaReto}=await import('./reto-encuesta-access');return await leerCompletitudEncuestaReto(db,id)==='completa'}
  }
  const r=await db.from('bienvenida_perfiles').select('usuaria_id,completado_at').eq('usuaria_id',id).maybeSingle();return !r.error&&r.data?.usuaria_id===id&&typeof r.data.completado_at==='string'&&Number.isFinite(Date.parse(r.data.completado_at))
 }
@@ -138,7 +144,7 @@ export async function leerMiMuestra():Promise<{muestra:ConsentimientoMuestra|nul
  if('estado' in s)return {muestra:null,elegible:false,habilitada:false}
  try{
   const muestra=await leerMuestra(s)
-  return {muestra,habilitada,elegible:habilitada&&s.confirmada&&await elegibilidad(s.db,s.id)===true&&await bienvenidaCompletaCatalogo(s.db,s.id)}
+  return {muestra,habilitada,elegible:habilitada&&s.confirmada&&await elegibilidad(s.db,s.id,true)===true&&await bienvenidaCompletaCatalogo(s.db,s.id,true)}
  }catch(e){unstable_rethrow(e);return {muestra:null,elegible:false,habilitada:false}}
 }
 export async function guardarMiMuestra(input:unknown):Promise<{status:number;muestra?:ConsentimientoMuestra}>{
@@ -148,9 +154,9 @@ export async function guardarMiMuestra(input:unknown):Promise<{status:number;mue
  try{
   const actual=await leerMuestra(s)
   if(!actual||actual.revision!==e.revision)return {status:409}
-  if(e.publica&&(!muestraPersonalHabilitada()||!s.confirmada||await elegibilidad(s.db,s.id)!==true||!await bienvenidaCompletaCatalogo(s.db,s.id)))return {status:403}
+  if(e.publica&&(!muestraPersonalHabilitada()||!s.confirmada||await elegibilidad(s.db,s.id,true)!==true||!await bienvenidaCompletaCatalogo(s.db,s.id,true)))return {status:403}
   if(actual.publica===e.publica)return {status:200,muestra:actual}
-  const r=await createAdminClient().rpc(await encuestaRetoDelActor(s.id)?'guardar_muestra_catalogo_personal_con_encuesta_reto':'guardar_muestra_catalogo_personal',{p_actor:s.id,p_publica:e.publica,p_revision:e.revision,p_consent_version:e.consentVersion})
+  const r=await createAdminClient().rpc(await preparacionPendienteReto(s.db,s.id)?'guardar_muestra_catalogo_personal_reto_inscripta':await encuestaRetoDelActor(s.id)?'guardar_muestra_catalogo_personal_con_encuesta_reto':'guardar_muestra_catalogo_personal',{p_actor:s.id,p_publica:e.publica,p_revision:e.revision,p_consent_version:e.consentVersion})
   const confirmada=await leerMuestra(s)
   return !r.error&&r.data==='guardado'&&confirmada?.alias===actual.alias&&confirmada.publica===e.publica&&confirmada.revision===actual.revision+1?{status:200,muestra:confirmada}:{status:409}
  }catch(e){unstable_rethrow(e);return {status:503}}

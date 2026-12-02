@@ -22,7 +22,7 @@ function fixture(options={}){
  }
  const admin={from:query,rpc:async(name,args)=>{assert.equal(name,'whop_oauth_session_is_active');assert.deepEqual(args,{p_owner:setting.owner,p_session:setting.session});return {data:setting.active,error:null}}}
  const session={auth:{getUser:async()=>{data.authReads++;return {data:{user:setting.noSession?null:{id:setting.owner,is_anonymous:setting.anonymous??false,email_confirmed_at:setting.unconfirmed?null:'2026-01-01T00:00:00Z'}},error:setting.authError??null}},getClaims:async()=>({data:{claims:{sub:setting.claimOwner??setting.owner,session_id:setting.session}},error:setting.claimError??null})}}
- const deps={'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>session},'./supabase/admin':{createAdminClient:()=>admin},'./reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado:setting.cohort,usuariaId:setting.cohortOwner??setting.owner})}}
+ const deps={'./reto-experience':{retoExperienciaNuevaPara:()=>!setting.nonPilot},'./reto-encuesta-access':{encuestaRetoPara:()=>!setting.surveyUnavailable},'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>session},'./supabase/admin':{createAdminClient:()=>admin},'./reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado:setting.cohort,usuariaId:setting.cohortOwner??setting.owner})}}
  const api=load('src/lib/whop-oauth-server.ts',deps)
  const transport=async(raw,request)=>{
   const url=new URL(raw);data.providerCalls.push({url,request});assert.equal(url.origin,'https://api.whop.com');assert.equal(request.redirect,'error');assert.equal(request.cache,'no-store')
@@ -57,11 +57,13 @@ test('start requires verified current owner/session and stores only a hashed ran
  assert.match(state,/^[A-Za-z0-9_-]{43}$/);assert.equal(row.state_digest,digest(state));assert.equal(row.session_digest,digest(sessionId));assert.equal(JSON.stringify(row).includes(state),false);assert.equal(Date.parse(row.expires_at)-Date.parse(row.created_at),600000)
  const result=await f.api.iniciarConexionWhop(env),url=new URL(result.url);assert.equal(url.origin,'https://api.whop.com');assert.equal(url.pathname,'/oauth/authorize');assert.equal(url.searchParams.get('redirect_uri'),callback);assert.equal(url.searchParams.get('scope'),'openid profile');assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.equal(url.searchParams.get('code_challenge'),crypto.createHash('sha256').update(f.data.state.pkce_verifier).digest('base64url'));assert.notEqual(url.searchParams.get('state'),state)
 })
-test('only an active approved own Reto cohort can start, read or finish ownership; no access is assigned',async()=>{
- for(const cohort of ['pendiente','revocada','sin_solicitud','sin_sesion','sin_confirmar','encuesta','inactiva','admin','error','deshabilitado']){
+test('only a valid own Reto inscription can start, read or finish ownership; pending OAuth assigns no access',async()=>{
+ for(const cohort of ['revocada','sin_solicitud','sin_sesion','sin_confirmar','encuesta','inactiva','admin','error','deshabilitado']){
   const f=fixture({cohort});assert.deepEqual(await f.api.iniciarConexionWhop(env),{status:401});assert.equal(f.data.state,null);assert.equal(f.data.writes.length,0)
   await processConfig(async()=>{assert.equal(await f.api.whopOAuthDisponibleParaMi(),false);assert.equal(await f.api.leerMiIdentidadWhopVerificada(),null)})
  }
+ const pending=fixture({cohort:'pendiente'}),pendingState=await pending.start();assert.equal((await pending.api.completarConexionWhop(pending.callbackRequest(pendingState),env,pending.transport)).status,303);assert.equal(pending.setting.cohort,'pendiente')
+ for(const opts of [{nonPilot:true},{surveyUnavailable:true}])assert.equal((await fixture(opts).api.iniciarConexionWhop(env)).status,401)
  const foreign=fixture({cohortOwner:'33333333-3333-4333-8333-333333333333'});assert.equal((await foreign.api.iniciarConexionWhop(env)).status,401)
  const f=fixture(),state=await f.start();f.setting.cohort='inactiva';assert.equal((await f.api.completarConexionWhop(f.callbackRequest(state),env,f.transport)).status,401);assert.equal(f.data.providerCalls.length,0);assert.equal(f.data.identity,null)
  assert.ok(f.data.writes.every(x=>x.table==='whop_oauth_link_states'))
@@ -113,9 +115,9 @@ test('connect route is POST-only, checks exact origin and empty body before crea
  assert.equal(starts,0);const r=await route.POST(new Request(origin+'/api/whop/connect',{method:'POST',headers:{origin}}));assert.equal(r.status,303);assert.equal(starts,1);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(r.headers.get('referrer-policy'),'no-referrer')
 })
 test('callback revalidates cohort association only after confirmed OAuth ownership and keeps protocol data private',async()=>{
- let result={status:400},calls=0;const route=load('src/app/api/whop/callback/route.ts',{'next/navigation':{unstable_rethrow(){}},'@/lib/whop-oauth-server':{completarConexionWhop:async()=>result},'@/lib/whop-single-affiliate-server':{revalidarMiConexionWhopReto:async()=>{calls++}}})
+ let result={status:400},calls=0,linked={status:200,diagnostic:'connection_verified'};const route=load('src/app/api/whop/callback/route.ts',{'next/navigation':{unstable_rethrow(){}},'@/lib/whop-oauth-server':{completarConexionWhop:async()=>result},'@/lib/whop-single-affiliate-server':{revalidarMiConexionWhopReto:async()=>{calls++;return linked}}})
  assert.equal(route.POST,undefined);assert.equal((await route.GET(new Request(callback))).status,400);assert.equal(calls,0)
- result={status:303,url:origin+'/afiliadas/catalogo-personal?whop=connected'};const r=await route.GET(new Request(callback));assert.equal(r.status,303);assert.equal(calls,1);assert.equal(r.headers.get('location'),result.url);assert.equal(r.headers.get('referrer-policy'),'no-referrer')
+ result={status:303,url:origin+'/afiliadas/catalogo-personal?whop=connected'};const r=await route.GET(new Request(callback));assert.equal(r.status,303);assert.equal(calls,1);assert.equal(r.headers.get('location'),result.url);assert.equal(r.headers.get('referrer-policy'),'no-referrer');linked={status:409,diagnostic:'reto_activation_unconfirmed'};const pending=await route.GET(new Request(callback));assert.equal(new URL(pending.headers.get('location')).searchParams.get('whop'),'verification_pending')
 })
 test('migration has server-only RLS, unique identities, bounded state and a restricted live-session bridge',()=>{
  const sql=read('supabase/migrations/20261202211225_whop_oauth_verified_user_identity.sql')

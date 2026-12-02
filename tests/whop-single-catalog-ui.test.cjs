@@ -76,7 +76,7 @@ test('uncertain owner save blocks repeated writes and offers a read-only reload'
 })
 test('Reto verification accepts only the confirmed automatic transition for the submitted code',async()=>{
  for(const code of ['fixture-A1','different']){
-  const ui=owner({automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:2,binding:{code}}})})})
+  const ui=owner({automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:2,binding:{code}},diagnostic:'connection_verified'})})})
   all(ui.render()).find(node=>node.type==='input'&&node.props.type==='text').props.onChange({target:{value:native}})
   all(ui.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}})
   all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle()
@@ -87,7 +87,7 @@ test('Reto verification accepts only the confirmed automatic transition for the 
 test('Reto pending owner connects Whop and checks only their own current pending revision',async()=>{
  for(const revision of [4,9]){
   let calls=0
-  const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async(url,options)=>{calls++;assert.equal(url,'/api/whop-single-code/reverify');assert.equal(options.method,'POST');assert.equal(options.body,undefined);return{ok:true,json:async()=>({record:{...record,state:'revisada',revision}})}}})
+  const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async(url,options)=>{calls++;assert.equal(url,'/api/whop-single-code/reverify');assert.equal(options.method,'POST');assert.equal(options.body,undefined);return{ok:true,json:async()=>({record:{...record,state:'revisada',revision},diagnostic:'connection_verified'})}}})
   const check=control(ui.render(),'Comprobar vinculación');check.props.onClick();check.props.onClick();await settle();assert.equal(calls,1)
   if(revision===4){assert.match(text(ui.render()),/Vinculación verificada/);assert.doesNotMatch(text(ui.render()),/Flor está revisando/)}
   else{assert.match(text(ui.render()),/No pudimos comprobar la vinculación/);assert.doesNotMatch(text(ui.render()),/Vinculación verificada/)}
@@ -95,6 +95,12 @@ test('Reto pending owner connects Whop and checks only their own current pending
  const disconnected=owner({initial:record,automatic:true,whopConnected:false,whopAvailable:true}).render()
  assert.equal(control(disconnected,'Comprobar vinculación').props.disabled,true)
  const connect=all(disconnected).find(node=>node.type==='form');assert.equal(connect.props.action,'/api/whop/connect');assert.equal(connect.props.method,'post')
+})
+test('a reviewed row without confirmed Reto activation never displays automatic success',async()=>{
+ const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:4},diagnostic:'reto_activation_unconfirmed'})})})
+ control(ui.render(),'Comprobar vinculación').props.onClick();await settle()
+ assert.doesNotMatch(text(ui.render()),/Vinculación verificada|catálogo ya está listo/)
+ assert.match(text(ui.render()),/todavía no se pudo confirmar/)
 })
 test('a prior manual review alone never becomes automatic verification on the owner screen',async()=>{
  const prior={...record,state:'revisada'}
@@ -181,6 +187,7 @@ async function catalogPage({single=true,eligible=true,links=[],native=true}={}){
  deps['@/lib/reto-diciembre-server']={estadoRetoDiciembre:async()=>({estado:'sin_solicitud'})}
  deps['@/lib/whop-oauth-server']={leerMiIdentidadWhopVerificada:async()=>null,whopOAuthDisponibleParaMi:async()=>false}
  deps['@/lib/reto-experience']={retoExperienciaNuevaPara:()=>false}
+ deps['@/lib/reto-affiliate-gate-server']={soyInscriptaRetoDiciembreValida:async()=>false,leerMiAfiliacionReto:async()=>({estado:'sin_acceso'})}
  const tree=await load('src/app/afiliadas/catalogo-personal/page.tsx',deps).default()
  return{tree,Mi,Muestra,Single,Native}
 }
