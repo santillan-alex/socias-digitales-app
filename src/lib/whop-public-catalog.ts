@@ -13,7 +13,17 @@ const FOTOS_CATALOGO=[
  {productId:'prod_aBT6k6SN3eUv0',variantId:'plan_p3IVuCCRLfNxb',path:'/catalogo/mujerblack/192877938255-mk-jet-set-marron-refinada.webp'},
  {productId:'prod_4wJZ6zC8BE7Kb',variantId:'plan_HJDEnjyiCyJSy',path:'/catalogo/mujerblack/400282769341-guess-rodney-refinada.webp'},
  {productId:'prod_JqRcf4sErA8At',variantId:'plan_ci0roLJszWBNb',path:'/catalogo/mujerblack/400278935755-tommy-jackie-bw-refinada.webp'},
- {productId:'prod_C0kIn8PxBwH0V',variantId:'plan_pY5yNeaZ54HoC',path:'/catalogo/mujerblack/400280314024-tommy-brielle-black-noir-refinada.webp'}
+ {productId:'prod_C0kIn8PxBwH0V',variantId:'plan_pY5yNeaZ54HoC',path:'/catalogo/mujerblack/400280314024-tommy-brielle-black-noir-refinada.webp'},
+ {productId:'prod_jsrz5U2sCxbsn',variantId:'plan_CBKXmC8t3G5Do',path:'/catalogo/mujerblack/810131235635-discovery-fuente.webp'},
+ {productId:'prod_qK1hcfpZDU2p4',variantId:'plan_HvbQBQkllklHe',path:'/catalogo/mujerblack/810131231125-hydrating-fuente.webp'},
+ {productId:'prod_T88bIDCtOEQZ9',variantId:'plan_QBFQwUwHSoky8',path:'/catalogo/mujerblack/810131231224-mascara-fuente.webp'},
+ {productId:'prod_LrwFsBmwE0u4o',variantId:'plan_aSseHNoYDEE1f',path:'/catalogo/mujerblack/810131234195-plumping-fuente.webp'},
+ {productId:'prod_dAUyfAZrTtZhd',variantId:'plan_ROTkGHb3PjJv7',path:'/catalogo/mujerblack/810131234188-ultimate-fuente.webp'},
+ {productId:'prod_4kRElOBgyluvN',variantId:'plan_8nUf9gCgRzPCl',path:'/catalogo/mujerblack/400285062586-brillo-fuente.webp'},
+ {productId:'prod_KCjOgdgFVUntx',variantId:'plan_BfuIQH8dY1ZeH',path:'/catalogo/mujerblack/400287345380-aceites-fuente.webp'},
+ {productId:'prod_zFGkHatNUwqab',variantId:'plan_iLUQlp1nNOgol',path:'/catalogo/mujerblack/400279010050-oris-fuente.webp'},
+ {productId:'prod_JmtWLhxkuke7k',variantId:'plan_2b2eX1UaXdzIk',path:'/catalogo/mujerblack/400278985779-chloe-fuente.webp'},
+ {productId:'prod_o60590xtnrkQr',variantId:'plan_iDBlGNGoryNLg',path:'/catalogo/mujerblack/400284140926-joss-fuente.webp'}
 ] as const
 export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
  const propia=FOTOS_CATALOGO.find(x=>x.productId===productId&&x.path===raw)
