@@ -1,7 +1,11 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import MobileNavigation from './MobileNavigation'
+import dynamic from 'next/dynamic'
+
+// Public entry points and catalogues do not need the member navigation chunk.
+// Keep SSR enabled for the actual member shell and its fallback routes.
+const MobileNavigation = dynamic(() => import('./MobileNavigation'))
 
 const PLATFORM_PATHS = [
   '/inicio', '/perfil', '/classroom', '/clases', '/lanzamiento', '/comunidad',

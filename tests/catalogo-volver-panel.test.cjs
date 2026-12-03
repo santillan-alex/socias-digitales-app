@@ -54,7 +54,7 @@ test('guests, anonymous accounts and failed auth checks remain in the public cat
 
 test('guest fallback accepts only exact valid public catalogue paths and never redirects to arbitrary destinations', async () => {
   const f = harness(visitor)
-  for (const raw of ['/catalogo', '/inicio', '/admin', '/catalogo/admin', '/catalogo/INVALID', '/catalogo/ab', '/catalogo/maria-ventas/', '/catalogo/maria-ventas?x=1', '/catalogo/maria-ventas#x', 'https://example.invalid/catalogo/maria', '//example.invalid', '/catalogo/../inicio', '/catalogo/maria%2Dventas']) {
+  for (const raw of ['/catalogo', '/catalogo-flor', '/inicio', '/admin', '/catalogo/admin', '/catalogo/INVALID', '/catalogo/ab', '/catalogo/maria-ventas/', '/catalogo/maria-ventas?x=1', '/catalogo/maria-ventas#x', 'https://example.invalid/catalogo/maria', '//example.invalid', '/catalogo/../inicio', '/catalogo/maria%2Dventas']) {
     await destination(f, request(raw), '/catalogo')
   }
   await destination(f, new Request('https://app.sociasdigitales.com/api/catalogo/volver-panel?desde=%2Fcatalogo%2Fmaria-ventas&desde=%2Fcatalogo%2Fotras-ventas'), '/catalogo')

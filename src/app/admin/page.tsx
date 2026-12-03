@@ -17,12 +17,16 @@ export default async function AdminPage() {
 
   const { data: perfil, error: errorPerfil } = await Promise.resolve(supabase
     .from('perfiles')
-    .select('rol')
+    .select('id,rol,estado')
     .eq('id', user.id)
     .single()).catch(() => ({ data: null, error: new Error('profile_read_failed') }))
 
   if (errorPerfil) return <AdminRecovery />
   if (perfil?.rol !== 'admin') redirect('/perfil')
+  // Same verified active administration gate as the private catalogue page.
+  // This only controls the shortcut; the destination authorizes again.
+  const catalogoInternoHabilitado = Boolean(!user.is_anonymous && user.email_confirmed_at && perfil.id === user.id && perfil.estado === 'activa')
+
 
   const hoy = new Date()
   const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString()
@@ -91,5 +95,5 @@ export default async function AdminPage() {
     email_confirmado: identidades?.get(alumna.id)?.email_confirmado ?? null,
     cuenta_encontrada: identidades?.get(alumna.id)?.cuenta_encontrada ?? null,
   }))
-  return <AdminDashboard rankingGeneral={<RankingGeneralFlor/>} alumnas={alumnasConCuenta} stats={{ ...stats, retencion }} errorDirectorio={errorDirectorio} />
+  return <AdminDashboard rankingGeneral={<RankingGeneralFlor/>} alumnas={alumnasConCuenta} stats={{ ...stats, retencion }} errorDirectorio={errorDirectorio} catalogoInternoHabilitado={catalogoInternoHabilitado} />
 }

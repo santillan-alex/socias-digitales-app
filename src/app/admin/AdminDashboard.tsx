@@ -59,6 +59,7 @@ interface Props {
   stats: Stats
   errorDirectorio?: boolean
   rankingGeneral?: React.ReactNode
+  catalogoInternoHabilitado?: boolean
 }
 
 function diasSinIngresar(ultimoAcceso: string | null, fechaReferencia: number) {
@@ -100,7 +101,7 @@ function EmailCuenta({ alumna, errorDirectorio }: { alumna: Alumna; errorDirecto
   </div>
 }
 
-export default function AdminDashboard({ alumnas: cuentas, stats, errorDirectorio = false, rankingGeneral }: Props) {
+export default function AdminDashboard({ alumnas: cuentas, stats, errorDirectorio = false, rankingGeneral, catalogoInternoHabilitado = false }: Props) {
   const alumnas = cuentas.filter(cuenta => cuenta.rol !== 'admin' && !esCuentaPrueba(cuenta.id))
   const router = useRouter()
   useEffect(() => {
@@ -210,7 +211,10 @@ export default function AdminDashboard({ alumnas: cuentas, stats, errorDirectori
         <main className="min-w-0 space-y-4 px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#294A38]">Vista general</p><h1 className="mt-2 font-serif text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">Panel de Flor</h1></div>
-            <a href="/admin/pedidos" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Consultar ventas y envíos Whop</a>
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+              {catalogoInternoHabilitado && <a href="/catalogo-flor" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full border border-[#294A38] bg-[#FFFDFA] px-5 py-3 text-center text-sm font-semibold text-[#294A38] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Ver catálogo interno <span aria-hidden="true">↗</span></a>}
+              <a href="/admin/pedidos" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Consultar ventas y envíos Whop</a>
+            </div>
           </div>
 
           <AdminWorkflowOverview retoHabilitado={stats.solicitudesRetoHabilitada}/>

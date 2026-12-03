@@ -26,14 +26,15 @@ test('one reviewed native identity produces the same literal code for two differ
  assert.equal(f.calls.some(c=>c.includes('cache')),false)
 })
 test('public cards cover the full authorized mirror beyond the old 60 limit without provider calls on render',async t=>{
- nativeEnv(t);const f=fixture({count:75}),ids=f.items.map(p=>p.productId)
+ nativeEnv(t);const f=fixture({count:139}),ids=f.items.map(p=>p.productId)
  assert.deepEqual(await f.module.checkoutPublicProducts(alias,[...ids,ids[0],'prod_unknown']),ids)
+ assert.equal(f.calls.filter(c=>c==='whop_catalogo_public_snapshot').length,1)
  assert.equal(f.calls.some(c=>c.startsWith('permission:')||c.startsWith('current:')),false)
 })
 test('missing approval, private/revoked catalog, wrong owner or disabled gate cannot produce a link',async t=>{
  nativeEnv(t)
  for(const option of [{pending:true},{private:true},{wrongOwner:true},{ownerDenied:true}]){
-  const f=fixture(option);assert.notEqual((await f.module.prepararCheckoutPersonal(alias,{productId:'prod_item0'})).status,200);assert.equal(f.calls.some(c=>c.startsWith('permission:')),false)
+  const f=fixture(option);assert.deepEqual(await f.module.checkoutPublicProducts(alias,['prod_item0']),[]);assert.notEqual((await f.module.prepararCheckoutPersonal(alias,{productId:'prod_item0'})).status,200);assert.equal(f.calls.some(c=>c.startsWith('permission:')),false)
  }
  process.env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_CATALOG_ENABLED='false'
  const f=fixture();assert.deepEqual(await f.module.checkoutPublicProducts(alias,['prod_item0']),[]);assert.equal((await f.module.prepararCheckoutPersonal(alias,{productId:'prod_item0'})).status,403)

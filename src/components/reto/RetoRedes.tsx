@@ -19,7 +19,7 @@ async function leerHistorias(signal:AbortSignal){
 }
 const archivoNombre=(periodo:StoryPeriod)=>'mi-reto-diciembre-'+(periodo==='semana'?'ultimos-7-dias':'diciembre')+'.png'
 
-export default function RetoRedes(){
+export default function RetoRedes({ancla=true}:{ancla?:boolean}={}){
  const [data,setData]=useState<HistoriasReto|null>(null),[loading,setLoading]=useState(true),[reload,setReload]=useState(0),[readError,setReadError]=useState('')
  const [periodo,setPeriodo]=useState<StoryPeriod>('diciembre'),[facturacion,setFacturacion]=useState(true),[comision,setComision]=useState(false)
  const [photo,setPhoto]=useState<Foto|null>(null),[photoBusy,setPhotoBusy]=useState(false),[photoError,setPhotoError]=useState('')
@@ -128,7 +128,7 @@ export default function RetoRedes(){
   try{await navigator.clipboard.writeText(caption?RETO_STORY_CAPTION:RETO_STORY_TAG);setStatus(caption?'Texto copiado.':'Etiqueta de Flor copiada.')}
   catch{setStatus('Seleccioná el texto para copiarlo manualmente.')}
  }
- return <section id="para-redes-reto" className={s.root} aria-labelledby={titleId}>
+ return <section id={ancla?'para-redes-reto':undefined} className={s.root} aria-labelledby={titleId}>
   <div className={s.header}><div><p className={s.eyebrow}>Tus resultados, tu historia</p><h3 id={titleId}>Para redes.</h3><p>Celebrá tus avances con una historia hecha a partir de tus ventas verificadas.</p></div><button type="button" className={s.ghost} disabled={loading} onClick={actualizar}>Actualizar resultados</button></div>
   {loading?<p role="status" className={s.loading}>Estamos comprobando tus resultados…</p>:readError?<p role="alert" className={s.notice}>{readError}</p>:historia&&visible&&<>
    {preview&&<p role="status" className={s.qa}>Vista de prueba · no suma al ranking · no se puede exportar</p>}

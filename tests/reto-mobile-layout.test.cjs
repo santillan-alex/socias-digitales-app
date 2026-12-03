@@ -34,7 +34,7 @@ test('narrow Reto dashboard fits actual monetary metrics and class controls at 3
 })
 
 test('sales refresh, ranking and manual controls are distinct without changing actual data rendering',()=>{
- assert.match(classroomCSS,/\.goals\+section\[aria-label="Mis ventas del Reto"\]\{margin-top:clamp\(24px,3vw,32px\)\}/)
+ assert.match(classroomCSS,/\.goals~section\[aria-label="Mis ventas del Reto"\]\{margin-top:clamp\(24px,3vw,32px\)\}/)
  assert.match(classroomCSS,/\.goals~section\[aria-label="Ranking del Reto"\]\{margin-top:clamp\(24px,3vw,32px\)\}/)
  const narrow=lastMobileBlock(ventasCSS,600)
  assert.match(narrow,/\.root\[aria-label="Mis ventas del Reto"\] \.heading>div\{min-width:0;overflow-wrap:anywhere\}/)
@@ -66,4 +66,18 @@ test('pending header reserves room for the profile control instead of overflowin
   assert.ok(row-logo-12>=114,'remaining profile-button space at '+w)
  }
  assert.match(pending,/Mi perfil<\/Link>/)
+})
+
+
+test('optional student prizes keep celebration decoration beside the status, never floated into headings or buttons',()=>{
+ const source=read('src/components/reto/RetoPremios.tsx')
+ const student=source.slice(source.indexOf('export default function RetoPremios()'),source.indexOf('export function RetoPremiosBadge'))
+ assert.match(student,/if\(unavailable\|\|\(!rows&&!error\)\|\|rows\?\.length===0\)return null/)
+ assert.match(student,/className="my-6 space-y-3" aria-label="Tus premios"/)
+ assert.match(student,/min-w-0 break-words rounded-2xl border p-4 sm:p-5/)
+ assert.match(student,/className="flex min-w-0 items-start justify-between gap-3"><p className="min-w-0 text-xs/)
+ assert.match(student,/className="shrink-0 text-3xl leading-none">🎉<\/span>\}<\/div>/)
+ assert.doesNotMatch(student,/float-right|overflow-hidden/)
+ assert.match(student,/disabled=\{busy\} onClick=\{\(\)=>accion\('read',p.meta\)\}>¡Gracias!/)
+ assert.match(source,/export const btn='inline-flex min-h-11/)
 })

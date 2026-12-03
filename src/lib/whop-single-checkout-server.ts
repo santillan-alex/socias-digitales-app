@@ -7,7 +7,7 @@ import {singleCodeEnabled,singleCodeOwnerEnabled,singleCodeGeneralEnabled} from 
 import {singleCodeDto,type BoundAffiliate} from './whop-single-affiliate'
 import {verificarAfiliacionWhop,diagnosticarPermisoProductoWhop} from './whop-single-affiliate-provider'
 import {WHOP_MIRROR_KEY,WHOP_MIRROR_MAX} from './whop-public-catalog'
-import {checkoutTuple,parseCheckoutBuy,personalNativeProductURL,type CheckoutTuple,type ProviderCheckout} from './whop-single-checkout'
+import {checkoutTuple,checkoutProductIds,parseCheckoutBuy,personalNativeProductURL,type CheckoutTuple,type ProviderCheckout} from './whop-single-checkout'
 import {checkoutKey,createProviderCheckout,retrieveProviderCheckout,verifyCurrentCheckoutProduct,diagnosticarProductoNativo} from './whop-single-checkout-provider'
 type DB=ReturnType<typeof createAdminClient>
 const cache='whop_single_checkout_cache',fields='cache_key,owner_id,seller_id,affiliate_id,whop_user_id,code,product_id,variant_id,state,checkout_id,purchase_url'
@@ -89,8 +89,8 @@ async function prepararEnlaceNativoPersonal(alias:string,productId:string):Promi
 /** Public cards are enabled only after general rollout; no provider calls on render. */
 export async function checkoutPublicProducts(alias:string,productIds:readonly string[]):Promise<string[]>{
  if(nativeSingleCatalogEnabled(alias)){
-  try{const db=createAdminClient();const [binding,r]=await Promise.all([bindingForAlias(db,alias),db.from('whop_catalogo_public_snapshot').select('key,revision,observed_at,items').eq('key',WHOP_MIRROR_KEY).maybeSingle()]);if(!binding||r.error)return [];return [...new Set(productIds)].slice(0,WHOP_MIRROR_MAX).filter(id=>!!checkoutTuple(r.data,id))}catch{return []}
+  try{const db=createAdminClient();const [binding,r]=await Promise.all([bindingForAlias(db,alias),db.from('whop_catalogo_public_snapshot').select('key,revision,observed_at,items').eq('key',WHOP_MIRROR_KEY).maybeSingle()]);if(!binding||r.error)return [];return checkoutProductIds(r.data,productIds,WHOP_MIRROR_MAX)}catch{return []}
  }
  if(process.env.SOCIAS_WHOP_CHECKOUT_CONFIG_VERIFIED_ROLLOUT!=='true'||!singleCodeGeneralEnabled()||!checkoutSingleEnabled(alias))return [];
- try{const db=createAdminClient();const [binding,r]=await Promise.all([bindingForAlias(db,alias),db.from('whop_catalogo_public_snapshot').select('key,revision,observed_at,items').eq('key',WHOP_MIRROR_KEY).maybeSingle()]);if(!binding||r.error)return [];return [...new Set(productIds)].slice(0,60).filter(id=>!!checkoutTuple(r.data,id))}catch{return []}
+ try{const db=createAdminClient();const [binding,r]=await Promise.all([bindingForAlias(db,alias),db.from('whop_catalogo_public_snapshot').select('key,revision,observed_at,items').eq('key',WHOP_MIRROR_KEY).maybeSingle()]);if(!binding||r.error)return [];return checkoutProductIds(r.data,productIds,60)}catch{return []}
 }
