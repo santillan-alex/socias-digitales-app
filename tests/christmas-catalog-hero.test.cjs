@@ -222,10 +222,10 @@ test('campaign artwork is removed from both public catalogues without modifying 
     assert.match(view, /<CatalogoNavidadHero(?:\s|\/)/, file)
     assert.doesNotMatch(view, /RetoDiciembreCover|reto-diciembre-portada-/)
   }
-  for (const file of ['src/app/login/page.tsx', 'src/app/inicio/RetoDashboardCard.tsx']) {
+  for (const file of ['src/app/login/LoginForm.tsx', 'src/app/inicio/RetoDashboardCard.tsx']) {
     assert.match(fs.readFileSync(path.join(root, file), 'utf8'), /<RetoDiciembreCover(?:\s|\/)/, file)
   }
-  assert.doesNotMatch(fs.readFileSync(path.join(root, 'src/app/catalogo/page.tsx'), 'utf8'), /reto-diciembre-portada-/)
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'src/app/catalogo-flor/page.tsx'), 'utf8'), /reto-diciembre-portada-/)
 })
 
 

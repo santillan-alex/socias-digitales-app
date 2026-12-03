@@ -45,9 +45,9 @@ export default function RetoPremios(){
  return <section className="my-6 space-y-3" aria-label="Tus premios">
  <h2 className="font-serif text-xl text-[#294A38]">Tus premios</h2>
  {(rows??[]).map(p=>p.enRevision?<article key={p.meta} className="rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-4 text-sm"><p className="font-semibold">Meta de {numero(p.meta)} puntos · En revisión</p><p className="mt-1 text-[#655B56]">Tu facturación verificada cambió. {p.entregado?'El registro de entrega se conserva.':'El premio se revisará cuando se confirme tu progreso.'}</p></article>:
- <article role={!p.leido?'status':undefined} key={p.meta} className={"relative overflow-hidden rounded-2xl border p-5 "+(!p.leido?'border-[#E8A9C1] bg-[#F4CAD8]':'border-[#D6E0D5] bg-[#F2F6F0]')}>
-  {!p.leido&&<span aria-hidden="true" className="float-right text-3xl">🎉</span>}
-  <p className="text-xs font-semibold uppercase tracking-wider text-[#294A38]">{p.entregado?'Premio entregado':'Objetivo cumplido'}</p>
+ <article role={!p.leido?'status':undefined} key={p.meta} className={"min-w-0 break-words rounded-2xl border p-4 sm:p-5 "+(!p.leido?'border-[#E8A9C1] bg-[#F4CAD8]':'border-[#D6E0D5] bg-[#F2F6F0]')}>
+  <div className="flex min-w-0 items-start justify-between gap-3"><p className="min-w-0 text-xs font-semibold uppercase tracking-wider text-[#294A38]">{p.entregado?'Premio entregado':'Objetivo cumplido'}</p>
+  {!p.leido&&<span aria-hidden="true" className="shrink-0 text-3xl leading-none">🎉</span>}</div>
   <h3 className="mt-2 text-lg font-semibold text-[#294A38]">{!p.leido?'¡Felicitaciones, lo lograste!':'¡Meta alcanzada!'}</h3>
   <p className="mt-2 text-sm text-[#294A38]">Llegaste a <strong className="[font-family:var(--font-poppins)]">{numero(p.meta)} puntos</strong> y ganaste: <strong>{RETO_PREMIOS[p.meta]}</strong>.</p>
   {!p.entregado&&<p className="mt-1 text-sm text-[#655B56]">Flor ya tiene tu logro registrado para coordinar el premio.</p>}

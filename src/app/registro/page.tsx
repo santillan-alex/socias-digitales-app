@@ -68,7 +68,7 @@ export default function RegistroPage() {
   return (
     <main className="min-h-screen bg-[#FAF7F3] text-[#171413] lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
       <section className="relative hidden min-h-screen flex-col justify-between overflow-hidden bg-[#F4CAD8] px-12 py-10 lg:flex xl:px-20">
-        <Image src="/academy-stacked-color.png" alt="Socias Digitales Academy" width={420} height={280} priority className="h-auto w-52 object-contain object-left" />
+        <Image src="/academy-stacked-color.png" alt="Socias Digitales Academy" width={720} height={480} sizes="(min-width: 1024px) 208px, 176px" priority className="h-auto w-52 object-contain object-left" />
         <div className="relative z-10 max-w-xl pb-10">
           <p className="mb-4 font-impact text-xs font-semibold uppercase tracking-[0.18em] text-[#294A38]">{esReto ? 'Desafío Socias: Reto Diciembre' : esDesafio ? 'Desafío Socias' : esFarmasi ? 'Socias Farmasi' : 'Socias Digitales'}</p>
           <h1 className="font-serif text-5xl leading-[1.04] tracking-[-0.04em] text-[#171413] xl:text-6xl">
@@ -83,7 +83,7 @@ export default function RegistroPage() {
       <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
         <div className="w-full max-w-[420px]">
           <div className="mb-9 text-center lg:hidden">
-            <Image src="/academy-stacked-color.png" alt="Socias Digitales Academy" width={280} height={180} priority className="mx-auto h-auto w-44 object-contain" />
+            <Image src="/academy-stacked-color.png" alt="Socias Digitales Academy" width={720} height={480} sizes="(min-width: 1024px) 208px, 176px" loading="eager" className="mx-auto h-auto w-44 object-contain" />
           </div>
 
           <div className="mb-8">

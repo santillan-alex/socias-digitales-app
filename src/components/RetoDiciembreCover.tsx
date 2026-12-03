@@ -4,11 +4,13 @@ import styles from './RetoDiciembreCover.module.css'
 type RetoDiciembreCoverProps = {
   className?: string
   priority?: boolean
+  sizes?: string
 }
 
 export default function RetoDiciembreCover({
   className,
   priority = false,
+  sizes = "(max-width: 639px) 100vw, (max-width: 1440px) 96vw, 1360px",
 }: RetoDiciembreCoverProps) {
   return (
     <picture className={[styles.cover, className].filter(Boolean).join(' ')}>
@@ -23,7 +25,7 @@ export default function RetoDiciembreCover({
         alt="Team Socias × The Revolution Argentina. Who’s next? Te estamos buscando a vos. Reto Diciembre."
         width={1600}
         height={750}
-        sizes="(max-width: 639px) 100vw, (max-width: 1440px) 96vw, 1360px"
+        sizes={sizes}
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
         className={styles.image}

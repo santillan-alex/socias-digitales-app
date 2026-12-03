@@ -49,8 +49,10 @@ async function leerClasesReto(aprendizaje:boolean):Promise<ClaseRetoPublica[]|nu
 // accepted in its explicit pilot. No new business/provider reads in this branch.
 async function aulaAnterior(usuariaId:string){
  const supabase=await createClient()
- const {data:clases,error}=await supabase.from('reto_diciembre_clases').select('id,titulo,descripcion,orden,activo').eq('activo',true).order('orden').order('id')
- const perfil=await supabase.from('perfiles').select('rol,tipo_usuario,estado,desafio_socias_habilitada,socias_farmaci_habilitada').eq('id',usuariaId).maybeSingle()
+ const [{data:clases,error},perfil]=await Promise.all([
+  supabase.from('reto_diciembre_clases').select('id,titulo,descripcion,orden,activo').eq('activo',true).order('orden').order('id'),
+  supabase.from('perfiles').select('rol,tipo_usuario,estado,desafio_socias_habilitada,socias_farmaci_habilitada').eq('id',usuariaId).maybeSingle(),
+ ])
  const mostrarUpgrade=!perfil.error&&Boolean(perfil.data)&&perfil.data?.tipo_usuario!=='socia'
  const afiliadas=perfil.data?await leerAccesoAfiliadas(supabase,usuariaId,perfil.data):{habilitada:false,error:true}
  const exclusivo=!perfil.error&&esPerfilBaseReto(perfil.data)&&!afiliadas.habilitada&&!afiliadas.error
@@ -73,24 +75,40 @@ export default async function RetoPage(){
  const supabase=await createClient()
  const perfil=await supabase.from('perfiles').select('id,rol,tipo_usuario,estado,desafio_socias_habilitada,socias_farmaci_habilitada').eq('id',usuariaId).maybeSingle()
  if(perfil.error||perfil.data?.id!==usuariaId||perfil.data.rol!=='alumna'||perfil.data.estado!=='activa')return <main className="p-6"><h1>Reto Diciembre</h1><p role="alert">No pudimos comprobar tu acceso. Volvé a intentar.</p></main>
+ const perfilVerificado=perfil.data
  const aprendizaje=retoAprendizajeHabilitado()
- const [clasesBase,afiliacion,muestra,comunidad]=await Promise.all([leerClasesReto(aprendizaje),leerMiAfiliacionReto(),leerMiMuestra(),autorizarComunidad()])
- const conectada=estado==='aprobada'&&afiliacion.estado==='verificada'
- const [progreso,negocio,ranking]=await Promise.all([
-  clasesBase&&aprendizaje?leerProgresoReto(clasesBase.filter(c=>estado==='aprobada'||c.tipo==='bienvenida').map(c=>c.id)):Promise.resolve({estado:'deshabilitado' as const,completadas:[]}),
-  conectada?leerMiNegocioReto():Promise.resolve({estado:'denegado' as const,negocio:negocioRetoDesconocido()}),
-  conectada?leerRankingNegocioReto():Promise.resolve({estado:'denegado' as const,filas:[]}),
+ // This profile was already verified above. Run only independent reads together;
+ // class progress still awaits the validated class IDs and financial reads still
+ // await a verified affiliation. All initial reads finish before the final gate.
+ const clasesYProgreso=async()=>{
+  const clasesBase=await leerClasesReto(aprendizaje)
+  const progreso=clasesBase&&aprendizaje?await leerProgresoReto(clasesBase.filter(c=>estado==='aprobada'||c.tipo==='bienvenida').map(c=>c.id)):{estado:'deshabilitado' as const,completadas:[]}
+  return {clasesBase,progreso}
+ }
+ const negocioYRanking=async()=>{
+  const afiliacion=await leerMiAfiliacionReto()
+  const conectada=estado==='aprobada'&&afiliacion.estado==='verificada'
+  const [negocio,ranking]=await Promise.all([
+   conectada?leerMiNegocioReto():Promise.resolve({estado:'denegado' as const,negocio:negocioRetoDesconocido()}),
+   conectada?leerRankingNegocioReto():Promise.resolve({estado:'denegado' as const,filas:[]}),
+  ])
+  return {negocio,ranking}
+ }
+ const leerAgenda=async()=>{
+  let agenda:Awaited<ReturnType<typeof leerAgendaParaPerfil>>|null=null,agendaError=false
+  if(process.env.SOCIAS_MODULE_ACCESS_ENABLED==='true'){
+   try{const {data:{user}}=await supabase.auth.getUser();if(user?.id===usuariaId)agenda=await leerAgendaParaPerfil(supabase,user,perfilVerificado)}
+   catch(e){unstable_rethrow(e);agendaError=true}
+  }
+  return {agenda,agendaError}
+ }
+ const [{clasesBase,progreso},{negocio,ranking},muestra,comunidad,afiliadas,{agenda,agendaError}]=await Promise.all([
+  clasesYProgreso(),negocioYRanking(),leerMiMuestra(),autorizarComunidad(),leerAccesoAfiliadas(supabase,usuariaId,perfilVerificado),leerAgenda(),
  ])
  const completadas=new Set(progreso.completadas),clases=clasesBase?.map(c=>({...c,...(progreso.estado==='lista'&&(estado==='aprobada'||c.tipo==='bienvenida')?{completada:completadas.has(c.id)}:{})}))??null
  const bienvenida=clases?.find(c=>c.tipo==='bienvenida')??null
  const mostrarUpgrade=!perfil.error && Boolean(perfil.data) && perfil.data?.tipo_usuario!=='socia'
- const afiliadas = perfil.data ? await leerAccesoAfiliadas(supabase,usuariaId,perfil.data) : {habilitada:false,error:true}
  const exclusivo = !perfil.error && esPerfilBaseReto(perfil.data) && !afiliadas.habilitada && !afiliadas.error
- let agenda:Awaited<ReturnType<typeof leerAgendaParaPerfil>>|null=null,agendaError=false
- if (perfil.data && process.env.SOCIAS_MODULE_ACCESS_ENABLED==='true') {
-   try { const {data:{user}}=await supabase.auth.getUser(); if(user?.id===usuariaId)agenda=await leerAgendaParaPerfil(supabase,user,perfil.data) }
-   catch(e){unstable_rethrow(e);agendaError=true}
- }
  const calendario=agendaError?<p role="alert" className="mt-5 text-sm">No pudimos comprobar tu calendario. Volvé a intentar.</p>:agenda?.habilitada?<AgendaSegmento hitos={agenda.hitos} error={false} desde={fechaAgendaServidor()}/>:null
  const [actual,afiliacionActual]=await Promise.all([estadoRetoDiciembre(),leerMiAfiliacionReto()])
  if((actual.estado!=='aprobada'&&actual.estado!=='pendiente')||actual.usuariaId!==usuariaId||!retoExperienciaNuevaPara(usuariaId)||actual.estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <SolicitarReto inicial={actual.estado}/>

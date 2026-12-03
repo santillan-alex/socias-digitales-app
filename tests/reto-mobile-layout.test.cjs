@@ -10,6 +10,14 @@ const ranking=read('src/components/reto/RetoRankingLive.tsx')
 const pending=read('src/app/reto-diciembre/RetoPendingDashboard.tsx')
 function lastMobileBlock(css,width){const start=css.lastIndexOf('@media(max-width:'+width+'px){');assert.ok(start>=0);let depth=0,begin=css.indexOf('{',start);for(let i=begin;i<css.length;i++){if(css[i]==='{')depth++;if(css[i]==='}'&&!--depth)return css.slice(begin+1,i)}throw Error('Unclosed media block')}
 
+function allMobileBlocks(css,width){
+ const marker='@media(max-width:'+width+'px){';let start=-1,parts=[]
+ while((start=css.indexOf(marker,start+1))>=0){
+  let depth=0,begin=css.indexOf('{',start)
+  for(let i=begin;i<css.length;i++){if(css[i]==='{')depth++;if(css[i]==='}'&&!--depth){parts.push(css.slice(begin+1,i));break}}
+ }
+ assert.ok(parts.length);return parts.join('\n')
+}
 test('narrow Reto dashboard fits actual monetary metrics and class controls at 320, 360, 390 and 430px',()=>{
  assert.match(classroom,/<div className=\{styles\.salesTotal\}>[\s\S]*?<div className=\{styles\.commissionTotal\}>[\s\S]*?<div className=\{styles\.pointsTotal\}>/)
  const money=lastMobileBlock(classroomCSS,480),classes=lastMobileBlock(classroomCSS,430)
@@ -28,14 +36,14 @@ test('narrow Reto dashboard fits actual monetary metrics and class controls at 3
  }
  assert.match(classroomCSS,/\.businessOverview p\{[^}]*overflow-wrap:anywhere/)
  assert.match(classroomCSS,/\.lessonAction :global\(button\)\{width:100%;min-height:44px/)
- assert.match(lastMobileBlock(classroomCSS,639),/\.lessonAction :global\(video\)\{display:block;width:100%;max-width:100%;height:auto\}/)
- assert.match(lastMobileBlock(classroomCSS,639),/\.onboardingPlayer\{aspect-ratio:auto;min-height:180px;align-content:center\}/)
+ assert.match(allMobileBlocks(classroomCSS,639),/\.lessonAction :global\(video\)\{display:block;width:100%;max-width:100%;height:auto\}/)
+ assert.match(allMobileBlocks(classroomCSS,639),/\.onboardingPlayer\{aspect-ratio:auto;min-height:180px;align-content:center\}/)
  assert.match(classroomCSS,/\.journeyStep>span:nth-child\(2\)\{min-width:0;overflow-wrap:anywhere\}/)
 })
 
 test('sales refresh, ranking and manual controls are distinct without changing actual data rendering',()=>{
- assert.match(classroomCSS,/\.goals\+section\[aria-label="Mis ventas del Reto"\]\{margin-top:clamp\(24px,3vw,32px\)\}/)
- assert.match(classroomCSS,/\.goals~section\[aria-label="Ranking del Reto"\]\{margin-top:clamp\(24px,3vw,32px\)\}/)
+ assert.match(classroomCSS,/\.goals~section\[aria-label="Mis ventas del Reto"\]\{margin-top:clamp\(24px,3vw,32px\)\}/)
+ assert.match(classroomCSS,/\.persistentRanking>section\[aria-label="Ranking del Reto"\]:not\(:first-child\)\{margin-top:clamp\(24px,3vw,32px\)\}/)
  const narrow=lastMobileBlock(ventasCSS,600)
  assert.match(narrow,/\.root\[aria-label="Mis ventas del Reto"\] \.heading>div\{min-width:0;overflow-wrap:anywhere\}/)
  assert.match(narrow,/\.root\[aria-label="Mis ventas del Reto"\] :is\(\.button,\.proof\)\{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center\}/)
@@ -66,4 +74,18 @@ test('pending header reserves room for the profile control instead of overflowin
   assert.ok(row-logo-12>=114,'remaining profile-button space at '+w)
  }
  assert.match(pending,/Mi perfil<\/Link>/)
+})
+
+
+test('optional student prizes keep celebration decoration beside the status, never floated into headings or buttons',()=>{
+ const source=read('src/components/reto/RetoPremios.tsx')
+ const student=source.slice(source.indexOf('export default function RetoPremios()'),source.indexOf('export function RetoPremiosBadge'))
+ assert.match(student,/if\(unavailable\|\|\(!rows&&!error\)\|\|rows\?\.length===0\)return null/)
+ assert.match(student,/className="my-6 space-y-3" aria-label="Tus premios"/)
+ assert.match(student,/min-w-0 break-words rounded-2xl border p-4 sm:p-5/)
+ assert.match(student,/className="flex min-w-0 items-start justify-between gap-3"><p className="min-w-0 text-xs/)
+ assert.match(student,/className="shrink-0 text-3xl leading-none">🎉<\/span>\}<\/div>/)
+ assert.doesNotMatch(student,/float-right|overflow-hidden/)
+ assert.match(student,/disabled=\{busy\} onClick=\{\(\)=>accion\('read',p.meta\)\}>¡Gracias!/)
+ assert.match(source,/export const btn='inline-flex min-h-11/)
 })

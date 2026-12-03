@@ -10,9 +10,10 @@ const experience=load('src/lib/reto-experience.ts',{'server-only':{}}),rollout={
 function pageFixture(opts={}){
  let states=0,affiliations=0,serviceReads=0,legacyReads=0,businessReads=0,progressReads=0,requestedIds
  const state=()=>({estado:opts.state??(opts.revoked&&states>1?'revocada':'aprobada'),usuariaId:owner})
- const session={auth:{getUser:async()=>({data:{user:{id:owner}},error:null})},from(table){if(table==='reto_diciembre_clases'){legacyReads++;let columns=[];const q={select(fields){columns=fields.split(',');assert.doesNotMatch(fields,/tipo|video_key/);return q},eq(){return q},order(){return q},then(resolve){return resolve({data:(opts.classes??classes).map(c=>Object.fromEntries(columns.map(k=>[k,c[k]]))),error:opts.classError?{}:null})}};return q}assert.equal(table,'perfiles');const q={select(){return q},eq(_k,v){assert.equal(v,owner);return q},async maybeSingle(){return {data:{id:opts.foreignProfile?other:owner,rol:'alumna',tipo_usuario:'gratuito',estado:'activa',socias_farmaci_habilitada:false},error:null}}};return q}}
- const service={from(table){assert.equal(table,'reto_diciembre_clases');serviceReads++;const q={select(fields){assert.doesNotMatch(fields,/video_key/);return q},eq(){return q},order(){return q},async limit(){const data=opts.classes??classes;return {data,error:opts.classError?{}:null,count:opts.partial?data.length+1:data.length}}};return q}}
- const deps={'@/lib/reto-experience':{retoExperienciaNuevaPara:id=>experience.retoExperienciaNuevaPara(id,opts.rollout??rollout)},'./LegacyRetoClassroom':{default:'LegacyAula'},'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url})},unstable_rethrow:()=>{}},'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>{states++;return state()},retoAprendizajeHabilitado:()=>opts.learning!==false},'@/lib/supabase/server':{createClient:async()=>session},'@/lib/supabase/admin':{createAdminClient:()=>service},'@/lib/class-management':{esUuid:uuid},'@/lib/reto-diciembre-segment':{esPerfilBaseReto:()=>true},'@/lib/affiliate-access-server':{leerAccesoAfiliadas:async()=>({habilitada:false,error:false})},'@/lib/farmasi-registration':{DESTINO_INGRESO_RETO_DICIEMBRE:'/login?reto'},'../registro/reto-diciembre/SolicitarReto':{default:'Solicitud'},'./RetoClassroom':{default:'Aula'},'./RetoPendingDashboard':{default:'Pendiente'},'@/lib/agenda-access-server':{leerAgendaParaPerfil:async()=>({habilitada:false,hitos:[]})},'@/components/AgendaSegmento':{default:'Agenda'},'@/lib/reto-encuesta-access':{encuestaRetoPara:id=>opts.newSurvey===true&&experience.retoExperienciaNuevaPara(id,opts.rollout??rollout)},'@/lib/reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>opts.inscripta===true,leerMiAfiliacionReto:async()=>{affiliations++;return {estado:opts.affiliation??(opts.withdrawn&&affiliations>1?'pendiente':'verificada')}}},'@/lib/reto-learning-server':{leerProgresoReto:async ids=>{progressReads++;requestedIds=ids;return {estado:opts.progressError?'error':'lista',completadas:opts.progressError?[]:[welcomeId]}}},'@/lib/reto-business-server':{leerMiNegocioReto:async()=>{businessReads++;return {estado:'listo',negocio:{facturacionUSD:100,comisionUSD:null,puntos:100}}},leerRankingNegocioReto:async()=>({estado:'listo',filas:[{nombre:'Ana',puntos:100,posicion:1,esMiCuenta:true}]})},'@/lib/reto-business':{negocioRetoDesconocido:unknown},'@/lib/catalogo-personal-server':{leerMiMuestra:async()=>({elegible:true,muestra:{publica:!opts.noConsent,alias:'ana'}})},'@/lib/catalogo-personal':{aliasCatalogoPersonal:x=>x==='ana'},'@/lib/community-server':{autorizarComunidad:async()=>opts.community?{userId:owner,admin:false}:{error:{status:403}}},'@/components/reto/RetoVentasCliente':{default:'Ventas'},'@/components/reto/RetoRanking':{default:'Ranking'},'@/components/reto/RetoPremios':{default:'Premios'},'./RetoVideo':{default:'Video'}}
+ const wait=async label=>{if(opts.wait)await opts.wait(label)}
+ const session={auth:{getUser:async()=>({data:{user:{id:owner}},error:null})},from(table){if(table==='reto_diciembre_clases'){legacyReads++;let columns=[];const q={select(fields){columns=fields.split(',');assert.doesNotMatch(fields,/tipo|video_key/);return q},eq(){return q},order(){return q},then(resolve){return wait('legacy-classes').then(()=>resolve({data:(opts.classes??classes).map(c=>Object.fromEntries(columns.map(k=>[k,c[k]]))),error:opts.classError?{}:null}))}};return q}assert.equal(table,'perfiles');const q={select(){return q},eq(_k,v){assert.equal(v,owner);return q},async maybeSingle(){await wait('profile');return {data:{id:opts.foreignProfile?other:owner,rol:'alumna',tipo_usuario:'gratuito',estado:'activa',socias_farmaci_habilitada:false},error:null}}};return q}}
+ const service={from(table){assert.equal(table,'reto_diciembre_clases');serviceReads++;const q={select(fields){assert.doesNotMatch(fields,/video_key/);return q},eq(){return q},order(){return q},async limit(){await wait('classes');const data=opts.classes??classes;return {data,error:opts.classError?{}:null,count:opts.partial?data.length+1:data.length}}};return q}}
+ const deps={'@/lib/reto-experience':{retoExperienciaNuevaPara:id=>experience.retoExperienciaNuevaPara(id,opts.rollout??rollout)},'./LegacyRetoClassroom':{default:'LegacyAula'},'next/navigation':{redirect:url=>{throw Object.assign(Error('redirect'),{url})},unstable_rethrow:()=>{}},'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>{states++;await wait('state-'+states);return state()},retoAprendizajeHabilitado:()=>opts.learning!==false},'@/lib/supabase/server':{createClient:async()=>session},'@/lib/supabase/admin':{createAdminClient:()=>service},'@/lib/class-management':{esUuid:uuid},'@/lib/reto-diciembre-segment':{esPerfilBaseReto:()=>true},'@/lib/affiliate-access-server':{leerAccesoAfiliadas:async()=>{await wait('module');return {habilitada:false,error:false}}},'@/lib/farmasi-registration':{DESTINO_INGRESO_RETO_DICIEMBRE:'/login?reto'},'../registro/reto-diciembre/SolicitarReto':{default:'Solicitud'},'./RetoClassroom':{default:'Aula'},'./RetoPendingDashboard':{default:'Pendiente'},'@/lib/agenda-access-server':{leerAgendaParaPerfil:async()=>{await wait('agenda');return {habilitada:false,hitos:[]}}},'@/components/AgendaSegmento':{default:'Agenda'},'@/lib/reto-encuesta-access':{encuestaRetoPara:id=>opts.newSurvey===true&&experience.retoExperienciaNuevaPara(id,opts.rollout??rollout)},'@/lib/reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>opts.inscripta===true,leerMiAfiliacionReto:async()=>{affiliations++;await wait('affiliation-'+affiliations);return {estado:opts.affiliation??(opts.withdrawn&&affiliations>1?'pendiente':'verificada')}}},'@/lib/reto-learning-server':{leerProgresoReto:async ids=>{progressReads++;requestedIds=ids;await wait('progress');return {estado:opts.progressError?'error':'lista',completadas:opts.progressError?[]:[welcomeId]}}},'@/lib/reto-business-server':{leerMiNegocioReto:async()=>{businessReads++;await wait('business');return {estado:'listo',negocio:{facturacionUSD:100,comisionUSD:null,puntos:100}}},leerRankingNegocioReto:async()=>{await wait('ranking');return {estado:'listo',filas:[{nombre:'Ana',puntos:100,posicion:1,esMiCuenta:true}]}}},'@/lib/reto-business':{negocioRetoDesconocido:unknown},'@/lib/catalogo-personal-server':{leerMiMuestra:async()=>{await wait('sample');return {elegible:true,muestra:{publica:!opts.noConsent,alias:'ana'}}}},'@/lib/catalogo-personal':{aliasCatalogoPersonal:x=>x==='ana'},'@/lib/community-server':{autorizarComunidad:async()=>{await wait('community');return opts.community?{userId:owner,admin:false}:{error:{status:403}}}},'@/components/reto/RetoVentasCliente':{default:'Ventas'},'@/components/reto/RetoRanking':{default:'Ranking'},'@/components/reto/RetoPremios':{default:'Premios'},'./RetoVideo':{default:'Video'}}
  const m=load('src/app/reto-diciembre/page.tsx',deps)
  return {m,get serviceReads(){return serviceReads},get businessReads(){return businessReads},get progressReads(){return progressReads},get requestedIds(){return requestedIds},get affiliations(){return affiliations},get legacyReads(){return legacyReads}}
 }
@@ -131,4 +132,43 @@ test('legacy class playback remains independent of Whop while the pilot retains 
  }
  const pilot=videoFixture({rollout:{...rollout,SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID:owner},affiliation:'pendiente'});assert.equal((await pilot.m.GET(videoRequest(),context)).status,403);assert.equal(pilot.signs,0)
  const changed=videoFixture({experienceChanged:true});assert.equal((await changed.m.GET(videoRequest(),context)).status,403);assert.equal(changed.signs,0)
+})
+
+
+function independentReads(holds){
+ const events=[],pending=new Map(holds.map(name=>{let release;const promise=new Promise(r=>{release=r});return[name,{promise,release}]}))
+ return {events,wait:async name=>{events.push(name);await pending.get(name)?.promise},release:name=>pending.get(name)?.release(),releaseAll:()=>{for(const p of pending.values())p.release()}}
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve))
+test('verified profile starts independent reads without delaying progress and financial branches or the final identity recheck',async()=>{
+ const old=process.env.SOCIAS_MODULE_ACCESS_ENABLED;process.env.SOCIAS_MODULE_ACCESS_ENABLED='true'
+ const held=independentReads(['profile','classes','affiliation-1','sample','community','module','agenda','progress','business','ranking'])
+ const f=pageFixture({wait:held.wait,withdrawn:true}),response=f.m.default()
+ try{
+  await tick()
+  assert.deepEqual(held.events,['state-1','profile'])
+  held.release('profile');await tick()
+  for(const event of ['classes','affiliation-1','sample','community','module','agenda'])assert.ok(held.events.includes(event),event)
+  assert.equal(f.progressReads,0);assert.equal(f.businessReads,0)
+  assert.equal(held.events.includes('state-2'),false)
+  held.release('classes');await tick()
+  assert.equal(f.progressReads,1);assert.equal(f.businessReads,0)
+  assert.deepEqual(f.requestedIds,[welcomeId,classId])
+  held.release('affiliation-1');await tick()
+  assert.equal(f.businessReads,1);assert.ok(held.events.includes('ranking'))
+  assert.equal(held.events.includes('state-2'),false)
+  held.release('progress');held.release('business');held.release('ranking');await tick()
+  assert.equal(held.events.includes('state-2'),false,'other independent reads remain pending')
+  held.releaseAll();const p=(await response).props
+  assert.ok(held.events.includes('state-2'));assert.ok(held.events.includes('affiliation-2'))
+  assert.equal(p.onboarding.estado,'pendiente');assert.equal(p.ranking,undefined);assert.deepEqual(p.negocio,unknown())
+ }finally{held.releaseAll();await response.catch(()=>{});if(old===undefined)delete process.env.SOCIAS_MODULE_ACCESS_ENABLED;else process.env.SOCIAS_MODULE_ACCESS_ENABLED=old}
+})
+test('legacy classroom class and profile reads overlap and never access the new commercial path',async()=>{
+ const held=independentReads(['legacy-classes','profile']),f=pageFixture({wait:held.wait,rollout:{}}),response=f.m.default()
+ try{
+  await tick();assert.ok(held.events.includes('legacy-classes'));assert.ok(held.events.includes('profile'))
+  assert.equal(f.businessReads,0);assert.equal(f.affiliations,0)
+  held.releaseAll();assert.equal((await response).type,'LegacyAula')
+ }finally{held.releaseAll();await response.catch(()=>{})}
 })

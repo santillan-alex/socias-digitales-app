@@ -5,12 +5,12 @@ function load(file, deps = {}) { const mod = { exports: {} }; new Function('requ
 const Recovery = load('src/app/admin/AdminRecovery.tsx').default
 const solicitudRules = load('src/lib/admin-solicitudes.ts'), accounts=load('src/lib/test-accounts.ts')
 function Dashboard() { return null }
-function fixture({ user = { id: 'actor' }, role = 'admin', roleError = null, roleThrows = false, failure = null, throws = false, nullData = false, empty = false, farmasiPendiente = false, farmasiError = false, retoPendientes = 0, retoError = false, includeQA = false } = {}) {
+function fixture({ user = { id: 'actor' }, role = 'admin', profileId = 'actor', profileState = 'activa', roleError = null, roleThrows = false, failure = null, throws = false, nullData = false, empty = false, farmasiPendiente = false, farmasiError = false, retoPendientes = 0, retoError = false, includeQA = false } = {}) {
   const calls = [], requestCalls = [], filters=[]
   const supabase = { auth: { getUser: async () => ({ data: { user } }) }, from: table => {
     let monthly = false
     const q = { select: () => q, eq: () => q, not: (...args) => {filters.push([table,'not',...args]);return q}, order: () => q, or: (...args) => {filters.push([table,'or',...args]);return q}, gte: () => { monthly = true; return q },
-      single: async () => { if (roleThrows) throw new TypeError('network'); return { data: { rol: role }, error: roleError } },
+      single: async () => { if (roleThrows) throw new TypeError('network'); return { data: { id: profileId, rol: role, estado: profileState }, error: roleError } },
       then: (resolve, reject) => {
         const key = table === 'pagos' ? monthly ? 'pagosMes' : 'pagosHistoricos' : table
         calls.push(key)
@@ -85,4 +85,12 @@ test('dashboard real profile, payment and affiliate counts exclude all three exa
  assert.equal(out.props.stats.solicitudesRetoPendientes,2);assert.equal(out.props.stats.solicitudesFarmasiPendientes,1);assert.equal(out.props.stats.solicitudesTotal,3)
  assert.ok(f.filters.some(x=>x[0]==='perfiles'&&x[1]==='not'&&x[4]===accounts.FILTRO_CUENTAS_PRUEBA))
  assert.ok(f.filters.some(x=>x[0]==='pagos'&&x[1]==='or'&&x[2].includes(accounts.CUENTAS_PRUEBA_IDS[2])))
+})
+
+test('the internal catalogue shortcut is only offered to the matching confirmed active administrator', async () => {
+  const verified = { id: 'actor', email_confirmed_at: '2026-12-03T00:00:00Z' }
+  assert.equal((await fixture({ user: verified }).Page()).props.catalogoInternoHabilitado, true)
+  for (const options of [{ user: { id:'actor' } }, { user: { ...verified, is_anonymous:true } }, { user: verified, profileId:'otra' }, { user: verified, profileState:'pausada' }]) {
+    assert.equal((await fixture(options).Page()).props.catalogoInternoHabilitado, false)
+  }
 })

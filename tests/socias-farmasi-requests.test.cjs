@@ -92,7 +92,7 @@ test('continuación Farmasi usa el POST existente, abre aula solo para aprobadas
 
 test('confirmación y login genérico no registran solicitudes; GET de inscripción solo lee', () => {
   const confirm = src('src/app/confirmar/page.tsx')
-  const login = src('src/app/login/page.tsx')
+  const login = src('src/app/login/LoginForm.tsx')
   const page = src('src/app/registro/farmasi/page.tsx')
   assert.match(confirm, /flujo === FLUJO_FARMASI \? await continuarAutenticacionFarmasi\(\) : destinoConfirmacion\(flujo\)/)
   assert.ok(confirm.indexOf('if (error)') < confirm.indexOf('await continuarAutenticacionFarmasi()'))
