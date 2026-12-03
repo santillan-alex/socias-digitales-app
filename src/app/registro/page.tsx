@@ -75,7 +75,7 @@ export default function RegistroPage() {
             Un paso a la vez. <span className="text-[#294A38]">A tu manera.</span>
           </h1>
           <p className="mt-5 max-w-md text-base leading-7 text-[#51443F]">
-            {esReto ? 'Registrate al Reto Diciembre y seguí los pasos de inscripción.' : esDesafio ? 'Registrate para participar del Desafío Socias.' : esSocias ? 'Creá tu cuenta para que Flor pueda habilitar tu plan Socias.' : esFarmasi ? 'Creá tu cuenta para solicitar acceso a Socias Farmasi.' : 'Creá tu cuenta gratuita y recibí la bienvenida.'}
+            {esReto ? 'Sumate gratis al Reto Diciembre.' : esDesafio ? 'Registrate para participar del Desafío Socias.' : esSocias ? 'Creá tu cuenta para que Flor pueda habilitar tu plan Socias.' : esFarmasi ? 'Creá tu cuenta para solicitar acceso a Socias Farmasi.' : 'Creá tu cuenta gratuita y recibí la bienvenida.'}
           </p>
         </div>
       </section>
@@ -89,7 +89,7 @@ export default function RegistroPage() {
           <div className="mb-8">
             <p className="mb-3 font-impact text-xs font-semibold uppercase tracking-[0.16em] text-[#294A38]">{esReto ? 'Desafío Socias: Reto Diciembre' : esDesafio ? 'Desafío Socias' : esSocias ? 'Plan Socias' : esFarmasi ? 'Socias Farmasi' : 'Acceso gratuito'}</p>
             <h2 className="font-serif text-4xl leading-tight tracking-[-0.035em] text-[#171413]">Crear <span className="italic text-[#294A38]">cuenta.</span></h2>
-            <p className="mt-3 text-sm leading-6 text-[#655B56]">{esReto ? 'Inscribite al Reto Diciembre, confirmá tu correo y completá los pasos de inscripción desde la plataforma.' : esSocias ? 'Completá tus datos. El plan Socias se activa cuando Flor lo habilita; registrarte no realiza una compra.' : esFarmasi ? 'Creá tu cuenta de Socias Farmasi. Confirmá tu email y Flor podrá aceptar tu solicitud.' : 'Completá tus datos para registrarte.'}</p>
+            <p className="mt-3 text-sm leading-6 text-[#655B56]">{esReto ? 'Reto gratuito. Confirmá tu correo y completá la encuesta para entrar directamente a la bienvenida de Flor.' : esSocias ? 'Completá tus datos. El plan Socias se activa cuando Flor lo habilita; registrarte no realiza una compra.' : esFarmasi ? 'Creá tu cuenta de Socias Farmasi. Confirmá tu email y Flor podrá aceptar tu solicitud.' : 'Completá tus datos para registrarte.'}</p>
           </div>
 
           <form onSubmit={handleRegistro} className="space-y-4">

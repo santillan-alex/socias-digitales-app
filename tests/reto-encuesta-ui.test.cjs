@@ -43,6 +43,16 @@ test('forged completion or wrong owner never redirects the survey into the platf
   all(ui.render()).find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await settle();assert.deepEqual(assigned,[]);assert.ok(control(ui.render(),'Actualizar y comprobar'))
  }
 })
+test('the last confirmed survey answer enters the Reto directly, without requesting membership or waiting for Flor',async()=>{
+ const previo={nombre:'Ana Ejemplo',whatsapp:'+549111111111',fecha_nacimiento:null,ocupacion:'Estudiante',es_mama:null,ingresos_actuales:null,pais:'Argentina',provincia:'Córdoba'}
+ const initial=saved({respuestas:previo,respondidas:Object.keys(previo),omitidas:['fecha_nacimiento','es_mama','ingresos_actuales'],revision:8})
+ const respuestas={...previo,avatar_url:null},final=saved({respuestas,respondidas:Object.keys(respuestas),omitidas:[...initial.omitidas,'avatar_url'],revision:9,completadoAt:date})
+ for(const [verified,destination]of [[true,'/reto-diciembre'],[false,'/registro/reto-diciembre']]){
+  const assigned=[],calls=[],ui=form({fetch:async(path,request)=>{calls.push([path,JSON.parse(request.body)]);return{ok:true,json:async()=>({respuesta:final,completa:true,siguiente:null,inscripcionConfirmada:verified})}},window:{location:{assign:p=>assigned.push(p)}}},initial)
+  const tree=ui.render();assert.ok(control(tree,'Usar mi inicial como foto'));control(tree,'Usar mi inicial como foto').props.onClick();await settle()
+  assert.deepEqual(assigned,[destination]);assert.deepEqual(calls,[['/api/reto-diciembre/encuesta',{versionId:vid,expected:8,preguntaId:'avatar_url',valor:null,omitir:true}]])
+ }
+})
 test('the required form has mobile-sized controls and no complete-later escape',()=>{
  const tree=form().render(),input=all(tree).find(n=>n.type==='input')
  assert.match(input.props.className,/text-base/);assert.match(control(tree,'Continuar').props.className,/min-h-12/)

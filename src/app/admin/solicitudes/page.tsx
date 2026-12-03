@@ -14,5 +14,6 @@ export default async function SolicitudesPage({ searchParams }: { searchParams: 
   const filtro = filtroSolicitud(params.tipo)
   const pagina = filtro === 'todas' ? 1 : paginaSolicitud(params.pagina)
   const grupos = await leerPreparacionSolicitudes(auth, await leerSolicitudesUnificadas(auth, filtro, pagina))
+  if(filtro==='reto-diciembre'&&grupos['reto-diciembre'].estado==='inscripcion_libre')redirect('/admin/reto-diciembre#inscripciones')
   return <BandejaSolicitudes grupos={grupos} filtro={filtro} pagina={pagina}/>
 }

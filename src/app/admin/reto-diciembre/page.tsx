@@ -5,6 +5,7 @@ import {createAdminClient} from '@/lib/supabase/admin'
 import {encuestaRetoHabilitada,encuestaRetoPara,leerCompletitudEncuestaReto} from '@/lib/reto-encuesta-access'
 import RetoAdmin from './RetoAdmin'
 import {esCuentaPrueba} from '@/lib/test-accounts'
+import {inscripcionGratuitaRetoGeneral} from '@/lib/reto-experience'
 type ClaseAdmin={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;video_key:string|null;tipo?:'bienvenida'|'clase'}
 function claseAdmin(value:unknown,tipada:boolean):value is ClaseAdmin{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
@@ -79,5 +80,5 @@ export default async function AdminReto(){
   }))
   filas.push(...lote)
  }
- return <RetoAdmin miembros={filas} encuestaRetoActiva={encuestaRetoHabilitada()} aprendizajeHabilitado={aprendizaje} clases={clasesRaw.map(c=>({id:c.id,titulo:c.titulo,descripcion:c.descripcion,orden:c.orden,activo:c.activo,...(aprendizaje?{tipo:c.tipo}:{}),tieneVideo:claveVideoReto(c.id,c.video_key)}))}/>
+ return <RetoAdmin miembros={filas} inscripcionLibre={inscripcionGratuitaRetoGeneral()} encuestaRetoActiva={encuestaRetoHabilitada()} aprendizajeHabilitado={aprendizaje} clases={clasesRaw.map(c=>({id:c.id,titulo:c.titulo,descripcion:c.descripcion,orden:c.orden,activo:c.activo,...(aprendizaje?{tipo:c.tipo}:{}),tieneVideo:claveVideoReto(c.id,c.video_key)}))}/>
 }

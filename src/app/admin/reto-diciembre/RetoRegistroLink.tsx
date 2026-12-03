@@ -11,7 +11,7 @@ export default function RetoRegistroLink({mostrarGestion=false}:{mostrarGestion?
  }
  return <section aria-label="Invitación al Reto Diciembre" className="mt-4 min-w-0 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-4 sm:p-5">
   <h2 className="font-serif text-xl text-[#211C19]">Socias Reto Diciembre</h2>
-  <p className="mt-2 text-sm leading-6 text-[#655B56]">Compartí este enlace para que se registren o ingresen con su cuenta. Deben confirmar el correo y completar los pasos de inscripción al Reto.</p>
+  <p className="mt-2 text-sm leading-6 text-[#655B56]">Compartí este enlace para que se registren o ingresen con su cuenta. Deben confirmar el correo y completar los pasos de inscripción. El Reto es gratuito y no requiere aprobación de ingreso; la afiliación a Whop se gestiona por separado.</p>
   <label className="mt-3 block min-w-0 text-sm font-medium">Enlace de inscripción<input readOnly value={url} onFocus={e=>e.currentTarget.select()} className="mt-2 min-h-11 w-full min-w-0 rounded-xl border border-[#E7DDD5] bg-white px-3 py-3 text-base text-[#294A38] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]"/></label>
   <div className="mt-3 flex flex-wrap gap-2">
    <button type="button" onClick={()=>void copiar()} className="inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Copiar enlace</button>

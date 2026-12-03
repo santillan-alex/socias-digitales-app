@@ -15,6 +15,7 @@ function fixture(options={}){
   const q={select(fields,opts){calls.push(['select',table,fields,opts]);return q},eq(key,value){filters[key]=value;return q},not(key,op,value){calls.push(['exclude',table,key,op,value]);return q},order(){return q},limit(){return q},range(){atRange=true;return Promise.resolve({data:options.rows??[],error:options.adminReadError?{}:null})},
    maybeSingle:async()=>{
     if(table==='perfiles')return{data:{id:user?.id??owner,rol:options.admin?'admin':'alumna',estado:options.inactive?'pausada':'activa',nombre:'Nombre Del Registro',pais:'VALOR GENERAL ANTERIOR'},error:null}
+    if(table==='reto_diciembre_membresias')return{data:options.memberMissing?null:{usuaria_id:options.foreignMember?id(99):user.id,estado:options.revoked?'revocada':'pendiente'},error:options.memberError?{}:null}
     if(table==='reto_encuesta_respuestas')return{data:options.responseError?null:stored,error:options.responseError?{}:null}
     if(table==='reto_encuesta_versiones')return{data:versions.find(v=>(!filters.id||v.id===filters.id)&&(!filters.estado||v.estado===filters.estado)&&(!filters.activa||v.activa)),error:null}
     throw Error('Unexpected table '+table)
@@ -70,7 +71,8 @@ test('a complete response must cover every visible required answer and every exp
  const respuestas={nombre:'Ana Ejemplo',whatsapp:'+549111111111',fecha_nacimiento:null,ocupacion:'Estudiante',es_mama:null,ingresos_actuales:null,pais:'Argentina',provincia:'Córdoba'}
  const s=fixture({actual:rawResponse({respuestas,respondidas:Object.keys(respuestas),omitidas:['fecha_nacimiento','es_mama','ingresos_actuales']})})
  const r=await s.guardarMiEncuestaReto({versionId:vid,expected:1,preguntaId:'avatar_url',valor:null,omitir:true})
- assert.equal(r.status,200);assert.equal(r.completa,true);assert.equal(r.siguiente,null);assert.equal(r.respuesta.completadoAt,date)
+ assert.equal(r.status,200);assert.equal(r.completa,true);assert.equal(r.siguiente,null);assert.equal(r.respuesta.completadoAt,date);assert.equal(r.inscripcionConfirmada,true);assert.ok(s.calls.some(c=>c[1]==='reto_diciembre_membresias'))
+ for(const flag of ['memberMissing','foreignMember','revoked','memberError']){const f=fixture({[flag]:true,actual:rawResponse({respuestas,respondidas:Object.keys(respuestas),omitidas:['fecha_nacimiento','es_mama','ingresos_actuales']})}),saved=await f.guardarMiEncuestaReto({versionId:vid,expected:1,preguntaId:'avatar_url',valor:null,omitir:true});assert.equal(saved.status,200);assert.equal(saved.inscripcionConfirmada,false,flag)}
  assert.ok(!s.calls.some(c=>c[1]==='bienvenida_perfiles'))
 })
 test('ambiguous writes, lost revision and malformed stored state never become success',async()=>{

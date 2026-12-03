@@ -10,6 +10,12 @@ test('card: nueva solicitud solo con enlace explícito sin prefetch; pendiente y
  const pendiente=render('pendiente');assert.match(pendiente,/Solicitud enviada/);assert.match(pendiente,/href="\/reto-diciembre"/);assert.doesNotMatch(pendiente,/registro\/reto-diciembre/)
  const aprobada=render('aprobada');assert.match(aprobada,/Entrar al Reto/);assert.match(aprobada,/href="\/reto-diciembre"/)
 })
+test('free Reto entrance distinguishes a confirmed inscription from incomplete data; no manual entry approval',()=>{
+ const markup=(estado,inscripcionConfirmada)=>renderToStaticMarkup(React.createElement(Card,{cuentaElegible:true,inscripcionLibre:true,inscripcionConfirmada,resultado:{data:estado?{estado}:null,error:null}}))
+ const fresh=markup(null,false);assert.match(fresh,/Inscribirme gratis/);assert.match(fresh,/href="\/registro\/reto-diciembre"/)
+ const confirmed=markup('pendiente',true);assert.match(confirmed,/Inscripción confirmada/);assert.match(confirmed,/Entrar al Reto/);assert.doesNotMatch(confirmed,/Flor está revisando|Comprobar mi acceso|Solicitar acceso/)
+ const partial=markup('pendiente',false);assert.match(partial,/Continuá tu inscripción/);assert.doesNotMatch(partial,/Inscripción confirmada/)
+})
 test('card: revocada, dato desconocido y fallo de lectura nunca solicitan nuevo acceso',()=>{
  for(const html of [render('revocada'),render('desconocida'),render(null,true,Error('consulta'))])assert.doesNotMatch(html,/Solicitar acceso|href="\/registro\/reto-diciembre"/)
  assert.match(render('revocada'),/Acceso no habilitado/);assert.match(render(null,true,Error('consulta')), /role="alert"/)

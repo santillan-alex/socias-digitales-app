@@ -71,7 +71,7 @@ export default async function RetoPage(){
  if(estado==='pendiente'&&usuariaId&&!piloto)return <RetoPendingDashboard/>
  if((estado!=='aprobada'&&!(estado==='pendiente'&&piloto))||!usuariaId)return <SolicitarReto inicial={estado}/>
  if(!retoExperienciaNuevaPara(usuariaId))return aulaAnterior(usuariaId)
- if(estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <RetoPendingDashboard/>
+ if(estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <RetoPendingDashboard verificarIngreso/>
  const supabase=await createClient()
  const perfil=await supabase.from('perfiles').select('id,rol,tipo_usuario,estado,desafio_socias_habilitada,socias_farmaci_habilitada').eq('id',usuariaId).maybeSingle()
  if(perfil.error||perfil.data?.id!==usuariaId||perfil.data.rol!=='alumna'||perfil.data.estado!=='activa')return <main className="p-6"><h1>Reto Diciembre</h1><p role="alert">No pudimos comprobar tu acceso. Volvé a intentar.</p></main>
@@ -111,7 +111,7 @@ export default async function RetoPage(){
  const exclusivo = !perfil.error && esPerfilBaseReto(perfil.data) && !afiliadas.habilitada && !afiliadas.error
  const calendario=agendaError?<p role="alert" className="mt-5 text-sm">No pudimos comprobar tu calendario. Volvé a intentar.</p>:agenda?.habilitada?<AgendaSegmento hitos={agenda.hitos} error={false} desde={fechaAgendaServidor()}/>:null
  const [actual,afiliacionActual]=await Promise.all([estadoRetoDiciembre(),leerMiAfiliacionReto()])
- if((actual.estado!=='aprobada'&&actual.estado!=='pendiente')||actual.usuariaId!==usuariaId||!retoExperienciaNuevaPara(usuariaId)||actual.estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <SolicitarReto inicial={actual.estado}/>
+ if((actual.estado!=='aprobada'&&actual.estado!=='pendiente')||actual.usuariaId!==usuariaId||!retoExperienciaNuevaPara(usuariaId)||actual.estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <SolicitarReto inicial={actual.estado==='pendiente'?'error':actual.estado}/>
  const activa=actual.estado==='aprobada'&&afiliacionActual.estado==='verificada'
  const onboarding:OnboardingReto={estado:activa?'activa':afiliacionActual.estado==='sin_conectar'?'sin_conectar':afiliacionActual.estado==='pendiente'?'pendiente':'error',enlaceUrl:'/afiliadas/catalogo-personal',...(activa&&muestra.elegible&&muestra.muestra?.publica&&aliasCatalogoPersonal(muestra.muestra.alias)?{catalogoUrl:'/catalogo/'+muestra.muestra.alias}:{})}
  return <RetoClassroom clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} calendario={calendario} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} premios={activa&&negocio.estado==='listo'?<RetoPremios/>:undefined} ventas={activa?<RetoVentasCliente mostrarResumen={false}/>:undefined} ranking={activa?<RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>

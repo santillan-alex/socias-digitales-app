@@ -30,7 +30,7 @@ test('servidor entrega únicamente la identidad del miembro y completitud de enc
  const deps=(error=false)=>({
   'next/navigation':{redirect(){throw Error('redirect')}},
   '@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:id(10)}})},
-  '@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>false,encuestaRetoPara:()=>false},
+  '@/lib/reto-experience':{inscripcionGratuitaRetoGeneral:()=>false},'@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>false,encuestaRetoPara:()=>false},
   '@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>true,retoAprendizajeHabilitado:()=>false,claveVideoReto:()=>false},
   '@/lib/supabase/admin':{createAdminClient:()=>({
    from(table){
@@ -52,7 +52,7 @@ test('servidor entrega únicamente la identidad del miembro y completitud de enc
 test('new Reto denies outdated manual approval; legacy approval and new revocation preserve correct RPC',async()=>{
  const target=id(1),legacy=id(2),calls=[],surveyReads=[]
  const routeSource=fs.readFileSync(path.resolve(__dirname,'..','src/app/api/admin/reto-diciembre/route.ts'),'utf8'),mod={exports:{}}
- const deps={'next/server':{NextResponse:Response},'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:id(10)}})},'@/lib/supabase/admin':{createAdminClient:()=>({auth:{admin:{getUserById:async uid=>({data:{user:{id:uid,email_confirmed_at:'confirmed',is_anonymous:false}},error:null})}},rpc:async(name,args)=>{calls.push([name,args.p_usuaria_id]);return {data:args.p_estado,error:null}}})},'@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>true,retoAprendizajeHabilitado:()=>false},'@/lib/class-management':{esUuid:x=>[target,legacy].includes(x)},'@/lib/reto-encuesta-access':{encuestaRetoPara:uid=>uid===target,leerCompletitudEncuestaReto:async(_db,uid)=>{surveyReads.push(uid);return'completa'}}}
+ const deps={'next/server':{NextResponse:Response},'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:id(10)}})},'@/lib/supabase/admin':{createAdminClient:()=>({auth:{admin:{getUserById:async uid=>({data:{user:{id:uid,email_confirmed_at:'confirmed',is_anonymous:false}},error:null})}},rpc:async(name,args)=>{calls.push([name,args.p_usuaria_id]);return {data:args.p_estado,error:null}}})},'@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>true,retoAprendizajeHabilitado:()=>false},'@/lib/class-management':{esUuid:x=>[target,legacy].includes(x)},'@/lib/reto-experience':{inscripcionGratuitaRetoGeneral:()=>false},'@/lib/reto-encuesta-access':{encuestaRetoPara:uid=>uid===target,leerCompletitudEncuestaReto:async(_db,uid)=>{surveyReads.push(uid);return'completa'}}}
  new Function('require','module','exports',ts.transpileModule(routeSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>deps[n]??require(n),mod,mod.exports)
  const send=(action,id)=>mod.exports.POST(new Request('https://example.invalid/api/admin/reto-diciembre',{method:'POST',body:JSON.stringify({action,id})}))
  assert.equal((await send('aprobar',target)).status,409);assert.deepEqual(calls,[]);assert.equal((await send('aprobar',legacy)).status,200);assert.equal((await send('revocar',target)).status,200)

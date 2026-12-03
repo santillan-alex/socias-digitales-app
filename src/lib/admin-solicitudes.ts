@@ -16,6 +16,7 @@ export type GrupoSolicitud =
   | { estado: 'lista'; total: number; filas: FilaSolicitud[] }
   | { estado: 'error'; total: null; filas: [] }
   | { estado: 'deshabilitado'; total: null; filas: [] }
+  | { estado: 'inscripcion_libre'; total: 0; filas: [] }
 export type BandejaSolicitudes = Record<TipoSolicitud, GrupoSolicitud>
 export function filtroSolicitud(valor: unknown): FiltroSolicitud {
   return TIPOS_SOLICITUD.find(tipo => tipo === valor) ?? 'todas'
@@ -24,7 +25,7 @@ export function paginaSolicitud(valor: unknown): number {
   return typeof valor === 'string' && /^[1-9][0-9]{0,3}$/.test(valor) ? Number(valor) : 1
 }
 export function totalSolicitudes(grupos: BandejaSolicitudes): number | null {
-  const activos = TIPOS_SOLICITUD.map(tipo => grupos[tipo]).filter(grupo => grupo.estado !== 'deshabilitado')
+  const activos = TIPOS_SOLICITUD.map(tipo => grupos[tipo]).filter(grupo => grupo.estado !== 'deshabilitado'&&grupo.estado!=='inscripcion_libre')
   return activos.every(grupo => grupo.estado === 'lista') ? activos.reduce((suma, grupo) => suma + (grupo.total ?? 0), 0) : null
 }
 export function urlSolicitudes(tipo: FiltroSolicitud, pagina = 1) {

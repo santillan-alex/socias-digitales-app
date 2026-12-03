@@ -7,14 +7,16 @@ const boton = 'inline-flex min-h-11 items-center justify-center rounded-full bg-
 
 export default function BandejaSolicitudes({ grupos, filtro, pagina }: { grupos: Datos; filtro: FiltroSolicitud; pagina: number }) {
   const total = totalSolicitudes(grupos)
+  const retoLibre=grupos['reto-diciembre'].estado==='inscripcion_libre'
   return <main className="mx-auto min-w-0 max-w-5xl px-4 py-7 text-[#171413] sm:px-8 lg:px-10">
     <header>
       <p className="text-xs font-semibold uppercase tracking-wider text-[#294A38]">Panel de Flor</p>
       <h1 className="mt-2 font-serif text-4xl">Solicitudes de acceso.</h1>
-      <p className="mt-3 max-w-xl text-sm leading-6 text-[#655B56]">Todas las inscripciones pendientes en un solo lugar. Aprobá las inscripciones del Reto Diciembre desde acá. Farmasi y Desafío conservan su revisión específica.</p>
+      <p className="mt-3 max-w-xl text-sm leading-6 text-[#655B56]">{retoLibre?'Revisá los accesos pendientes de Farmasi y Desafío. Las inscripciones al Reto Diciembre son gratuitas y no necesitan aprobación.':'Todas las inscripciones pendientes en un solo lugar. Aprobá las inscripciones del Reto Diciembre desde acá. Farmasi y Desafío conservan su revisión específica.'}</p>
+      {retoLibre&&<Link href="/admin/reto-diciembre#inscripciones" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline">Ver inscriptas al Reto Diciembre ↗</Link>}
     </header>
     <nav aria-label="Filtrar solicitudes" className="mt-6 flex flex-wrap gap-2">
-      {filtros.map(tipo => {
+      {filtros.filter(tipo=>!retoLibre||tipo!=='reto-diciembre').map(tipo => {
         const grupo = tipo === 'todas' ? null : grupos[tipo]
         const nombre = tipo === 'todas' ? 'Todas' : SOLICITUDES_META[tipo].nombre
         const cantidad = grupo ? grupo.estado === 'deshabilitado' ? 'No habilitado' : grupo.total ?? 'Sin comprobar' : total ?? 'Sin comprobar'
@@ -23,7 +25,7 @@ export default function BandejaSolicitudes({ grupos, filtro, pagina }: { grupos:
     </nav>
     <p className="mt-3 text-xs leading-5 text-[#655B56]">Los números cuentan solicitudes, no personas: una alumna puede tener más de un acceso pendiente.</p>
     <div className="mt-7 space-y-5">
-      {TIPOS_SOLICITUD.filter(tipo => filtro === 'todas' || filtro === tipo).map(tipo => {
+      {TIPOS_SOLICITUD.filter(tipo => (!retoLibre||tipo!=='reto-diciembre')&&(filtro === 'todas' || filtro === tipo)).map(tipo => {
         const grupo = grupos[tipo], meta = SOLICITUDES_META[tipo]
         const paginaActual = filtro === 'todas' ? 1 : pagina
         return <section key={tipo} className="min-w-0 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-4 sm:p-6" aria-labelledby={`titulo-${tipo}`}>

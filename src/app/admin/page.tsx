@@ -70,6 +70,7 @@ export default async function AdminPage() {
     solicitudesDesafioPendientes: bandeja.desafio.total,
     solicitudesRetoPendientes: bandeja['reto-diciembre'].total,
     solicitudesRetoHabilitada: bandeja['reto-diciembre'].estado !== 'deshabilitado',
+    solicitudesRetoLibre: bandeja['reto-diciembre'].estado==='inscripcion_libre',
     solicitudesTotal: totalSolicitudes(bandeja),
   }
 

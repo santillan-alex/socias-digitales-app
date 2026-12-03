@@ -22,7 +22,7 @@ export async function POST(request:Request){
   if(input.action==='aprobar'||input.action==='revocar'){
    if(!esUuid(input.id))return json({error:'Solicitud no válida.'},400)
    const flujoWhop=encuestaRetoPara(input.id)
-   if(input.action==='aprobar'&&flujoWhop)return json({error:'La inscripción de este Reto se completa con la vinculación verificada a Whop. Revisá Vinculaciones Whop para continuar.'},409)
+   if(input.action==='aprobar'&&flujoWhop)return json({error:'Este Reto tiene inscripción gratuita. Para habilitar ventas y clases, revisá Solicitudes de afiliación y comprobá Whop.'},409)
    if(input.action==='aprobar'){
     const identidad=await db.auth.admin.getUserById(input.id)
     if(identidad.error||!identidad.data.user||identidad.data.user.is_anonymous||!identidad.data.user.email_confirmed_at)return json({error:'El correo de esta cuenta no está confirmado.'},409)

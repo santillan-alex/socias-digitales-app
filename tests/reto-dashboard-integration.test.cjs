@@ -30,6 +30,11 @@ test('a valid pending pilot sees the welcome and one-link setup, with regular le
  assert.equal(p.clases[1].completada,undefined);assert.deepEqual(f.requestedIds,[welcomeId]);assert.equal(f.businessReads,0);assert.deepEqual(p.negocio,unknown());assert.equal(p.ranking,undefined)
  const nonpilot=pageFixture({state:'pendiente',inscripta:true,rollout:{...rollout,SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID:other}});assert.equal((await nonpilot.m.default()).type,'Pendiente');assert.equal(nonpilot.serviceReads,0)
 })
+test('a completely new real-profile UUID in general rollout enters the welcome without being merchant-approved',async()=>{
+ const general={VERCEL_ENV:'production',SOCIAS_RETO_REVOLUTION_ENABLED:'true',SOCIAS_RETO_DECEMBER_GENERAL_ROLLOUT_ENABLED:'true',SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID:other}
+ const f=pageFixture({state:'pendiente',newSurvey:true,inscripta:true,affiliation:'sin_conectar',rollout:general,classes:[]})
+ const result=await f.m.default();assert.equal(result.type,'Aula');assert.equal(result.props.bienvenida,null);assert.equal(result.props.onboarding.estado,'sin_conectar');assert.equal(result.props.onboarding.catalogoUrl,undefined);assert.equal(result.props.ventas,undefined);assert.equal(result.props.ranking,undefined);assert.equal(f.businessReads,0)
+})
 test('root composes real typed welcome, consented own catalog, known progress and gross-only business/ranking',async()=>{
  const f=pageFixture({community:true}),v=await f.m.default(),p=v.props
  assert.equal(v.type,'Aula');assert.equal(p.onboarding.estado,'activa');assert.equal(p.onboarding.catalogoUrl,'/catalogo/ana');assert.equal(p.bienvenida.id,welcomeId);assert.equal(p.videoBienvenida.type,'Video');assert.equal(p.videoBienvenida.props.id,welcomeId);assert.equal(p.videoBienvenida.props.completada,true)

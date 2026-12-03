@@ -108,7 +108,7 @@ test('Reto copy returns to the Reto and removes a second Flor approval; default 
  assert.match(automatic,/href="\/reto-diciembre"/);assert.match(automatic,/Volver al Reto/);assert.doesNotMatch(automatic,/Nombre reservado|mi-tienda|type="text"|Conectar mi cuenta|Afiliarme a MujerBlack|Flor revisará|Consultá con Flor|Una vez aprobada/)
  const first=render(React.createElement(Component,{inicial:{estado:'lista',elegible:true,alias:null},automatic:true}));assert.doesNotMatch(first,/Nombre de tu catálogo|type="text"|Reservar mi alias/)
  assert.match(legacy,/href="\/inicio"/);assert.match(legacy,/Flor revisará la vinculación/);assert.match(legacy,/Afiliarme a Flor en Whop/)
- const pending=render(React.createElement(Component,{inicial:{estado:'lista',elegible:false,alias:null},retoEstado:'pendiente'}));assert.match(pending,/Tu inscripción al Reto todavía está pendiente/);assert.match(pending,/Volver al Reto/);assert.doesNotMatch(pending,/type="text"|Flor revisará/)
+ const pending=render(React.createElement(Component,{inicial:{estado:'lista',elegible:false,alias:null},retoEstado:'pendiente'}));assert.match(pending,/No pudimos comprobar tu inscripción completa al Reto/);assert.match(pending,/Volver al Reto/);assert.doesNotMatch(pending,/type="text"|Flor revisará/)
 })
 test('automatic public view keeps informative consent and explains actual Whop verification',()=>{
  const Component=load('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx',next).default

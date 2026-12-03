@@ -23,7 +23,7 @@ export default function EncuestaRetoForm({version,inicial,userId,nombreInicial,e
    const parsed=saved&&respuestaEncuestaReto({usuaria_id:saved.usuariaId,edicion:'reto-diciembre-2026',version_id:saved.versionId,version:saved.version,revision:saved.revision,respuestas:saved.respuestas,respondidas:saved.respondidas,omitidas:saved.omitidas,completado_at:saved.completadoAt,actualizado_at:saved.actualizadoAt},userId)
    if(!r.ok||!parsed||parsed.versionId!==version.id||parsed.revision!==(guardado?.revision??0)+1||parsed.respuestas[preguntaId]!==normalizado||!parsed.respondidas.includes(preguntaId)||typeof body.completa!=='boolean'||body.completa!==Boolean(parsed.completadoAt)||!(body.siguiente===null||typeof body.siguiente==='string'&&version.definicion.preguntas.some(p=>p.id===body.siguiente))||body.completa!==(body.siguiente===null))throw Error(typeof body.error==='string'?body.error:'No pudimos confirmar el guardado.')
    setGuardado(parsed)
-   if(body.completa){window.location.assign('/registro/reto-diciembre');return}
+   if(body.completa){window.location.assign(body.inscripcionConfirmada===true?'/reto-diciembre':'/registro/reto-diciembre');return}
    if(typeof body.siguiente==='string')setActual(body.siguiente)
   }catch(e){setActual(previa);setBlocked(true);setError((e instanceof Error?e.message:'No pudimos confirmar el guardado.')+' Tus respuestas siguen acá. Actualizá antes de reintentar.');requestAnimationFrame(()=>heading.current?.focus())}
   finally{lock.current=false;setBusy(false)}

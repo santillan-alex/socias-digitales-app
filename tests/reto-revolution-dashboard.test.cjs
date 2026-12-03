@@ -58,7 +58,7 @@ test('tabs respond immediately to click, arrow keys and Home/End; only choice mo
 })
 
 test('all unverified provider states keep lessons closed and show their real status only within the affiliation tab',()=>{
- const copy={sin_conectar:'Activá tu espacio de ventas',pendiente:'Completá tu vinculación',verificando:'Estamos comprobando tu afiliación',error:'No pudimos comprobar tu afiliación'}
+ const copy={sin_conectar:'Activá tu espacio de ventas',pendiente:'Afiliación pendiente',verificando:'Estamos comprobando tu afiliación',error:'No pudimos comprobar tu afiliación'}
  for(const [estado,label]of Object.entries(copy)){
   const result=html({onboarding:{estado},negocio:{facturacionUSD:999,comisionUSD:333,puntos:999}},1)
   assert.ok(result.includes(label),estado);assert.doesNotMatch(result,/data-private-player|\$\s*999|\$\s*333|¡Meta alcanzada!|aprobación de Flor|id="clases-reto"|id="mi-negocio-reto"|id="comunidad-reto"|socias-siguiente/)
@@ -158,7 +158,7 @@ test('welcome completion is real progress, not forced navigation or commercial p
  assert.match(html(props,1),/href="\/afiliadas\/catalogo-personal"/);assert.doesNotMatch(html(props,1),/data-private-player/)
  const done=html({...props,bienvenida:{...welcome,completada:true}});assert.match(done,/Bienvenida completada/);assert.match(done,/data-completada="true"/);assert.match(done,/Estás en el paso 1 de 4/)
  const unknown=html({...props,bienvenida:{...welcome,completada:true},registroProgreso:false});assert.match(unknown,/No pudimos comprobar tu avance en la bienvenida/);assert.doesNotMatch(unknown,/data-completada="true"/)
- assert.match(html({clases:[clase],secuencia:true,registroProgreso:false}),/El video de bienvenida todavía no está disponible/)
+ const emptyWelcome=html({clases:[],secuencia:true,registroProgreso:false});assert.match(emptyWelcome,/El video de bienvenida todavía no está disponible/);assert.match(emptyWelcome,/Inscripción confirmada/);assert.match(emptyWelcome,/Estás en el paso 1 de 4/);assert.match(emptyWelcome,/Ir a mi afiliación/);assert.match(html({clases:[],onboarding:{estado:'sin_conectar'}},1),/href="\/afiliadas\/catalogo-personal"/)
  const verified=html({...props,...connected,bienvenida:welcome,clases:[welcome,{...clase,completada:false}]},2);assert.match(verified,/data-private-player="clase_fixture"/);assert.doesNotMatch(verified,/onboardingPlayer/)
 })
 test('sequence with uncertain progress never exposes stale completion or lesson players; Mi negocio remains available independently',()=>{

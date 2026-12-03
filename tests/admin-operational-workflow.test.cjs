@@ -49,6 +49,7 @@ test('new Reto ongoing state never offers obsolete manual approval; legacy and t
  assert.equal((h.match(/>Aprobar<\/button>/g)||[]).length,1);assert.match(h,/No hace falta aprobar el Reto por separado/);assert.match(h,/No pudimos comprobar el estado/);assert.match(h,/Vinculación registrada/);assert.match(h,/Retirar acceso/);assert.doesNotMatch(h,/cuenta4@example.invalid/);assert.match(h,/Mostrar cuentas de prueba/)
  for(const href of ['#inscripciones','#clases','/admin/whop-single-code',workflow+'/encuesta',workflow+'/ventas','/admin/reto-catalogo'])assert.ok(h.includes('href="'+href+'"'))
  assert.match(h,/id="inscripciones"/);assert.match(h,/id="clases"/)
+ const libre=html(comp,{inscripcionLibre:true,miembros:[row(2,{flujoWhop:true,whopEstado:'pendiente'}),row(3,{flujoWhop:true,confirmada:false,whopEstado:'sin_vincular'})],clases:[],encuestaRetoActiva:true});assert.match(libre,/Inscripción confirmada/);assert.match(libre,/Afiliación pendiente/);assert.match(libre,/Inscripción por completar o comprobar/);assert.doesNotMatch(libre,/>Aprobar<\/button>|Inscripción aprobada/)
 })
 test('one-step new flow replaces old approve in unified request and preserves legacy confirmation',()=>{
  const rules=load('src/lib/admin-solicitudes.ts'),comp=load('src/app/admin/solicitudes/AprobarSolicitud.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'@/lib/admin-solicitudes':rules}).default
@@ -72,7 +73,7 @@ test('admin roster only reads enrollment owners and projects status without prov
  try{
   for(const invalid of [false,true]){
    const selected=[]
-   const Page=load('src/app/admin/reto-diciembre/page.tsx',{'next/navigation':{redirect(){throw Error('redirect')}},'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:'admin'}})},'@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>true,encuestaRetoPara:()=>true,leerCompletitudEncuestaReto:async()=>'completa'},'@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>true,retoAprendizajeHabilitado:()=>false,claveVideoReto:()=>false},'@/lib/test-accounts':{esCuentaPrueba:x=>x===ids[1]},'@/lib/supabase/admin':{createAdminClient:()=>({
+   const Page=load('src/app/admin/reto-diciembre/page.tsx',{'next/navigation':{redirect(){throw Error('redirect')}},'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:'admin'}})},'@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>true,encuestaRetoPara:()=>true,leerCompletitudEncuestaReto:async()=>'completa'},'@/lib/reto-experience':{inscripcionGratuitaRetoGeneral:()=>true},'@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>true,retoAprendizajeHabilitado:()=>false,claveVideoReto:()=>false},'@/lib/test-accounts':{esCuentaPrueba:x=>x===ids[1]},'@/lib/supabase/admin':{createAdminClient:()=>({
     from(t){const q={select(fields){selected.push([t,fields]);return q},order(){return q},limit(){return Promise.resolve({data:t==='reto_diciembre_membresias'?members:[],error:null})},in(k,v){assert.equal(k,'owner_id');assert.deepEqual(v,ids);return q},range(){return Promise.resolve({data:[{owner_id:invalid?'unlisted':ids[0],state:'pendiente',whop_user_id:'private-provider-field'}],count:1,error:null})}};return q},
     auth:{admin:{getUserById:async id=>({data:{user:{id,email:'fixture@example.invalid',email_confirmed_at:'fixture'}}})}}})},'./RetoAdmin':{default:()=>null}}).default
    const r=await Page(),rows=r.props.miembros

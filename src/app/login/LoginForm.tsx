@@ -117,7 +117,7 @@ export default function LoginForm({ destinoSolicitado }: { destinoSolicitado: st
           <div className="mb-8">
             <p className="mb-3 font-impact text-xs font-semibold uppercase tracking-[0.16em] text-[#294A38]">{esReto ? 'Reto Diciembre' : esFarmasi ? 'Socias Farmasi' : 'Tu espacio'}</p>
             <h2 className="font-serif text-4xl leading-tight tracking-[-0.035em] text-[#171413]">Qué lindo verte <span className="italic text-[#EC9BB6]">de nuevo.</span></h2>
-            <p className="mt-3 text-sm leading-6 text-[#655B56]">{esReto ? 'Ingresá para consultar tu inscripción al Reto Diciembre.' : esFarmasi ? 'Ingresá con tu cuenta para solicitar acceso a Socias Farmasi. Si ya está habilitado, vas directo a tus clases.' : 'Ingresá con el email que usaste al registrarte.'}</p>
+            <p className="mt-3 text-sm leading-6 text-[#655B56]">{esReto ? 'Ingresá con tu cuenta al Reto Diciembre. Si aún no completaste tu inscripción gratuita, te guiamos para entrar.' : esFarmasi ? 'Ingresá con tu cuenta para solicitar acceso a Socias Farmasi. Si ya está habilitado, vas directo a tus clases.' : 'Ingresá con el email que usaste al registrarte.'}</p>
           </div>
 
           <form method="post" onSubmit={handleLogin} onFocus={() => { void cargarCliente().catch(() => {}) }} className="space-y-5">

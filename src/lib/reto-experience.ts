@@ -19,6 +19,12 @@ export function propietarioPermitidoEnPiloto(ownerId:unknown,legacy?:string,allo
 function despliegueGeneralReto(ownerId:unknown,env:Env):boolean{
  return uuid(ownerId)&&env.VERCEL_ENV==='production'&&env.SOCIAS_RETO_REVOLUTION_ENABLED==='true'&&env.SOCIAS_RETO_DECEMBER_GENERAL_ROLLOUT_ENABLED==='true'
 }
+// Presentation/administrative distinction, not an entitlement. The general
+// onboarding grants entry after authenticated survey completion; technical
+// membership stays pending until commercial affiliation is verified.
+export function inscripcionGratuitaRetoGeneral(env:Env=process.env):boolean{
+ return env.VERCEL_ENV==='production'&&env.RETO_DICIEMBRE_ENABLED==='true'&&env.RETO_ENCUESTA_ENABLED==='true'&&env.RETO_ENCUESTA_SCHEMA_READY==='true'&&env.SOCIAS_RETO_REVOLUTION_ENABLED==='true'&&env.SOCIAS_RETO_DECEMBER_GENERAL_ROLLOUT_ENABLED==='true'
+}
 export function whopOAuthPropietarioPermitido(ownerId:unknown,env:Env=process.env):boolean{
  return despliegueGeneralReto(ownerId,env)||propietarioPermitidoEnPiloto(ownerId,env.SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID,env.SOCIAS_WHOP_OAUTH_PILOT_OWNER_IDS)
 }

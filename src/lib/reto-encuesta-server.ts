@@ -59,7 +59,17 @@ export async function guardarMiEncuestaReto(raw:unknown){
  const check=await leerFormulario(s.db,s.ownerId),saved=check.respuesta
  const order=(value:Record<string,unknown>)=>Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)))
  if(check.status!==200||!saved||saved.versionId!==version.id||saved.revision!==(input.expected??0)+1||!igual(order(saved.respuestas),order(respuestas))||!igual(saved.respondidas,respondidas)||!igual(saved.omitidas,anteriores)||Boolean(saved.completadoAt)!==siguiente.completa)return{status:503,error:'No pudimos confirmar el guardado. Actualizá antes de reintentar.'}
- return{status:200,respuesta:saved,siguiente:siguiente.siguiente,completa:siguiente.completa}
+ // The first saved answer already records the enrollment intent atomically.
+ // A final read confirms only admission, never Whop/catalog approval. Older
+ // completed records with no membership fall back to the existing registration route.
+ let inscripcionConfirmada=false
+ if(siguiente.completa){
+  try{
+   const m=await s.db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',s.ownerId).maybeSingle()
+   inscripcionConfirmada=!m.error&&m.data?.usuaria_id===s.ownerId&&(m.data.estado==='pendiente'||m.data.estado==='aprobada')
+  }catch{/* Existing registration route safely recovers missing/unavailable rows. */}
+ }
+ return{status:200,respuesta:saved,siguiente:siguiente.siguiente,completa:siguiente.completa,...(siguiente.completa?{inscripcionConfirmada}:{})}
 }
 export type FilaEncuestaReto=RespuestaEncuestaReto&{nombre:string}
 export async function leerAdminEncuestaReto(){

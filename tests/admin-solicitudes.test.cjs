@@ -21,7 +21,7 @@ function reader(opts={}){
   const call={table,filters:[]},q={select(fields,options){Object.assign(call,{fields,options});return q},eq(k,v){call.filters.push(['eq',k,v]);return q},neq(k,v){call.filters.push(['neq',k,v]);return q},not(k,op,v){call.filters.push(['not',k,op,v]);return q},order(k){call.filters.push(['order',k]);return q},in(k,v){call.filters.push(['in',k,v]);return q},range(from,to){call.range=[from,to];return q},then(resolve){calls.push(call);const source=(opts.rows?.[table]??rows[table]??[]).filter(row=>call.filters.every(([method,field,op,values])=>method!=='not'||op!=='in'||!values.slice(1,-1).split(',').includes(row[field])));return resolve({error:opts.error===table?{}:null,count:opts.badCount===table?null:source.length,data:call.options.head?null:source.slice(...(call.range?[call.range[0],call.range[1]+1]:[0]))})}}
   return q
  }}
- const api=load('src/lib/admin-solicitudes-server.ts',{'server-only':{},'./admin-auth':{},'./supabase/admin':{createAdminClient:()=>({auth:{admin:{getUserById:async uid=>{calls.push({auth:uid});return {data:{user:opts.identityError?null:{id:uid,email:'synthetic@example.invalid',email_confirmed_at:opts.unconfirmed?null:fecha}},error:opts.identityError??null}}}}})},'./reto-diciembre-server':{retoDiciembreHabilitado:()=>opts.enabled!==false},'./test-accounts':cuentas,'./admin-solicitudes':reglas})
+ const api=load('src/lib/admin-solicitudes-server.ts',{'server-only':{},'./admin-auth':{},'./supabase/admin':{createAdminClient:()=>({auth:{admin:{getUserById:async uid=>{calls.push({auth:uid});return {data:{user:opts.identityError?null:{id:uid,email:'synthetic@example.invalid',email_confirmed_at:opts.unconfirmed?null:fecha}},error:opts.identityError??null}}}}})},'./reto-diciembre-server':{retoDiciembreHabilitado:()=>opts.enabled!==false},'./reto-experience':{inscripcionGratuitaRetoGeneral:()=>opts.free===true},'./test-accounts':cuentas,'./admin-solicitudes':reglas})
  const auth={supabase:db,user:opts.anonymous?{is_anonymous:true}:{id:id(100)}};return {calls,read:(...params)=>api.leerSolicitudesUnificadas(auth,...params),prep:g=>api.leerPreparacionSolicitudes(auth,g)}
 }
 test('real pending selectors preserve cohort scope, bounded and independent; duplicate account counts as two requests',async()=>{
@@ -81,6 +81,12 @@ test('SSR single queue displays all types, private existing action links, distin
  const filtered=render(await reader().read('farmasi'),'farmasi');assert.match(filtered,/Farmasi prueba/);assert.doesNotMatch(filtered,/Reto prueba/)
  const bad=render(await reader({enabled:false,error:'perfiles',rows:{solicitudes_socias_farmasi:[]}}).read());assert.match(bad,/No hay solicitudes pendientes/);assert.match(bad,/No pudimos verificar/);assert.match(bad,/Este módulo no está habilitado/)
  const source=read('src/lib/admin-solicitudes-server.ts');assert.doesNotMatch(source,/\.insert\(|\.update\(|\.rpc\(|listUsers/);assert.doesNotMatch(read('src/app/admin/solicitudes/BandejaSolicitudes.tsx'),/fetch\(|method:|<button/)
+})
+test('general free edition excludes enrollment from pending approvals; both other program queues remain exact',async()=>{
+ const r=reader({free:true}),g=await r.read(),h=render(g)
+ assert.deepEqual(g['reto-diciembre'],{estado:'inscripcion_libre',total:0,filas:[]});assert.equal(reglas.totalSolicitudes(g),g.farmasi.total+g.desafio.total)
+ assert.doesNotMatch(h,/Reto prueba|Aprobar Reto Diciembre|Aprobá las inscripciones del Reto Diciembre|tipo=reto-diciembre/);assert.match(h,/Ver inscriptas al Reto Diciembre/);assert.match(h,/href="\/admin\/reto-diciembre#inscripciones"/)
+ assert.match(h,/Farmasi prueba/);assert.match(h,/Desafío prueba/)
 })
 test('dashboard and invitations contain discoverable unified entry and exact counts instead of historical roster inference',()=>{
  assert.match(read('src/app/admin/page.tsx'),/leerSolicitudesUnificadas\(\{ supabase, user \}, 'todas', 1, true\)/)
