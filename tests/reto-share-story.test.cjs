@@ -113,7 +113,7 @@ function client(raw=fixture()){
   useId(){return 'fixture-id-'+ids++}
  }
  const css=new Proxy({},{get:(_,key)=>String(key)}),photoModule={prepararFotoHistoriaReto:async()=>({source:{width:500,height:400},width:500,height:400}),liberarFotoHistoriaReto:()=>{}}
- const deps={react:hooks,'@/lib/reto-share-story':story,'@/lib/reto-share-image':{dibujarHistoriaReto(_ctx,v,_font,p){draws.push({v,p})}},'@/lib/reto-share-photo-client':photoModule,'./RetoRedes.module.css':{default:css}}
+ const deps={react:hooks,'@/lib/reto-share-story':story,'@/lib/reto-share-image':{cargarLogoHistoriaReto:async()=>({source:{brand:'academy'},width:800,height:279}),dibujarHistoriaReto(_ctx,v,_font,p,logo){draws.push({v,p,logo})}},'@/lib/reto-share-photo-client':photoModule,'./RetoRedes.module.css':{default:css}}
  const globals={
   fetch:async(url,opts)=>{calls.push({url,opts});return {ok:true,headers:{get:()=>now.toUTCString()},json:async()=>raw}},
   document:{fonts:{ready:Promise.resolve()},documentElement:{},body:{appendChild(){}},createElement(tag){
@@ -134,6 +134,7 @@ async function ready(ui){ui.render();await settle();ui.render();await settle();r
 test('member creates the exact own PNG preview, explicit native share/download and current tag only',async()=>{
  const ui=client(),tree=await ready(ui)
  assert.equal(ui.calls.length,1);assert.equal(ui.calls[0].url,'/api/reto-diciembre/ventas');assert.equal(ui.calls[0].opts.method,'GET');assert.equal(ui.calls[0].opts.credentials,'same-origin')
+ assert.equal(ui.draws.at(-1).logo.source.brand,'academy')
  const im=allNodes(tree).find(n=>n.type==='img');assert.equal(im.props.width,1080);assert.equal(im.props.height,1920);assert.match(im.props.alt,/USD 101,50/);assert.doesNotMatch(im.props.alt,/PRIVATE|COMISIÓN GANADA/)
  assert.equal(ui.downloads.length,0);assert.equal(ui.shares.length,0)
  button(tree,'Descargar PNG').props.onClick();await settle();assert.equal(ui.downloads.length,1);assert.equal(ui.downloads[0].name,'mi-reto-diciembre-diciembre.png')
@@ -193,4 +194,14 @@ test('fresh server verification stops stale PNG/native share after a provider ho
  assert.match(content(fresh),/resultados cambiaron/)
  assert.match(allNodes(fresh).find(n=>n.type==='img').props.alt,/USD 1,50/)
  button(fresh,'Descargar PNG').props.onClick();await settle();assert.equal(ui.downloads.length,1)
+})
+
+
+test('Academy logo is drawn into the exact 1080x1920 story footer, including QA previews',()=>{
+ const v=story.contenidoHistoriaReto(project(fixture()).diciembre,{mostrarFacturacion:true,mostrarComision:false})
+ const logo={source:{brand:'academy'},width:800,height:279},f=canvas()
+ image.dibujarHistoriaReto(f.ctx,v,{sans:'Arial',editorial:'Georgia'},null,logo)
+ const call=f.calls.find(c=>c[0]==='drawImage'&&c[1]===logo.source);assert.ok(call);assert.ok(call[2]>=710&&call[2]+call[4]<=1011&&call[3]>=1615&&call[3]+call[5]<=1710);assert.ok(Math.abs(call[4]/call[5]-800/279)<.001)
+ assert.ok(source('src/lib/reto-share-image.ts').includes("img.src='/academy-horizontal-color.png'"))
+ const qa=canvas();image.dibujarHistoriaReto(qa.ctx,{...v,vistaPrevia:true},{sans:'Arial',editorial:'Georgia'},null,logo);assert.ok(qa.calls.some(c=>c[0]==='drawImage'&&c[1]===logo.source));assert.match(qa.calls.filter(c=>c[0]==='fillText').map(c=>c[1]).join(' '),/NO PUBLICAR/)
 })

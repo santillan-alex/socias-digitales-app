@@ -22,6 +22,7 @@ function fixture(opts={}){
   assert.equal(u.origin,'https://api.whop.com');assert.equal(request.redirect,'error');assert.equal(request.cache,'no-store');assert.equal(request.headers.Authorization,'Bearer SYNTHETIC_TEST_KEY');assert.equal(request.headers['Api-Version-Date'],'2026-12-01')
   if(type==='users'&&method==='GET'){assert.equal(id,userId);assert.equal(u.searchParams.get('include_balance'),'false');return Response.json(opts.profile??{id:userId,username:code})}
   if(type==='products'&&method==='GET')return Response.json({id,account:{id:opts.foreignProduct?'biz_foreign':seller}})
+  if(type==='accounts'&&id===seller&&u.pathname.endsWith('/affiliate_program')&&method==='GET')return Response.json(opts.program??{application_required:false})
   if((type==='affiliates'||type==='product_affiliates')&&!id&&method==='GET'){
    assert.equal(u.searchParams.get('account_id'),seller);assert.equal(u.searchParams.get('first'),'50')
    const scope=type+'_'+(u.searchParams.has('product_ids')?'source':u.searchParams.get('status')??(u.searchParams.has('query')?'query':'all'))
@@ -85,6 +86,19 @@ test('an existing exact legacy or product enrollment is returned read-only; unre
  const archivedNative=fixture({rows:{affiliates_all:[legacy()],product_affiliates_source:[product({status:'archived'})]}});assert.equal(await archivedNative.run(linkInput),'blocked');assert.equal(archivedNative.writes().length,0)
  const other=fixture({rows:{product_affiliates_all:[product({product:{id:'prod_other'}})]}});assert.equal(await other.run(linkInput),'blocked');assert.equal(other.writes().length,0)
  const any=fixture({rows:{product_affiliates_all:[product({product:{id:'prod_other'}})]}});assert.equal(await any.run(),'already_active');assert.equal(any.writes().length,0);assert.ok(any.calls.some(x=>x.u.pathname==='/api/v1/products/prod_other'))
+})
+test('closed merchant program treats product-only approval as partial; explicit durable general approval is dispatched once with no rate or product override',async()=>{
+ const rows={product_affiliates_query:[product()],product_affiliates_all:[product()],product_affiliates_active:[product()]}
+ const f=fixture({rows,program:{application_required:true}});assert.equal(await f.run(),'created');assert.equal(f.writes().length,1);assert.equal(f.checkpoints.length,1)
+ assert.deepEqual(JSON.parse(f.writes()[0].body),{account_id:seller,user_identifier:userId})
+ const before=f.calls.slice(0,f.calls.indexOf(f.writes()[0]));assert.equal(before.filter(x=>x.u.pathname.endsWith('/affiliates')&&x.u.searchParams.get('status')==='archived').length,2,'account evidence is read again before general approval')
+ for(const [opts,status] of [
+  [{program:{}},'read_unavailable'],
+  [{program:{application_required:true},allowWrite:false},'blocked'],
+  [{program:{application_required:true},readFailure:'product_affiliates_all'},'read_unavailable'],
+  [{program:{application_required:true},rows:{...rows,product_affiliates_archived:[product({id:'apaf_archived',product:{id:'prod_other'},status:'archived'})]}},'blocked'],
+ ]){const g=fixture({rows,...opts});assert.equal(await g.run(),status);assert.equal(g.writes().length,0)}
+ const denied=fixture({rows,program:{application_required:true},writeHTTP:422});assert.equal(await denied.run(),'write_denied');assert.equal(denied.writes().length,1,'provider rejection of overlap is never retried')
 })
 test('archive, deleted/null, wrong exact identity, duplicate and conflicting evidence veto creation',async()=>{
  for(const rows of [

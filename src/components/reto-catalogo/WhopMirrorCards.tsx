@@ -75,9 +75,20 @@ export function checkoutURL(raw:unknown):string|null{
  const native=/^https:\/\/whop\.com\/mujerblack\/[a-z0-9][a-z0-9-]{0,159}\/?\?a=[A-Za-z0-9-]{1,80}$/
  return checkout.test(raw)||native.test(raw)?raw:null
 }
+function mensajeCompraNoDisponible(status:number,diagnostic:unknown){
+ if(status===422){
+  switch(diagnostic){
+   case 'permission_application_required':case 'permission_global_disabled':case 'permission_global_rate':case 'permission_target_archived':return 'Este producto todavía no está habilitado para comprar desde este catálogo.'
+   case 'product_stock':return 'No pudimos confirmar stock disponible para este producto.'
+   case 'product_price':return 'El precio del producto cambió. Actualizá el catálogo para comprobarlo.'
+   case 'product_product_visibility':case 'product_variant_availability':return 'Este producto no está disponible para comprar en este momento.'
+  }
+ }
+ return 'No pudimos comprobar el enlace. Actualizá para volver a intentarlo.'
+}
 function PersonalBuy({alias,id}:{alias:string;id:string}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');const [failed,setFailed]=useState(false),lock=useRef(false)
- async function go(){if(lock.current||busy||failed)return;lock.current=true;setBusy(true);setMessage('');try{const r=await fetch('/api/catalogo/'+encodeURIComponent(alias)+'/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:id}),cache:'no-store',signal:AbortSignal.timeout(60000)}),d=await r.json(),url=checkoutURL(d?.url);if(!r.ok||!url)throw Error();window.location.assign(url)}catch{setFailed(true);setMessage('No pudimos comprobar el enlace. Actualizá para volver a intentarlo.')}finally{lock.current=false;setBusy(false)}}
+ async function go(){if(lock.current||busy||failed)return;lock.current=true;setBusy(true);setMessage('');try{const r=await fetch('/api/catalogo/'+encodeURIComponent(alias)+'/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:id}),cache:'no-store',signal:AbortSignal.timeout(60000)}),d=await r.json(),url=checkoutURL(d?.url);if(!r.ok){setFailed(true);setMessage(mensajeCompraNoDisponible(r.status,d?.diagnostic));return}if(!url)throw Error();window.location.assign(url)}catch{setFailed(true);setMessage(mensajeCompraNoDisponible(0,null))}finally{lock.current=false;setBusy(false)}}
  return <div className="mt-3" aria-busy={busy}><button type="button" disabled={busy||failed} onClick={()=>void go()} className="flex min-h-11 w-full items-center justify-center rounded-full bg-[#294A38] px-2 py-2 text-center text-xs font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">{busy?'Comprobando…':'Comprar'}</button><p className="mt-2 text-xs leading-5 text-[#655B56]">Compra segura. El envío puede tener un costo adicional.</p>{message&&<p role="alert" className="mt-2 text-xs text-[#655B56]">{message}</p>}{failed&&<button type="button" onClick={()=>window.location.reload()} className="mt-2 min-h-11 text-sm font-medium text-[#294A38] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Actualizar y reintentar</button>}</div>
 }
 export default function WhopMirrorCards({productos,comprasGenerales=false,checkoutAlias,checkoutProductIds=[]}:{productos:MirrorItem[];comprasGenerales?:boolean;checkoutAlias?:string;checkoutProductIds?:string[]}){

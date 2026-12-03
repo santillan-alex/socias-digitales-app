@@ -25,6 +25,9 @@ test('approved Reto cohort receives automatic owner flow and own verified Whop s
 test('missing prerequisites show only the next real stage, with no Whop action until alias and consent are saved',async()=>{
  const noAlias=await page({eligible:false,reserved:false,alias:false}),na=elements(noAlias.tree)
  assert.equal(na.some(n=>n.type===noAlias.Single||n.type===noAlias.Native||n.type===noAlias.Muestra),false)
+ const first=await page({reserved:false,alias:false}),f=elements(first.tree)
+ assert.equal(f.some(n=>n.type===first.Single||n.type===first.Native),false)
+ assert.equal(f.find(n=>n.type===first.Muestra).props.inicial,null)
  const privateSample=await page({privateSample:true}),ps=elements(privateSample.tree)
  assert.ok(ps.some(n=>n.type===privateSample.Muestra))
  assert.equal(ps.some(n=>n.type===privateSample.Single||n.type===privateSample.Native),false)
@@ -64,7 +67,8 @@ test('Reto copy returns to the Reto and removes a second Flor approval; default 
  const Component=load('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{...next,...rules}).default
  const props={inicial:{estado:'lista',elegible:true,alias:{alias:'mi-tienda',consentimiento:false,revision:1}},enlacesHabilitados:true}
  const automatic=render(React.createElement(Component,{...props,automatic:true})),legacy=render(React.createElement(Component,props))
- assert.match(automatic,/href="\/reto-diciembre"/);assert.match(automatic,/Volver al Reto/);assert.match(automatic,/Nombre reservado/);assert.doesNotMatch(automatic,/Conectar mi cuenta|Afiliarme a MujerBlack|Flor revisará|Consultá con Flor|Una vez aprobada/)
+ assert.match(automatic,/href="\/reto-diciembre"/);assert.match(automatic,/Volver al Reto/);assert.doesNotMatch(automatic,/Nombre reservado|mi-tienda|type="text"|Conectar mi cuenta|Afiliarme a MujerBlack|Flor revisará|Consultá con Flor|Una vez aprobada/)
+ const first=render(React.createElement(Component,{inicial:{estado:'lista',elegible:true,alias:null},automatic:true}));assert.doesNotMatch(first,/Nombre de tu catálogo|type="text"|Reservar mi alias/)
  assert.match(legacy,/href="\/inicio"/);assert.match(legacy,/Flor revisará la vinculación/);assert.match(legacy,/Afiliarme a Flor en Whop/)
  const pending=render(React.createElement(Component,{inicial:{estado:'lista',elegible:false,alias:null},retoEstado:'pendiente'}));assert.match(pending,/Tu inscripción al Reto todavía está pendiente/);assert.match(pending,/Volver al Reto/);assert.doesNotMatch(pending,/type="text"|Flor revisará/)
 })
@@ -73,6 +77,7 @@ test('automatic public view keeps informative consent and explains actual Whop v
  const props={inicial:{alias:'mi-tienda',publica:false,revision:1},elegible:true,habilitada:true,enlacesHabilitados:true}
  const automatic=render(React.createElement(Component,{...props,automatic:true})),legacy=render(React.createElement(Component,props))
  assert.match(automatic,/solo cuando Whop confirme tu afiliación/);assert.match(automatic,/catálogo informativo, sin atribución comercial/);assert.doesNotMatch(automatic,/aprobación de Flor|comisiones garantizadas/)
+ const first=render(React.createElement(Component,{...props,inicial:null,automatic:true}));assert.match(first,/enlace único y permanente/);assert.match(first,/Autorizar y continuar/);assert.match(first,/type="checkbox"/);assert.doesNotMatch(first,/type="text"|mi-tienda|Copiar enlace|Ver mi catálogo/)
  assert.match(legacy,/esperá la aprobación de Flor/)
 })
 

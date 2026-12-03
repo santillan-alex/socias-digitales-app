@@ -28,7 +28,7 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
    <p className="sd-catalog-personal-name">Catálogo personal</p>
   </header>
   <div className="sd-catalog-width">
-   <CatalogoNavidadHero titleId="personal-titulo" eyebrow={`Selección de ${catalogo.alias}`} description="Descubrí la selección de productos de Flor. Detalles para sorprender, regalarte y disfrutar en estas fiestas." actionLabel="Ver productos" collectionHref={totalProductos>0?'#productos-personales':undefined} />
+   <CatalogoNavidadHero titleId="personal-titulo" eyebrow="Navidad · Edición diciembre" description="Regalos que hacen la diferencia. Maquillaje, carteras, perfumes y lencería para sorprender o regalarte en estas fiestas." actionLabel="Encontrá tu regalo" collectionHref={totalProductos>0?'#productos-personales':undefined} />
    <section aria-labelledby="productos-personales" className="sd-catalog-shop">
     <div className="sd-catalog-collection-heading">
      <div className="min-w-0"><p className="sd-catalog-kicker"><span aria-hidden="true">01 /</span> La selección</p><h2 id="productos-personales">La colección de diciembre.</h2></div>

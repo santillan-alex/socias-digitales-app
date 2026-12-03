@@ -206,6 +206,26 @@ async function inspectStored(binding:BoundAffiliate,env:Env,transporte:typeof fe
 export async function verificarVinculacionWhop(binding:BoundAffiliate,env:Env=process.env,transporte:typeof fetch=fetch):Promise<BoundAffiliate|null>{
  const r=await inspectStored(binding,env,boundedTransport(transporte));return r.diagnostic.ok&&sameBinding(r.diagnostic.binding,binding)?r.diagnostic.binding:null
 }
+/** A current product enrollment alone does not grant access to the merchant's
+ * application-only program. A later, exact account-level approval may expand
+ * its reach without replacing the stored source proof or changing attribution.
+ * The caller has already verified the stored/pending binding itself. */
+export async function diagnosticarAlcanceCatalogoWhop(binding:BoundAffiliate,env:Env=process.env,transporte:typeof fetch=fetch):Promise<ProductPermissionDiagnostic>{
+ if(!esVinculacionWhop(binding))return {ok:false,reason:'binding_invalid'}
+ if(!readEnabled(binding.code,env))return {ok:false,reason:'disabled'}
+ if(binding.proofKind!=='product_affiliate')return {ok:true,reason:'account_affiliate_active'}
+ transporte=boundedTransport(transporte)
+ try{
+  const program=await currentGET('accounts/'+WHOP_EXPECTED_BUSINESS+'/affiliate_program',env,transporte)
+  if(!program.ok)return {ok:false,reason:readFailure('program',program)}
+  if(!object(program.value)||typeof program.value.application_required!=='boolean')return {ok:false,reason:'program_invalid_response'}
+  if(!program.value.application_required)return {ok:true,reason:'global_open'}
+  const general=await diagnosticarAfiliacionWhop(binding.code,env,transporte)
+  if(!general.ok)return {ok:false,reason:general.reason==='no_exact_match'?'application_required':readFailure('program',general)}
+  if(general.binding.sellerId!==binding.sellerId||general.binding.userId!==binding.userId||general.binding.code!==binding.code)return {ok:false,reason:'account_identity'}
+  return {ok:true,reason:'account_affiliate_active'}
+ }catch{return {ok:false,reason:'program_transport'}}
+}
 /** Checks the actual target, not an inferred all-products permission from the
  * source enrollment. An archived target always wins over an open global offer. */
 export async function diagnosticarPermisoProductoWhop(binding:BoundAffiliate,productId:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<ProductPermissionDiagnostic>{
@@ -220,10 +240,11 @@ export async function diagnosticarPermisoProductoWhop(binding:BoundAffiliate,pro
   const [p,searched]=await Promise.all([currentGET('products/'+productId,env,transporte),checked.rows?Promise.resolve({ok:true as const,rows:checked.rows}):enrollments(binding.code,env,transporte)])
   if(!p.ok)return {ok:false,reason:readFailure('product',p)}
   if(!ownedProduct(p.value,productId))return {ok:false,reason:'product_ownership'}
-  // Existing exact username lookups retain their verified coverage. If we just
-  // observed a missing source/legacy search match, independently read this
-  // target's records to avoid confusing an omitted withdrawal with permission.
-  const enrolled=checked.fallbackUsed?await completeProductEvidence(searched,binding.code,productId,env,transporte):searched
+  // A product-specific source can now gain separate account-level permission.
+  // Independently check a missing target even when the username index returned
+  // its source, so an omitted archived target cannot escape that boundary.
+  // Existing exact legacy lookups keep their original path.
+  const enrolled=checked.fallbackUsed||binding.proofKind==='product_affiliate'?await completeProductEvidence(searched,binding.code,productId,env,transporte):searched
   if(!enrolled.ok)return {ok:false,reason:readFailure('enrollment',enrolled)}
   const matching=enrolled.rows.filter(x=>x.productId===productId)
   if(matching.some(x=>x.userId!==binding.userId))return {ok:false,reason:'target_identity'}
@@ -236,12 +257,7 @@ export async function diagnosticarPermisoProductoWhop(binding:BoundAffiliate,pro
   // An exact active account affiliate has already passed the account's application.
   // application_required governs joining; it does not revoke an approved affiliate.
   // Product withdrawals and the current target offer were checked above.
-  if(binding.proofKind!=='product_affiliate')return {ok:true,reason:'account_affiliate_active'}
-  const program=await currentGET('accounts/'+WHOP_EXPECTED_BUSINESS+'/affiliate_program',env,transporte)
-  if(!program.ok)return {ok:false,reason:readFailure('program',program)}
-  if(!object(program.value)||typeof program.value.application_required!=='boolean')return {ok:false,reason:'program_invalid_response'}
-  if(program.value.application_required)return {ok:false,reason:'application_required'}
-  return {ok:true,reason:'global_open'}
+  return await diagnosticarAlcanceCatalogoWhop(binding,env,transporte)
  }catch{return {ok:false,reason:'transport'}}
 }
 export async function verificarPermisoProductoWhop(binding:BoundAffiliate,productId:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<boolean>{

@@ -16,6 +16,7 @@ function mensajeDiagnosticoWhop(raw:unknown):string|null{
   case 'whop_identity_mismatch':return 'El enlace pertenece a otra cuenta Whop. Revisá la cuenta conectada y tu enlace.'
   case 'whop_account_in_use':return 'Esta cuenta Whop ya está vinculada a otro perfil. Contactá al equipo.'
   case 'whop_no_exact_match':return 'Whop todavía no muestra una afiliación activa para tu cuenta. Revisá tu afiliación en MujerBlack y volvé a comprobar.'
+  case 'whop_catalog_approval_required':return 'Tu cuenta ya está vinculada. Falta la aprobación de Flor para ofrecer todo el catálogo de MujerBlack.'
   case 'whop_incomplete':return 'Whop no devolvió todos los datos necesarios para comprobar tu afiliación. Volvé a comprobar más tarde.'
   case 'whop_invalid_binding':return 'Los datos de afiliación de Whop no coinciden con el producto de tu enlace. Revisá el enlace o elegí otro producto de MujerBlack.'
   case 'whop_affiliation_unverified':return 'No pudimos volver a confirmar tu afiliación activa en Whop. Revisá su estado y volvé a comprobar.'
@@ -130,6 +131,7 @@ export default function SingleCodeOwner({initial,enabled,eligible,pilotAvailable
  const withdrawal=r&&r.state!=='retirada'&&<button type="button" disabled={busy||blocked} onClick={()=>void save('withdraw')} className={secondary+' disabled:opacity-50'}>Retirar conexión</button>
  const catalog=active&&reviewed&&path&&<div className="mt-4 rounded-xl border border-[#E7DDD5] bg-[#FAF7F3] p-4">
     <p className="text-sm font-semibold text-[#294A38]">Tu catálogo personal</p>
+    {automatic&&<p className="mt-2 break-all text-sm leading-6 text-[#655B56]">{'https://app.sociasdigitales.com'+path}</p>}
     <div className="mt-3 flex flex-wrap items-center gap-3">
      {automatic&&<button type="button" disabled={copying||busy||blocked} onClick={()=>void copiar()} className={primary}>{copying?'Copiando…':copy&&!copy.error?'Copiado':'Copiar enlace'}</button>}
      <a href={path} target="_blank" rel="noopener noreferrer" className={automatic?secondary:'inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]'}>Ver mi catálogo</a>

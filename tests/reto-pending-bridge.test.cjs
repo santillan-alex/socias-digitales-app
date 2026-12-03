@@ -43,26 +43,47 @@ test('legacy approved welcome playback and normal class affiliation gate remain 
 })
 const rules=load('src/lib/reto-catalogo.ts'),personal=load('src/lib/catalogo-personal.ts',{'./reto-catalogo':rules,'./test-accounts':load('src/lib/test-accounts.ts')})
 function catalog(options={}){
- const calls=[],state={member:'pendiente',valid:true,scope:true,...options};let row=options.alias?{owner_id:uid,slug:'tienda-bridge',consentimiento_publico:false,revision:1,muestra_publica:false,revision_muestra:1,version_consentimiento_muestra:null}:null
- const db={auth:{getUser:async()=>({data:{user:{id:uid,email:'fixture@example.invalid',email_confirmed_at:stamp}},error:null}),admin:{getUserById:async()=>({data:{user:{id:uid,email:'fixture@example.invalid',email_confirmed_at:stamp}},error:null})}},from(table){calls.push(table);const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:table==='perfiles'?{id:uid,rol:'alumna',estado:'activa',tipo_usuario:'gratuito'}:table==='accesos_afiliadas'?null:table==='reto_diciembre_membresias'?{usuaria_id:uid,estado:state.member}:table==='catalogo_personal_aliases'?row:null,error:null})};return q},rpc:async(name,args)=>{calls.push([name,args]);if(name.startsWith('guardar_alias_'))row={owner_id:uid,slug:args.p_alias,consentimiento_publico:false,revision:1,muestra_publica:false,revision_muestra:1,version_consentimiento_muestra:null};else if(name.startsWith('guardar_muestra_'))row={...row,muestra_publica:args.p_publica,revision_muestra:row.revision_muestra+1,version_consentimiento_muestra:3};else throw Error(name);return{data:'guardado',error:null}}}
+ const calls=[],state={member:'pendiente',valid:true,scope:true,...options};const initial=slug=>({owner_id:uid,slug,consentimiento_publico:false,revision:1,muestra_publica:false,revision_muestra:1,version_consentimiento_muestra:null});let row=options.alias?initial(typeof options.alias==='string'?options.alias:'tienda-bridge'):null
+ const db={auth:{getUser:async()=>({data:{user:{id:uid,email:'fixture@example.invalid',email_confirmed_at:state.confirmed===false?null:stamp}},error:null}),admin:{getUserById:async()=>({data:{user:{id:uid,email:'fixture@example.invalid',email_confirmed_at:stamp}},error:null})}},from(table){calls.push(table);const q={select(){return q},eq(){return q},maybeSingle:async()=>({data:table==='perfiles'?{id:uid,rol:'alumna',estado:state.active===false?'pausada':'activa',tipo_usuario:'gratuito'}:table==='accesos_afiliadas'?null:table==='reto_diciembre_membresias'?{usuaria_id:uid,estado:state.member}:table==='catalogo_personal_aliases'?row:null,error:null})};return q},rpc:async(name,args)=>{calls.push([name,args]);if(name.startsWith('guardar_alias_')){if(state.reserveError)return{data:null,error:{}};if(state.collisions>0){state.collisions--;return{data:'no_disponible',error:null}}if(state.raceAlias){row=initial(state.raceAlias);return{data:'conflicto',error:null}}row=initial(args.p_alias)}else if(name.startsWith('guardar_muestra_')){if(state.muestraError)return{data:null,error:{}};if(args.p_revision!==row.revision_muestra)return{data:'conflicto',error:null};row={...row,muestra_publica:args.p_publica,revision_muestra:row.revision_muestra+1,version_consentimiento_muestra:3}}else throw Error(name);return{data:'guardado',error:null}}}
  const env={RETO_DICIEMBRE_ENABLED:'true',RETO_ENCUESTA_ENABLED:'true',RETO_ENCUESTA_SCHEMA_READY:'true',SOCIAS_CATALOGO_PERSONAL_HABILITADO:'true',SOCIAS_CATALOGO_PERSONAL_MUESTRA_SCHEMA_READY:'true',SOCIAS_CATALOGO_PERSONAL_MUESTRA_HABILITADO:'true'}
- const server=load('src/lib/catalogo-personal-server.ts',{'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>db},'./supabase/admin':{createAdminClient:()=>db},'./test-accounts':{esCuentaPrueba:()=>false},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>false},'./catalogo-personal':personal,'./catalogo-personal-provider-server':{proveedorCatalogoPersonalDisponible:()=>false},'./reto-catalogo-server':{pilotoRetoHabilitado:()=>true},'./reto-catalogo':rules,'./reto-encuesta-access':{encuestaRetoPara:()=>state.scope,leerCompletitudEncuestaReto:async()=>state.valid?'completa':'pendiente'},'./reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>state.valid&&state.scope}},env)
+ const server=load('src/lib/catalogo-personal-server.ts',{'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/server':{createClient:async()=>db},'./supabase/admin':{createAdminClient:()=>db},'./test-accounts':{esCuentaPrueba:()=>false},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>false},'./catalogo-personal':personal,'./catalogo-personal-provider-server':{proveedorCatalogoPersonalDisponible:()=>false},'./reto-catalogo-server':{pilotoRetoHabilitado:()=>true},'./reto-catalogo':rules,'./reto-encuesta-access':{encuestaRetoPara:()=>state.scope,leerCompletitudEncuestaReto:async()=>state.valid?'completa':'pendiente'},'./reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>state.valid&&state.scope&&['pendiente','aprobada'].includes(state.member)}},env)
  return{server,calls,state}
 }
-test('own pending preparation reserves privately and stores actual V3 consent without publishing a public catalog',async()=>{
+const consentir={publica:true,consentVersion:3}
+test('own pending preparation assigns private opaque alias and stores actual V3 consent without publishing a commercial catalog',async()=>{
  const c=catalog();assert.equal((await c.server.leerMiCatalogoPersonal()).elegible,true)
- assert.equal((await c.server.guardarMiAliasPersonal({alias:'tienda-bridge',consentimiento:false,esperado:null})).status,200)
+ assert.equal((await c.server.guardarMiAliasPersonal({alias:'tienda-bridge',consentimiento:false,esperado:null})).status,403)
+ const r=await c.server.prepararMiCatalogoAutomatico(consentir);assert.equal(r.status,200);assert.match(r.muestra.alias,/^socia-[a-p]{24}$/);assert.equal(r.muestra.publica,true)
  assert.equal(c.calls.find(Array.isArray)[0],'guardar_alias_catalogo_personal_reto_inscripta')
+ assert.deepEqual(c.calls.find(Array.isArray)[1],{p_actor:uid,p_alias:r.muestra.alias,p_consentimiento:false,p_esperado:null})
  assert.equal((await c.server.leerMiMuestra()).elegible,true)
- const r=await c.server.guardarMiMuestra({publica:true,revision:1,consentVersion:3});assert.equal(r.status,200);assert.equal(r.muestra.publica,true)
  assert.equal(c.calls.filter(Array.isArray).at(-1)[0],'guardar_muestra_catalogo_personal_reto_inscripta')
- assert.equal(await c.server.leerMuestraPersonalPublica('tienda-bridge'),null)
+ assert.equal(await c.server.leerMuestraPersonalPublica(r.muestra.alias),null)
  assert.ok(c.calls.every(call=>!Array.isArray(call)||!String(call[0]).includes('aprobar')))
 })
+test('existing aliases, approved enrollment and concurrent reads stay idempotent with no renaming or extra authorization',async()=>{
+ for(const options of [{alias:'alex-santillan'},{member:'aprobada',alias:'alex-santillan'},{raceAlias:'alex-santillan'}]){
+  const c=catalog(options),first=await c.server.prepararMiCatalogoAutomatico(consentir);assert.equal(first.status,200);assert.equal(first.muestra.alias,'alex-santillan');assert.equal(first.muestra.revision,2)
+  const writes=c.calls.filter(Array.isArray).length;assert.deepEqual(await c.server.prepararMiCatalogoAutomatico(consentir),first);assert.equal(c.calls.filter(Array.isArray).length,writes)
+  assert.equal((await c.server.leerMiCatalogoPersonal()).alias.alias,'alex-santillan');assert.equal((await c.server.guardarMiMuestra({publica:false,revision:2,consentVersion:3})).status,200)
+  const afterWithdrawal=c.calls.filter(Array.isArray).length;assert.equal((await c.server.prepararMiCatalogoAutomatico(consentir)).status,409);assert.equal(c.calls.filter(Array.isArray).length,afterWithdrawal)
+ }
+})
+test('automatic reservation retries only explicit slug collisions, not failures or absent consent',async()=>{
+ const c=catalog({collisions:1});assert.equal((await c.server.prepararMiCatalogoAutomatico(consentir)).status,200);const writes=c.calls.filter(Array.isArray);assert.equal(writes.length,3);assert.notEqual(writes[0][1].p_alias,writes[1][1].p_alias)
+ const error=catalog({reserveError:true});assert.notEqual((await error.server.prepararMiCatalogoAutomatico(consentir)).status,200);assert.equal(error.calls.filter(Array.isArray).length,1)
+ const many=catalog({collisions:100});assert.equal((await many.server.prepararMiCatalogoAutomatico(consentir)).status,409);assert.equal(many.calls.filter(Array.isArray).length,4)
+ for(const input of [null,{...consentir,alias:'chosen'},{...consentir,publica:false},{...consentir,consentVersion:2},{...consentir,owner_id:uid}]){const invalid=catalog();assert.equal((await invalid.server.prepararMiCatalogoAutomatico(input)).status,400);assert.equal(invalid.calls.length,0)}
+})
+test('an ambiguous consent write leaves the real alias reserved and recovers via the existing consent flow',async()=>{
+ const c=catalog({muestraError:true});assert.notEqual((await c.server.prepararMiCatalogoAutomatico(consentir)).status,200);const {alias}=await c.server.leerMiCatalogoPersonal();assert.match(alias.alias,/^socia-[a-p]{24}$/);assert.equal((await c.server.leerMiMuestra()).muestra.publica,false)
+ c.state.muestraError=false;const r=await c.server.guardarMiMuestra({publica:true,revision:1,consentVersion:3});assert.equal(r.status,200);assert.equal(r.muestra.alias,alias.alias);assert.equal(c.calls.filter(call=>Array.isArray(call)&&call[0].startsWith('guardar_alias_')).length,1)
+})
 test('pending preparation remains unavailable outside pilot, without survey or when revoked',async()=>{
- for(const opts of [{scope:false},{valid:false},{member:'revocada'}]){
-  const c=catalog(opts);assert.equal((await c.server.leerMiCatalogoPersonal()).elegible,false)
+ for(const opts of [{scope:false},{valid:false},{member:'revocada'},{active:false},{confirmed:false}]){
+  const c=catalog(opts);assert.notEqual((await c.server.leerMiCatalogoPersonal()).elegible,true)
   assert.equal((await c.server.guardarMiAliasPersonal({alias:'tienda-bridge',consentimiento:false,esperado:null})).status,403);assert.ok(!c.calls.some(Array.isArray))
+  assert.equal((await c.server.prepararMiCatalogoAutomatico(consentir)).status,403);assert.ok(!c.calls.some(Array.isArray))
  }
 })
 test('pending bridge migration is additive, consented/CAS service-only and never approves a cohort or financial result',()=>{

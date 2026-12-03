@@ -99,6 +99,7 @@ test('Reto pending owner connects Whop and checks only their own current pending
 test('automatic pending feedback distinguishes affiliation status, provider availability, identity and enrollment without exposing raw diagnostics',async()=>{
  const cases=[
   ['whop_no_exact_match',/Whop todavía no muestra una afiliación activa/],['whop_incomplete',/no devolvió todos los datos/],
+  ['whop_catalog_approval_required',/Falta la aprobación de Flor para ofrecer todo el catálogo/],
   ['whop_http_403',/no permitió consultar tu afiliación/],['whop_http_404',/no encontró el producto o la afiliación/],['whop_http_429',/limitando las consultas/],['whop_http_503',/no está respondiendo correctamente/],
   ['reference_stale',/no coincide con el catálogo vigente/],['whop_identity_mismatch',/pertenece a otra cuenta Whop/],['whop_account_in_use',/ya está vinculada a otro perfil/],
   ['reto_activation_unconfirmed',/todavía no se pudo confirmar la activación/],['reto_not_eligible',/inscripción o la visibilidad/],
@@ -257,6 +258,20 @@ test('alias reservation refreshes the next stage only after the saved revision i
   assert.equal(refreshes,revision===1?1:0)
  }
 })
+test('first guided consent creates an assigned link with one exact POST, no student alias input and no early publication link',async()=>{
+ for(const result of [{alias:'socia-'+'a'.repeat(24),publica:true,revision:2},{alias:'https://fixture.invalid',publica:true,revision:2}]){
+  const calls=[];let refreshes=0
+  const ui=harness('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx',{inicial:null,elegible:true,habilitada:true,automatic:true},{'next/navigation':{useRouter:()=>({refresh(){refreshes++}})}},{fetch:async(url,options)=>{calls.push([url,JSON.parse(options.body)]);return {ok:true,json:async()=>({muestra:result})}}})
+  let tree=ui.render();assert.equal(all(tree).some(n=>n.type==='input'&&n.props.type==='text'),false);assert.equal(control(tree,'Autorizar y continuar').props.disabled,true)
+  control(tree,'Autorizar y continuar').props.onClick();await settle();assert.equal(calls.length,0)
+  all(ui.render()).find(n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}})
+  tree=ui.render();control(tree,'Autorizar y continuar').props.onClick();control(tree,'Autorizar y continuar').props.onClick();await settle()
+  assert.deepEqual(calls,[['/api/catalogo-personal/automatico',{publica:true,consentVersion:3}]])
+  assert.equal(refreshes,result.alias.startsWith('socia-')?1:0);assert.doesNotMatch(text(ui.render()),/Ver mi catálogo|Copiar enlace/)
+ }
+ const ready=owner({automatic:true,whopConnected:true,initialVerified:true,initial:{...record,state:'revisada'},catalogoUrl:'/catalogo/alex-santillan'}).render()
+ assert.match(text(ready),/https:\/\/app\.sociasdigitales\.com\/catalogo\/alex-santillan/)
+})
 test('long references wrap and interactive forms retain accessible mobile targets',()=>{
  const html=renderToStaticMarkup(owner().render())
  assert.match(html,/aria-label="Vinculación de tu catálogo"/);assert.match(html,/id="enlace-whop-personal"/);assert.match(html,/text-base/);assert.match(html,/min-h-11/)
@@ -370,4 +385,9 @@ test('a new visibility authorization never labels an older connection as a ready
  const tree=owner({automatic:true,whopConnected:true,merchantAvailable:true,initial:{...record,state:'revisada',showcaseRevision:2},showcaseRevision:3,initialVerified:true,catalogoUrl:'/catalogo/maria'}).render()
  assert.deepEqual(primaryLabels(tree),['Retirar conexión anterior'])
  assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|Copiar enlace|Comprobar vinculación|Solicitar mi afiliación/)
+})
+
+test('exact denied checkout permission is described without exposing provider data or navigating',async()=>{
+ const assigned=[];const ui=buy({fetch:async()=>({ok:false,status:422,json:async()=>({diagnostic:'permission_application_required',error:'PRIVATE-SYNTHETIC-PROVIDER-BODY'})}),window:{location:{assign:url=>assigned.push(url)}}})
+ control(ui.render(),'Comprar').props.onClick();await settle();const tree=ui.render();assert.deepEqual(assigned,[]);assert.match(text(tree),/Este producto todavía no está habilitado para comprar desde este catálogo/);assert.doesNotMatch(text(tree),/permission_application_required|PRIVATE-SYNTHETIC|No pudimos comprobar el enlace/);assert.equal(control(tree,'Comprar').props.disabled,true)
 })

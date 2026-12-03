@@ -76,7 +76,7 @@ test('new routes are same-origin, bounded and leave all protected data and QA ou
  for(const file of ['src/app/api/reto-diciembre/ventas/route.ts','src/app/api/admin/reto-diciembre/ventas/route.ts'])assert.match(read(file),/origenVentasReto\(request\)/)
  const css=read('src/components/reto/RetoVentas.module.css');assert.match(css,/min-height:44px/);assert.match(css,/font-size:16px/);assert.doesNotMatch(css,/backdrop-filter|overflow-x:hidden/)
  const sql=read('supabase/migrations/20261202211956_reto_business_revenue_ledger.sql');assert.match(sql,/not s.is_test/);assert.match(sql,/is_test=\(owner_id=/);assert.match(sql,/reto_business_test_totals/)
- assert.match(read('src/components/reto/RetoVentasCliente.tsx'),/Vista de prueba · no suma al ranking/)
+ assert.match(read('src/components/reto/RetoVentasCliente.tsx'),/Cuenta de prueba · fuera del ranking/)
 })
 
 test('new sales endpoints deny nonpilot owners and admin targets before returning sales or private proofs',async()=>{

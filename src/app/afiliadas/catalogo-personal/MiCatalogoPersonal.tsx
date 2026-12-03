@@ -11,7 +11,7 @@ export default function MiCatalogoPersonal({inicial,enlacesHabilitados=false,aut
  const consentimiento=false
  const lock=useRef(false)
  async function guardar(e:React.FormEvent){
-  e.preventDefault();if(lock.current||incierto||!aliasCatalogoPersonal(alias)||!elegible&&(!guardado||consentimiento))return
+  e.preventDefault();if(lock.current||incierto||automatic&&!guardado||!aliasCatalogoPersonal(alias)||!elegible&&(!guardado||consentimiento))return
   if(!guardado&&!window.confirm('Este alias quedará reservado de forma privada y no se podrá cambiar. ¿Confirmás?'))return
   lock.current=true;setOcupado(true);setError('');setAviso('')
   try{
@@ -29,16 +29,17 @@ export default function MiCatalogoPersonal({inicial,enlacesHabilitados=false,aut
   <p className="mt-3 max-w-lg text-sm leading-6 text-[#294A38]">{automatic?'Prepará tu enlace personal para vender. Te guiamos en cada paso.':retoEstado==='pendiente'?'Tu inscripción al Reto todavía está pendiente. Cuando se habilite tu acceso, vas a poder conectar tu cuenta Whop y activar tu catálogo.':retoEstado==='revocada'?'Tu acceso al Reto está retirado. Podés consultar tu estado y gestionar las autorizaciones anteriores.':inicial.estado==='lista'&&!elegible?'Tu acceso actual no incluye el catálogo de ventas. Si tenías una autorización anterior, podés retirarla desde acá.':enlacesHabilitados?'Elegí el nombre de tu catálogo y conectá tu cuenta con un enlace de Whop. Flor revisará la vinculación.':'Reservá el nombre de tu catálogo y elegí cuándo compartirlo.'}</p>
  </header>
  {inicial.estado!=='lista'?<p role={inicial.estado==='error'?'alert':'status'} className="mt-5 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 text-sm">{inicial.estado==='sin_confirmar'?'Confirmá tu correo.':inicial.estado==='error'?'No pudimos comprobar tu catálogo. Volvé a cargar.':'Esta función todavía está en preparación.'}</p>:
- automatic&&guardado&&!guardado.consentimiento?<div id="alias-catalogo" className="mt-4 flex flex-wrap items-center gap-2 text-sm text-[#294A38]"><span aria-hidden="true" className="font-semibold">✓</span> <span>Nombre reservado: <strong className="break-all">{guardado.alias}</strong></span></div>:
+ automatic&&!guardado&&!elegible?<p role="status" className="mt-5 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 text-sm">Tu catálogo todavía no está disponible. Comprobá tu inscripción en el Reto.</p>:
+ automatic&&(!guardado||!guardado.consentimiento)?null:
  <section id="alias-catalogo" className="mt-5 scroll-mt-6 rounded-[24px] border border-[#E7DDD5] bg-[#FFFDFA] p-5 sm:p-7">
-  <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-impact text-xl font-semibold tracking-tight">{automatic?'1. Elegí el nombre de tu catálogo':'Tu alias'}</h2>{!automatic&&<span className="rounded-full bg-[#F4CAD8] px-3 py-1.5 text-xs font-medium text-[#294A38]">{guardado?'Alias reservado':elegible?'Alias por reservar':'Acceso no habilitado'}</span>}</div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-impact text-xl font-semibold tracking-tight">{automatic?'Autorización anterior':'Tu alias'}</h2>{!automatic&&<span className="rounded-full bg-[#F4CAD8] px-3 py-1.5 text-xs font-medium text-[#294A38]">{guardado?'Alias reservado':elegible?'Alias por reservar':'Acceso no habilitado'}</span>}</div>
   {!elegible&&!guardado?<p className="mt-4 text-sm leading-6 text-[#655B56]">{automatic?'Tu catálogo necesita una afiliación activa en Whop.':'Este catálogo requiere una afiliación activa aprobada. Consultá con Flor.'}</p>:
    <form onSubmit={guardar} className="mt-5 space-y-4">
     <label className="block text-sm font-medium">Nombre de tu catálogo<input type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} value={alias} onChange={e=>setAlias(e.target.value.toLowerCase())} required minLength={3} maxLength={32} disabled={Boolean(guardado)||ocupado||incierto} placeholder="mi-tienda" aria-describedby="alias-personal-ayuda" className="mt-2 min-h-11 w-full rounded-xl border border-[#D8CFC8] bg-[#FAF7F3] px-4 py-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38] disabled:text-[#655B56]"/></label>
     <p id="alias-personal-ayuda" className="text-xs leading-5 text-[#655B56]">{guardado?'El alias reservado no se puede cambiar.':'3 a 32 letras minúsculas y guiones; no incluyas información personal ni nombres completos. Una vez reservado no cambia.'}</p>
     {guardado?.consentimiento&&<p className="text-sm leading-6 text-[#655B56]">Podés retirar una autorización de publicación anterior. No se otorgan nuevas autorizaciones en esta etapa.</p>}
     <p className="text-sm leading-6 text-[#655B56]">Reservar el alias por sí solo no autoriza su publicación.</p>
-    {(!guardado||guardado.consentimiento)&&!incierto&&<button disabled={ocupado||!aliasCatalogoPersonal(alias)||!elegible&&(!guardado||consentimiento)||Boolean(guardado&&guardado.consentimiento===consentimiento)} className={`${btn} w-full sm:w-auto`}>{ocupado?'Guardando…':guardado?(guardado.consentimiento?'Retirar autorización anterior':'Alias reservado'):automatic?'Guardar nombre y continuar':'Reservar mi alias'}</button>}
+    {(!guardado||guardado.consentimiento)&&!incierto&&<button disabled={ocupado||!aliasCatalogoPersonal(alias)||!elegible&&(!guardado||consentimiento)||Boolean(guardado&&guardado.consentimiento===consentimiento)} className={`${btn} w-full sm:w-auto`}>{ocupado?'Guardando…':guardado?(guardado.consentimiento?'Retirar autorización anterior':'Alias reservado'):'Reservar mi alias'}</button>}
     {aviso&&<p role="status" className="text-sm text-[#294A38]">{aviso}</p>}{error&&<p role="alert" className="text-sm text-[#7C1D2A]">{error}</p>}{incierto&&<button type="button" className="min-h-11 text-sm font-medium text-[#294A38] underline" onClick={()=>window.location.reload()}>Recargar y comprobar</button>}
    </form>}
  </section>}

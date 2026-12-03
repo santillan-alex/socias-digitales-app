@@ -1,4 +1,5 @@
 import 'server-only'
+import { randomBytes } from 'node:crypto'
 import { unstable_rethrow } from 'next/navigation'
 import { createClient } from './supabase/server'
 import { createAdminClient } from './supabase/admin'
@@ -69,6 +70,9 @@ export async function guardarMiAliasPersonal(input:unknown):Promise<ResultadoGua
  try{
   const actual=await leerAlias(s)
   const retirar=actual!==null&&!entrada.consentimiento
+  // In the guided Reto, only the server assigns a new alias. Old aliases and
+  // their withdrawal permissions are not affected by this policy.
+  if(!actual&&await inscriptaRetoAutomatico(s.id))return {status:403,mensaje:'El Reto asigna tu enlace automáticamente. Volvé a cargar la página.'}
   if(!retirar&&(!catalogoPersonalHabilitado()||!s.confirmada))return {status:403,mensaje:'Tu acceso no permite reservar el alias.'}
   const elegible=retirar?false:await elegibilidad(s.db,s.id,true)
   if(!retirar&&elegible!==true)return {status:elegible===null?503:403,mensaje:'Tu acceso todavía no permite reservar un alias.'}
@@ -125,6 +129,7 @@ function dtoMuestra(row:unknown,id:string):ConsentimientoMuestra|null{
 async function leerMuestra(s:Sesion){const r=await s.db.from('catalogo_personal_aliases').select(camposMuestra).eq('owner_id',s.id).maybeSingle();return r.error?null:dtoMuestra(r.data,s.id)}
 const encuestaPropiaReto=()=>process.env.RETO_DICIEMBRE_ENABLED==='true'&&process.env.RETO_ENCUESTA_ENABLED==='true'&&process.env.RETO_ENCUESTA_SCHEMA_READY==='true'
 async function encuestaRetoDelActor(id:string){return encuestaPropiaReto()&&(await import('./reto-encuesta-access')).encuestaRetoPara(id)}
+async function inscriptaRetoAutomatico(id:string){return await encuestaRetoDelActor(id)&&await (await import('./reto-affiliate-gate-server')).soyInscriptaRetoDiciembreValida(id)}
 async function preparacionPendienteReto(db:Db,id:string){
  if(!await encuestaRetoDelActor(id))return false
  const r=await db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',id).maybeSingle()
@@ -159,6 +164,45 @@ export async function guardarMiMuestra(input:unknown):Promise<{status:number;mue
   const r=await createAdminClient().rpc(await preparacionPendienteReto(s.db,s.id)?'guardar_muestra_catalogo_personal_reto_inscripta':await encuestaRetoDelActor(s.id)?'guardar_muestra_catalogo_personal_con_encuesta_reto':'guardar_muestra_catalogo_personal',{p_actor:s.id,p_publica:e.publica,p_revision:e.revision,p_consent_version:e.consentVersion})
   const confirmada=await leerMuestra(s)
   return !r.error&&r.data==='guardado'&&confirmada?.alias===actual.alias&&confirmada.publica===e.publica&&confirmada.revision===actual.revision+1?{status:200,muestra:confirmada}:{status:409}
+ }catch(e){unstable_rethrow(e);return {status:503}}
+}
+/** A private opaque slug (96 bits of entropy), compatible with the existing
+ * letter-only catalogue URLs. It deliberately contains no profile or Whop data. */
+function nuevoAliasAutomatico(){return 'socia-'+randomBytes(12).toString('hex').replace(/[0-9a-f]/g,c=>String.fromCharCode(97+parseInt(c,16)))}
+/** One explicit visibility consent action for a new Reto catalogue. Reservation
+ * uses the deployed owner/slug-unique RPC; the independent V3 visibility RPC
+ * never grants commercial rights. Existing names and all other consents stay
+ * intact. A delayed retry cannot republish a subsequently withdrawn catalogue. */
+export async function prepararMiCatalogoAutomatico(input:unknown):Promise<{status:number;muestra?:ConsentimientoMuestra}>{
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='consentVersion,publica'||(input as Record<string,unknown>).publica!==true||(input as Record<string,unknown>).consentVersion!==3)return {status:400}
+ if(!muestraPersonalHabilitada())return {status:403}
+ const s=await sesion();if('estado' in s)return {status:s.estado==='sin_sesion'?401:503}
+ try{
+  const permitido=async()=>muestraPersonalHabilitada()&&s.confirmada&&await inscriptaRetoAutomatico(s.id)&&await elegibilidad(s.db,s.id,true)===true&&await bienvenidaCompletaCatalogo(s.db,s.id,true)
+  if(!await permitido())return {status:403}
+  const db=createAdminClient()
+  let actual=await leerAlias(s)
+  for(let intento=0;!actual&&intento<4;intento++){
+   const alias=nuevoAliasAutomatico()
+   const r=await db.rpc('guardar_alias_catalogo_personal_reto_inscripta',{p_actor:s.id,p_alias:alias,p_consentimiento:false,p_esperado:null})
+   actual=await leerAlias(s)
+   if(r.error)return {status:503}
+   if(r.data==='sin_acceso')return {status:403}
+   if(actual){if(!['guardado','conflicto','no_disponible'].includes(r.data))return {status:503};break}
+   // Never retry an uncertain write. Only the RPC's definitive collision can
+   // safely generate a different name; owner conflicts are resolved by readback.
+   if(r.data!=='no_disponible')return {status:409}
+  }
+  if(!actual)return {status:409}
+  const previa=await leerMuestra(s)
+  if(!previa||previa.alias!==actual.alias)return {status:503}
+  if(!await permitido())return {status:403}
+  if(previa.publica)return {status:200,muestra:previa}
+  if(previa.revision!==1)return {status:409}
+  const r=await db.rpc('guardar_muestra_catalogo_personal_reto_inscripta',{p_actor:s.id,p_publica:true,p_revision:1,p_consent_version:3})
+  const confirmada=await leerMuestra(s)
+  if(r.data==='sin_acceso'||!await permitido())return {status:403}
+  return !r.error&&['guardado','conflicto'].includes(r.data)&&confirmada?.alias===actual.alias&&confirmada.publica&&confirmada.revision===2?{status:200,muestra:confirmada}:{status:409}
  }catch(e){unstable_rethrow(e);return {status:503}}
 }
 export async function leerMuestraPersonalPublica(alias:unknown):Promise<CatalogoPersonalMuestra|null>{

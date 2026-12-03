@@ -10,7 +10,7 @@ import {aliasCatalogoPersonal} from './catalogo-personal'
 import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {WHOP_MIRROR_KEY,mirrorSnapshot} from './whop-public-catalog'
 import {parseSingleCodeInput,parseSingleReference,validateReferenceInSnapshot,singleCodeDto,singleCodeReviewInput,esVinculacionWhop,type SingleCodeRecord} from './whop-single-affiliate'
-import {verificarVinculacionWhop,diagnosticarVinculacionWhop} from './whop-single-affiliate-provider'
+import {verificarVinculacionWhop,diagnosticarVinculacionWhop,diagnosticarAlcanceCatalogoWhop} from './whop-single-affiliate-provider'
 import {internalPilotForOwner,validateInternalPilotReference} from './whop-single-affiliate-internal'
 import {soyMiembroRetoDiciembreAprobado,soyInscriptaRetoDiciembreValida} from './reto-affiliate-gate-server'
 import {leerMiIdentidadWhopVerificada} from './whop-oauth-server'
@@ -88,6 +88,14 @@ async function autoVerificarCodigoReto(a:NonNullable<Awaited<ReturnType<typeof o
  if(!proof.ok)return pendingResult(proof.reason==='http'?'whop_http_'+proof.httpStatus:'whop_'+proof.reason)
  const binding=proof.binding
  if(!esVinculacionWhop(binding)||binding.code!==pending.reference.code||binding.userId!==identity.userId||binding.proofKind==='product_affiliate'&&source.productId!==undefined&&binding.proofProductId!==source.productId)return pendingResult('whop_identity_mismatch')
+ // Preserve the exact request and pending revision when Whop approved only a
+ // product under a closed merchant program. Full-catalog onboarding is not
+ // complete until the independent general permission is verified. Existing
+ // approved owners remain intact; designated QA pilots retain their scope.
+ if(binding.proofKind==='product_affiliate'&&!(esCuentaPrueba(a.id)&&permitePilotoComercialPrueba(a.id))){
+  const alcance=await diagnosticarAlcanceCatalogoWhop(binding)
+  if(!alcance.ok)return pendingResult(alcance.reason==='application_required'?'whop_catalog_approval_required':alcance.reason==='account_identity'?'whop_identity_mismatch':'whop_verification_unavailable')
+ }
  const [current,actor,approved,identityAfter,sourceAfter]=await Promise.all([record(db,a.id),own(),soyInscriptaRetoDiciembreValida(a.id),leerMiIdentidadWhopVerificada(),fuenteReferencia(db,a.id,pending.reference.reference,pending.reference.code)])
  if(JSON.stringify(current)!==JSON.stringify(pending))return result(409,undefined,'stale')
  if(actor?.id!==a.id||!actor.eligible||!actor.muestra?.publica||actor.muestra.revision!==pending.showcaseRevision||actor.muestra.alias!==a.muestra.alias||!approved||!singleCodeOwnerEnabled(a.id))return pendingResult('reto_not_eligible')
@@ -127,7 +135,38 @@ export async function guardarMiCodigoWhop(raw:unknown){
  return e.action==='submit'&&await soyInscriptaRetoDiciembreValida(a.id)?await autoVerificarCodigoReto(a,saved):result(200,saved)
  }catch{return result(503)}
 }
-export async function leerCodigosWhopAdmin(){const owner=singleCodePilotOwner();const general=singleCodeGeneralEnabled();if(!singleCodeEnabled()||(!general&&!owner))return {status:403,rows:[]};try{if(!await admin())return {status:403,rows:[]};const db=createAdminClient(),q=db.from(table).select(fields).eq('state','pendiente');const r=await (general?q:q.eq('owner_id',owner!)).order('submitted_at').limit(101);if(r.error||!Array.isArray(r.data))return {status:503,rows:[]};const rows=await Promise.all(r.data.slice(0,100).map(async x=>{const d=singleCodeDto(x,x.owner_id);if(!d||(!general&&d.ownerId!==owner)||!singleCodeOwnerEnabled(d.ownerId)||d.state!=='pendiente')throw Error();return {...d,alias:(await ownerAlias(db,d.ownerId))?.alias??null}}));const states=await leerEstadosAprobacionWhopRetoAdmin(db,rows);return {status:200,rows:rows.map(row=>({...row,merchantApproval:states.get(row.ownerId)??'unavailable'})),limited:r.data.length>100}}catch{return {status:503,rows:[]}}}
+export async function leerCodigosWhopAdmin(){
+ const owner=singleCodePilotOwner(),general=singleCodeGeneralEnabled()
+ if(!singleCodeEnabled()||(!general&&!owner))return {status:403,rows:[]}
+ try{
+  if(!await admin())return {status:403,rows:[]}
+  const db=createAdminClient(),q=db.from(table).select(fields).eq('state','pendiente')
+  const r=await (general?q:q.eq('owner_id',owner!)).order('submitted_at').limit(101)
+  if(r.error||!Array.isArray(r.data))return {status:503,rows:[]}
+  // The list may contain an excluded registration QA or a disabled owner.
+  // Omit their row, rather than failing the entire valid administrative queue.
+  const pendingCandidates=r.data.slice(0,100).filter(x=>(general||x.owner_id===owner)&&singleCodeOwnerEnabled(x.owner_id))
+  const pending=await Promise.all(pendingCandidates.map(async x=>{const d=singleCodeDto(x,x.owner_id);if(!d||d.state!=='pendiente')throw Error();return {...d,alias:(await ownerAlias(db,d.ownerId))?.alias??null}}))
+  const states=await leerEstadosAprobacionWhopRetoAdmin(db,pending)
+  const rows=pending.map(row=>({...row,merchantApproval:states.get(row.ownerId)??'unavailable'}))
+  // Only list reviewed product proofs when the merchant-context RPC confirms
+  // the exact original consent, current identity and availability of one claim.
+  // Legacy verified, prior attempts and product-only QA are never actionable.
+  if(!general)return {status:200,rows,limited:r.data.length>100}
+  const other=await db.from(table).select(fields).eq('state','revisada').eq('proof_kind','product_affiliate').order('submitted_at').limit(101)
+  if(other.error||!Array.isArray(other.data))return {status:200,rows,limited:true}
+  const candidates=other.data.slice(0,100).flatMap(x=>{
+   const d=singleCodeDto(x,x.owner_id)
+   return d?.state==='revisada'&&d.binding?.proofKind==='product_affiliate'&&!esCuentaPrueba(d.ownerId)&&singleCodeOwnerEnabled(d.ownerId)?[d]:[]
+  })
+  const upgradeStates=await leerEstadosAprobacionWhopRetoAdmin(db,candidates)
+  const upgrades=await Promise.all(candidates.filter(d=>['ready','proof_pending'].includes(upgradeStates.get(d.ownerId)??'')).map(async d=>{
+   const a=await ownerAlias(db,d.ownerId),merchantApproval=upgradeStates.get(d.ownerId)
+   return a&&a.revision===d.showcaseRevision&&(merchantApproval==='ready'||merchantApproval==='proof_pending')?{...d,alias:a.alias,merchantApproval}:null
+  }))
+  return {status:200,rows:[...rows,...upgrades.filter(row=>row!==null)],limited:r.data.length>100||other.data.length>100}
+ }catch{return {status:503,rows:[]}}
+}
 export async function revisarCodigoWhop(raw:unknown){const e=singleCodeReviewInput(raw);if(!e)return result(400);if(!singleCodeOwnerEnabled(e.ownerId))return result(403);try{const actor=await admin();if(!actor)return result(403);const db=createAdminClient(),actual=await record(db,e.ownerId);if(!actual)return result(404,undefined,'not_found');if(actual.state!=='pendiente'||!actual.reference||actual.revision!==e.expected||actual.revision>=999999998)return result(409,undefined,'stale')
  if(await usaRevisionMerchantReto(db,e.ownerId))return result(403,undefined,'reto_merchant_approval_required')
  let sourceProductId:string|undefined

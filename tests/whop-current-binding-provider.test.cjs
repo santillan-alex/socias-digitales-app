@@ -211,14 +211,39 @@ test('linkless exact account proof never bypasses current target archive, identi
  assert.deepEqual(result,{ok:true,binding:legacy})
  assert.deepEqual(await fallback.provider.diagnosticarPermisoProductoWhop(result.binding,target,env,fallback.transport),{ok:false,reason:'target_archived'})
 })
-test('linkless without verified account proof remains product-specific; native and persisted product proof never become account-wide silently',async()=>{
+test('linkless without verified account proof remains product-specific; a separate exact general approval permits globally enabled targets without rewriting the source',async()=>{
  const productOnly=fixture({rows:[enrollment(source)],program:{application_required:true}})
  assert.deepEqual(await productOnly.provider.diagnosticarVinculacionWhop(code,undefined,env,productOnly.transport),{ok:true,binding})
  assert.deepEqual(await productOnly.provider.diagnosticarPermisoProductoWhop(binding,target,env,productOnly.transport),{ok:false,reason:'application_required'})
  const both=fixture({legacy:true,rows:[enrollment(source)],program:{application_required:true}})
  assert.deepEqual(await both.provider.diagnosticarVinculacionWhop(code,source,env,both.transport),{ok:true,binding})
  assert.deepEqual(await both.provider.verificarVinculacionWhop(binding,env,both.transport),binding)
- assert.deepEqual(await both.provider.diagnosticarPermisoProductoWhop(binding,target,env,both.transport),{ok:false,reason:'application_required'})
+ assert.deepEqual(await both.provider.diagnosticarPermisoProductoWhop(binding,target,env,both.transport),{ok:true,reason:'account_affiliate_active'})
+ assert.deepEqual(await both.provider.verificarVinculacionWhop(binding,env,both.transport),binding,'stored product proof must remain unchanged')
  const archived=fixture({legacy:true,rows:[enrollment(source,{status:'archived'})]})
  assert.equal((await archived.provider.diagnosticarVinculacionWhop(code,source,env,archived.transport)).ok,false)
+})
+test('new exact general permission never bypasses archived target, mismatched subject, global offer, incomplete provider or source proof',async()=>{
+ for(const [opts,reason] of [
+  [{exactProductRows:{[target]:[enrollment(target,{status:'archived'})]}},'target_archived'],
+  [{legacySearchRows:[legacyRow({user:{id:'user_other',username:code}})]},'account_identity'],
+  [{products:{[target]:{global_affiliate_status:'disabled'}}},'global_disabled'],
+  [{products:{[target]:{global_affiliate_percentage:0}}},'global_rate'],
+  [{pathHTTP:{'/api/v1/affiliates':503}},'program_http_unavailable'],
+  [{rows:[enrollment(source,{status:'archived'})]},'source_archived'],
+ ]){
+  const f=fixture({legacy:true,program:{application_required:true},...opts})
+  assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(binding,target,env,f.transport),{ok:false,reason})
+ }
+ const general=fixture({legacySearchRows:[],legacyAccountRows:[legacyRow()],program:{application_required:true}})
+ assert.deepEqual(await general.provider.diagnosticarPermisoProductoWhop(binding,target,env,general.transport),{ok:true,reason:'account_affiliate_active'})
+})
+test('catalog onboarding can distinguish a partial enrollment from the verified general program',async()=>{
+ for(const [opts,expected] of [
+  [{program:{application_required:true}},{ok:false,reason:'application_required'}],
+  [{program:{application_required:true},legacy:true},{ok:true,reason:'account_affiliate_active'}],
+  [{program:{application_required:false}},{ok:true,reason:'global_open'}],
+  [{program:{application_required:true},legacySearchRows:[legacyRow({user:{id:'user_other',username:code}})]},{ok:false,reason:'account_identity'}],
+  [{program:{}},{ok:false,reason:'program_invalid_response'}],
+ ]){const f=fixture(opts);assert.deepEqual(await f.provider.diagnosticarAlcanceCatalogoWhop(binding,env,f.transport),expected);assert.ok(f.calls.every(x=>x.request.method==='GET'))}
 })

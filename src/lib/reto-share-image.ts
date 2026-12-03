@@ -1,12 +1,22 @@
 import {STORY_HEIGHT,STORY_WIDTH,type StoryVisible} from './reto-share-story'
 export type FotoHistoriaReto={source:CanvasImageSource;width:number;height:number}
 export type FuentesHistoriaReto={sans:string;editorial:string;impact?:string}
+/** The existing Academy wordmark is a local, same-origin brand asset, not a
+ * student upload or third-party image. Its pixels become part of the PNG. */
+export function cargarLogoHistoriaReto():Promise<FotoHistoriaReto>{
+ return new Promise((resolve,reject)=>{
+  const img=new Image();img.decoding='async'
+  img.onload=()=>img.naturalWidth>0&&img.naturalHeight>0?resolve({source:img,width:img.naturalWidth,height:img.naturalHeight}):reject(Error('Logo no disponible'))
+  img.onerror=()=>reject(Error('Logo no disponible'))
+  img.src='/academy-horizontal-color.png'
+ })
+}
 const c={paper:'#F4EFEA',cream:'#FFFDFA',ink:'#211C19',wine:'#701F32',green:'#294A38',pink:'#F4CAD8',rose:'#EC9BB6',line:'#E7DDD5',muted:'#746A64',sand:'#F0E4D4'}
 const colors=['#701F32','#294A38','#C46A88','#B88A65']
 
 /** Draws the public-safe (already privacy-filtered) data only. The source photo
  * is a locally decoded file, never a URL. Output is a true 9:16 story. */
-export function dibujarHistoriaReto(ctx:CanvasRenderingContext2D,visible:StoryVisible,fonts:FuentesHistoriaReto,photo?:FotoHistoriaReto|null){
+export function dibujarHistoriaReto(ctx:CanvasRenderingContext2D,visible:StoryVisible,fonts:FuentesHistoriaReto,photo?:FotoHistoriaReto|null,logo?:FotoHistoriaReto|null){
  const {sans,editorial}=fonts,impact=fonts.impact||sans
  const text=(value:string,x:number,y:number,size:number,color=c.ink,weight=500,width=936,family=sans,align:CanvasTextAlign='left')=>{
   ctx.font=`${weight} ${size}px ${family}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='alphabetic'
@@ -94,8 +104,12 @@ export function dibujarHistoriaReto(ctx:CanvasRenderingContext2D,visible:StoryVi
     text(v.dia,103+i*step+step/2,1554,series.length<=7?20:17,c.muted,500,Math.max(30,step),sans,'center')
    }
   })
-  text('Cada venta cuenta.',72,1666,57,c.wine,500,936,editorial)
-  text('SOCIAS DIGITALES  ·  ACADEMY',72,1722,25,c.green,700,936)
+  const logoValid=logo&&Number.isFinite(logo.width)&&Number.isFinite(logo.height)&&logo.width>0&&logo.height>0
+  text('Cada venta cuenta.',72,1666,57,c.wine,500,logoValid?620:936,editorial)
+  if(logoValid&&logo){
+   const maxW=268,maxH=94,scale=Math.min(maxW/logo.width,maxH/logo.height),w=logo.width*scale,h=logo.height*scale
+   ctx.drawImage(logo.source,1010-w,1615+(maxH-h)/2,w,h)
+  }else{text('SOCIAS DIGITALES  ·  ACADEMY',72,1722,25,c.green,700,936)}
   text(visible.vistaPrevia?'CUENTA DE PRUEBA · NO ES UN RESULTADO COMERCIAL':'Resultados personales del período. No son una promesa de ingresos.',72,1769,21,c.muted,500,936)
   text('Facturación y comisión no equivalen a ganancia neta.',72,1806,20,c.muted,500,936)
   line(72,1847,1010,1847,c.line,2)

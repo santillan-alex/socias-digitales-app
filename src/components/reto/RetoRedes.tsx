@@ -2,7 +2,7 @@
 
 import {useEffect,useId,useMemo,useRef,useState,type ChangeEvent} from 'react'
 import {contenidoHistoriaReto,periodoHistoriaReto,proyectarHistoriasReto,RETO_STORY_CAPTION,RETO_STORY_TAG,STORY_HEIGHT,STORY_WIDTH,type HistoriasReto,type StoryPeriod} from '@/lib/reto-share-story'
-import {dibujarHistoriaReto} from '@/lib/reto-share-image'
+import {cargarLogoHistoriaReto,dibujarHistoriaReto} from '@/lib/reto-share-image'
 import {liberarFotoHistoriaReto,prepararFotoHistoriaReto,type FotoLocalHistoriaReto} from '@/lib/reto-share-photo-client'
 import s from './RetoRedes.module.css'
 
@@ -52,8 +52,9 @@ export default function RetoRedes(){
     if(!context)throw Error()
     const root=getComputedStyle(document.documentElement),sans=root.getPropertyValue('--font-dm-sans').trim()||'Arial, sans-serif',editorial=root.getPropertyValue('--font-playfair').trim()||'Georgia, serif',impact=root.getPropertyValue('--font-poppins').trim()||sans
     if(document.fonts&&impact!==sans)await document.fonts.load(`700 32px ${impact}`)
+    const logo=await cargarLogoHistoriaReto()
     if(canceled)return
-    dibujarHistoriaReto(context,visible!,{sans,editorial,impact},photo?.local)
+    dibujarHistoriaReto(context,visible!,{sans,editorial,impact},photo?.local,logo)
     element.toBlob(blob=>{
      if(canceled)return
      if(!blob||blob.type!=='image/png'||blob.size<=0||blob.size>16*1024*1024){setRenderError('No pudimos generar la historia. Probá desde otro navegador.');return}

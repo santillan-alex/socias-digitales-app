@@ -47,7 +47,7 @@ test('sales metrics, QA notice and history are visible by default while manual s
  const ui=fixture();ui.render();await settle()
  const tree=ui.render(),toggle=button(tree,'Cargar venta manual')
  assert.match(text(tree),/¿No ves una venta\?/);assert.match(text(tree),/Cargá el comprobante y esperá la aprobación de Flor/)
- assert.match(text(tree),/Vista de prueba · no suma al ranking/);assert.match(text(tree),/Facturación verificada/);assert.match(text(tree),/Tu historial/)
+ assert.match(text(tree),/Cuenta de prueba · fuera del ranking/);assert.match(text(tree),/Facturación verificada/);assert.match(text(tree),/Tu historial/)
  assert.equal(toggle.props.type,'button');assert.equal(toggle.props['aria-expanded'],false);assert.equal(toggle.props['aria-controls'],form(tree).props.id);assert.equal(form(tree).props.hidden,true)
  assert.equal(ui.calls.filter(c=>c.options.method==='POST').length,0)
 })

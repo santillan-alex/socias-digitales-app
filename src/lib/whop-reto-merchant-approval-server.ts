@@ -128,6 +128,10 @@ async function confirmProduct(rows:Enrollment[],input:EntradaAprobacionWhopReto,
  if(!matching.length)return 'blocked'
  return await ownsProduct(matching[0].productId!,request)?'already_active':'read_unavailable'
 }
+async function applicationRequired(request:RequestProvider):Promise<boolean|null>{
+ const result=await json(await request('accounts/'+WHOP_EXPECTED_BUSINESS+'/affiliate_program'))
+ return object(result)&&typeof result.application_required==='boolean'?result.application_required:null
+}
 /** One merchant write after a durable, explicit admin claim for a particular
  * active Reto inscription. Caller supplies the DB-verified owner, OAuth subject
  * and consented reference; no client-supplied seller/commission/product writes.
@@ -164,22 +168,45 @@ export async function aprobarAfiliacionWhopReto(input:EntradaAprobacionWhopReto,
    }
    return 'already_active'
   }
-  // First consult the indexed and exact-source product scopes. A positive,
-  // unambiguous existing enrollment never needs an account-wide creation.
+  // First consult the indexed and exact-source product scopes. An exact product
+  // enrollment suffices in an open global program; in an application-only
+  // program it is partial and cannot complete a consented full-catalog request.
   const narrow=await Promise.all([
    scan(input,'product_affiliates',request,{query:true}),
    ...(input.sourceProductId?[scan(input,'product_affiliates',request,{productId:input.sourceProductId})]:[])
   ])
   const narrowResult=reconcile(narrow,input,true)
   if(narrowResult.status==='blocked'||narrowResult.status==='read_unavailable')return narrowResult.status
-  if(narrowResult.status==='active')return await confirmProduct(narrowResult.rows,input,request)
+  if(narrowResult.status==='active'){
+   const confirmed=await confirmProduct(narrowResult.rows,input,request)
+   if(confirmed!=='already_active')return confirmed
+   const required=await applicationRequired(request)
+   if(required===null)return 'read_unavailable'
+   if(!required)return 'already_active'
+  }
   // Only a prospective write needs the complete unindexed product scans,
   // including archived. Bounds, malformed or inaccessible data fail closed.
   const productOpts=[{}, {status:'active'}, {status:'archived'}] as const
   const broad=await Promise.all(productOpts.map(o=>scan(input,'product_affiliates',request,o)))
   const products=reconcile([...narrow,...broad],input,true)
   if(products.status==='blocked'||products.status==='read_unavailable')return products.status
-  if(products.status==='active')return await confirmProduct(products.rows,input,request)
+  if(products.status==='active'){
+   const confirmed=await confirmProduct(products.rows,input,request)
+   if(confirmed!=='already_active')return confirmed
+   const required=await applicationRequired(request)
+   if(required===null)return 'read_unavailable'
+   if(!required)return 'already_active'
+   // Product-only enrollment still is not an approved account affiliate.
+   // A closed program deliberately needs the one explicit merchant approval
+   // below, after all-scope reconciliation and final durable consent claim.
+   // No overrides, rates, product grants or reversals are written by this path.
+   const latestLegacy=reconcile(await Promise.all(legacyOpts.map(o=>scan(input,'affiliates',request,o))),input,false)
+   if(latestLegacy.status==='blocked'||latestLegacy.status==='read_unavailable')return latestLegacy.status
+   if(latestLegacy.status==='active'){
+    const record=latestLegacy.rows[0],again=project(await json(await request('affiliates/'+record.id)),'affiliates')
+    return exact(again,input)&&equal(record,again)?'already_active':'read_unavailable'
+   }
+  }
   if(deadline.aborted)return 'read_unavailable'
   // Reconfirm durable DB claim and consent after provider reads and just before
   // dispatching. The API has no server-side CAS; ambiguity must never retry.
