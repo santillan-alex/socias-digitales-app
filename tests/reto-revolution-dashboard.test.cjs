@@ -3,7 +3,13 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync(path.join(__dirname,'../src/app/reto-diciembre/RetoClassroom.tsx'),'utf8')
 const styles=new Proxy({},{get:(_,key)=>String(key)})
 function tag(name,omit=[]){return({children,...props})=>{for(const key of omit)delete props[key];return React.createElement(name,props,children)}}
-const mocks={'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')}}
+function loadPure(relative,deps={}){
+ const m={exports:{}};const src=fs.readFileSync(path.join(__dirname,'../src',relative),'utf8')
+ new Function('require','module','exports',ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>deps[name]??require(name),m,m.exports)
+ return m.exports
+}
+const sequence=loadPure('lib/reto-class-sequence.ts'),catalog=loadPure('lib/catalogo-personal.ts',{'./reto-catalogo':{},'./test-accounts':{}})
+const mocks={'@/lib/reto-class-sequence':sequence,'@/lib/catalogo-personal':catalog,'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')}}
 const mod={exports:{}}
 new Function('require','module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(name=>mocks[name]??require(name),mod,mod.exports)
 const Classroom=mod.exports.default
@@ -15,7 +21,7 @@ test('unknown affiliation remains closed without mounting protected class player
  const result=html({negocio:{facturacionUSD:900,comisionUSD:40,puntos:900},ranking:React.createElement('div',null,'Clasificación privada')})
  assert.match(result,/¡Bienvenida al/);assert.match(result,/Reto Diciembre!/);assert.match(result,/Activá tu espacio de ventas/)
  assert.doesNotMatch(result,/data-private-player|Clasificación privada|\$\s*900|\$\s*40/)
- assert.match(result,/Disponible al vincular tu cuenta/);assert.match(result,/lessonInactive/)
+ assert.match(result,/Disponible al vincular tu cuenta/);assert.match(result,/lessonInactive/);assert.match(result,/Estás en el paso 2 de 4/)
 })
 test('all unverified provider states keep lessons closed and show their real status',()=>{
  const copy={sin_conectar:'Activá tu espacio de ventas',pendiente:'Completá tu vinculación',verificando:'Estamos comprobando tu afiliación',error:'No pudimos comprobar tu afiliación'}
@@ -37,9 +43,9 @@ test('a supplied welcome player is available before affiliation without mounting
 })
 test('class progress is passed to the player and shown only when the new record is available',()=>{
  const props={onboarding:{estado:'activa'},clases:[{...clase,completada:true},{...clase,id:'clase_dos',completada:false}]}
- assert.doesNotMatch(html(props),/ · Completada| · Por ver/)
- const active=html({...props,registroProgreso:true});assert.match(active,/ · Completada/);assert.match(active,/ · Por ver/);assert.match(active,/data-registro="true" data-completada="true"/)
- assert.doesNotMatch(html({...props,onboarding:{estado:'sin_conectar'},registroProgreso:true}),/data-private-player| · Completada| · Por ver/)
+ assert.doesNotMatch(html(props),/ · Completada| · Disponible/)
+ const active=html({...props,registroProgreso:true});assert.match(active,/ · Completada/);assert.match(active,/ · Disponible/);assert.match(active,/data-registro="true" data-completada="true"/)
+ assert.doesNotMatch(html({...props,onboarding:{estado:'sin_conectar'},registroProgreso:true}),/data-private-player| · Completada| · Disponible/)
 })
 test('revenue and commission remain separate, and milestones use the supplied revenue points only',()=>{
  const result=html({onboarding:{estado:'activa'},negocio:{facturacionUSD:1000,comisionUSD:75,puntos:300}})
@@ -67,9 +73,10 @@ test('new ranking is shown only after affiliation and never falls back to the ol
 })
 test('real Revolution artwork and community photos replace illustrative generated artwork',()=>{
  const result=html({})
- for(const name of ['flor-bienvenida.webp','flor-encuentro.webp','comunidad-encuentro.webp','comunidad-socias.webp','flor-proximo-paso.webp']){
+ for(const name of ['flor-bienvenida.webp','flor-encuentro.webp','comunidad-encuentro.webp','comunidad-socias.webp','flor-rutina.webp','flor-evento-hotmart.webp','flor-viaje-mar.webp','flor-viaje-india.webp','flor-proximo-paso.webp']){
   assert.ok(result.includes('/reto-diciembre/'+name));assert.ok(fs.statSync(path.join(__dirname,'../public/reto-diciembre',name)).size>0)
  }
+ const gallery=result.split('class="communityPhotos"')[1].split('class="communityBottom"')[0];assert.equal((gallery.match(/<img /g)||[]).length,7)
  assert.doesNotMatch(result,/reto-diciembre-editorial|Imagen ilustrativa|revolution-portada|Who.s next/i)
  assert.match(html({activos:{portadaSrc:'/portada-aprobada.webp'}}),/src="\/portada-aprobada.webp"/)
 })
@@ -80,11 +87,59 @@ test('community permission and upgrade visibility control their respective entry
 test('action links reject unsafe schemes and preserve the server supplied personal catalog',()=>{
  const unsafe=html({onboarding:{estado:'activa',catalogoUrl:'javascript:alert(1)'},brochureUrl:'javascript:alert(2)'})
  assert.doesNotMatch(unsafe,/javascript:/);assert.match(unsafe,/href="\/afiliadas\/catalogo-personal"/);assert.match(unsafe,/href="\/socias"/)
- const personal=html({onboarding:{estado:'activa',catalogoUrl:'/catalogo/mi-tienda'}});assert.match(personal,/href="\/catalogo\/mi-tienda"/)
+ const personal=html({onboarding:{estado:'activa',catalogoUrl:'/catalogo/mi-tienda'}});assert.equal((personal.match(/href="\/catalogo\/mi-tienda" target="_blank" rel="noopener noreferrer"/g)||[]).length,3);assert.match(personal,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio" target="_blank" rel="noopener noreferrer"/);assert.match(personal,/Cotizar envío/)
 })
 test('class errors stay distinct from empty results and long content remains intact',()=>{
  assert.match(html({error:true,clases:null}),/role="alert"/);assert.match(html({error:true,clases:null}),/No pudimos cargar las clases/)
  const empty=html({clases:[]});assert.match(empty,/Todavía no hay clases publicadas/);assert.doesNotMatch(empty,/role="alert"/)
  const long='Título muy largo para comprobar el ajuste de una clase del Reto'.repeat(4)
  assert.ok(html({clases:[{...clase,titulo:long}]}).includes(long))
+})
+
+test('sequence opens completed classes and only the next incompleted lesson in actual order',()=>{
+ const one={...clase,id:'class_one',titulo:'Primera clase',orden:1,completada:true}
+ const two={...clase,id:'class_two',titulo:'Segunda clase',orden:2,completada:false}
+ const three={...clase,id:'class_three',titulo:'Tercera clase',orden:3,completada:false}
+ const props={onboarding:{estado:'activa'},clases:[three,one,two],registroProgreso:true,secuencia:true}
+ const result=html(props)
+ assert.match(result,/data-private-player="class_one"/);assert.match(result,/data-private-player="class_two"/);assert.doesNotMatch(result,/data-private-player="class_three"/)
+ assert.ok(result.indexOf('Primera clase')<result.indexOf('Segunda clase'));assert.ok(result.indexOf('Segunda clase')<result.indexOf('Tercera clase'))
+ assert.match(result,/Completá la clase anterior para seguir/);assert.match(result,/aria-label="Progreso de tus clases" max="3" value="1"/);assert.match(result,/Estás en el paso 3 de 4/)
+ const insert=html({...props,clases:[{...one,completada:false},{...two,completada:true},three]})
+ assert.match(insert,/data-private-player="class_one"/);assert.match(insert,/data-private-player="class_two"/)
+ assert.doesNotMatch(insert,/data-private-player="class_three"/)
+ const allDone=html({...props,clases:[one,{...two,completada:true},{...three,completada:true}]});assert.match(allDone,/Estás en el paso 4 de 4/);assert.match(allDone,/aria-label="Progreso de tus clases" max="3" value="3"/)
+})
+test('a typed published welcome precedes affiliation until its completion, and progress failure does not falsely complete it',()=>{
+ const welcome={...clase,id:'welcome',tipo:'bienvenida',completada:false}
+ const props={clases:[welcome,clase],bienvenida:welcome,secuencia:true,registroProgreso:true}
+ const first=html(props);assert.match(first,/Estás en el paso 1 de 4/);assert.match(first,/Mirá la bienvenida primero/);assert.match(first,/data-private-player="welcome"/);assert.doesNotMatch(first,/data-private-player="clase_fixture"|href="\/afiliadas\/catalogo-personal"/)
+ const done=html({...props,bienvenida:{...welcome,completada:true}});assert.match(done,/Estás en el paso 2 de 4/);assert.match(done,/href="\/afiliadas\/catalogo-personal"/);assert.doesNotMatch(done,/data-private-player="clase_fixture"/)
+ const unknown=html({...props,bienvenida:{...welcome,completada:true},registroProgreso:false});assert.match(unknown,/No pudimos comprobar tu avance en la bienvenida/);assert.match(unknown,/Estás en el paso 1 de 4/);assert.doesNotMatch(unknown,/href="\/afiliadas\/catalogo-personal"|data-completada="true"/)
+ const unpublished=html({clases:[clase],secuencia:true,registroProgreso:false});assert.match(unpublished,/Estás en el paso 2 de 4/);assert.match(unpublished,/href="\/afiliadas\/catalogo-personal"/)
+})
+test('when sequence is enabled and progress cannot be confirmed, neither stale done flags nor lesson players are exposed',()=>{
+ const stale={...clase,completada:true},other={...clase,id:'another',orden:2}
+ for(const props of [{registroProgreso:false,clases:[stale]},{registroProgreso:true,clases:[stale,other]}]){
+  const result=html({...props,onboarding:{estado:'activa',catalogoUrl:'/catalogo/mi-tienda'},secuencia:true,negocio:{facturacionUSD:30,comisionUSD:10,puntos:30}})
+  assert.match(result,/No pudimos comprobar tu avance/);assert.match(result,/Volver a intentar/);assert.match(result,/Avance por comprobar/);assert.doesNotMatch(result,/data-private-player| · Completada|lessonComplete|aria-label="Progreso de tus clases"/)
+  assert.match(result,/Mi facturación/);assert.match(result,/href="\/catalogo\/mi-tienda" target="_blank"/)
+ }
+ const disabled=html({onboarding:{estado:'activa'},clases:[stale,other],registroProgreso:false,secuencia:false})
+ assert.match(disabled,/data-private-player="clase_fixture"/);assert.match(disabled,/data-private-player="another"/);assert.doesNotMatch(disabled,/lessonComplete|data-completada="true"/)
+})
+test('only real canonical personal catalog opens separately; fallback management stays in-app and Andreani is official',()=>{
+ for(const catalogoUrl of [undefined,'/catalogo/ab','/catalogo/admin','/catalogo/mi-tienda?x=1','/catalogo/MiTienda','https://otro.example/catalogo/mi-tienda','/catalogo/mi-tienda/extra']){
+  const result=html({onboarding:{estado:'activa',catalogoUrl}});assert.match(result,/Gestionar mi catálogo/);assert.match(result,/href="\/afiliadas\/catalogo-personal"/);assert.doesNotMatch(result,/href="\/afiliadas\/catalogo-personal" target=|Abrir mi catálogo/)
+  assert.equal((result.match(/target="_blank"/g)||[]).length,1);assert.match(result,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio"/)
+ }
+ assert.doesNotMatch(html({onboarding:{estado:'pendiente',catalogoUrl:'/catalogo/mi-tienda'}}),/href="\/catalogo\/mi-tienda"|andreani.com/)
+})
+
+test('immersive route keeps responsive two-step columns, one-column business tools and the seven-photo gallery',()=>{
+ const css=fs.readFileSync(path.join(__dirname,'../src/app/reto-diciembre/RetoClassroom.module.css'),'utf8')
+ assert.match(css,/@media\(max-width:850px\)\{\.journeySteps\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
+ assert.match(css,/@media\(max-width:639px\)[^\n]*\.businessTools\{grid-template-columns:minmax\(0,1fr\)/)
+ assert.match(css,/\.journeySteps li\{min-width:0\}/);assert.match(css,/\.journeyStep>span:nth-child\(2\)\{min-width:0;overflow-wrap:anywhere\}/)
+ assert.match(css,/\.communityPhotos figure:nth-child\(3\)\{display:block\}/);assert.match(css,/\.welcomeRetry\{grid-column:1\/-1/)
 })

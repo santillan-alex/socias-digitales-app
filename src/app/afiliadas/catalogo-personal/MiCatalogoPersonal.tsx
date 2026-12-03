@@ -49,8 +49,7 @@ export default function MiCatalogoPersonal({inicial,enlacesHabilitados=false,aut
   </div>
  </section>}
  {elegible&&<section className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[#E7DDD5] py-4">
-  <div className="min-w-0"><h2 className="font-impact text-lg font-semibold">Productos de Flor</h2><p className="mt-1 text-sm leading-5 text-[#655B56]">Tu catálogo muestra la selección de productos publicada por Flor.</p></div>
-  <Link href="/catalogo" prefetch={false} className="inline-flex min-h-11 items-center rounded-full border border-[#E7DDD5] bg-[#FFFDFA] px-5 text-sm font-medium text-[#294A38] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#294A38]">Ver catálogo común</Link>
+  <div className="min-w-0"><h2 className="font-impact text-lg font-semibold">Productos de Flor</h2><p className="mt-1 text-sm leading-5 text-[#655B56]">Vinculá tu cuenta para ver los productos autorizados y compartir tu propio catálogo.</p></div>
  </section>}
  </main>
 }

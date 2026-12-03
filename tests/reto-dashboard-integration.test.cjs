@@ -42,6 +42,16 @@ test('unknown progress stays unknown and no welcome is inferred from a title or 
  assert.equal(l.bienvenida,null);assert.equal(l.videoBienvenida,undefined);assert.equal(l.registroProgreso,false);assert.equal(legacy.progressReads,0)
  for(const opts of [{partial:true},{classError:true},{classes:[classes[0],classes[0]]},{classes:[{...classes[0],tipo:'guess'}]}]){const p=(await pageFixture(opts).m.default()).props;assert.equal(p.error,true);assert.equal(p.clases,null)}
 })
+test('lesson sequence is opted-in only alongside the learning feature and remains enabled if progress read fails',async()=>{
+ const old=process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED
+ try{
+  process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED='true'
+  assert.equal((await pageFixture().m.default()).props.secuencia,true)
+  const unknown=(await pageFixture({progressError:true}).m.default()).props;assert.equal(unknown.secuencia,true);assert.equal(unknown.registroProgreso,false)
+  const disabled=(await pageFixture({learning:false,classes:classes.map(c=>({...c,tipo:undefined}))}).m.default()).props;assert.equal(disabled.secuencia,false)
+  process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED='false';assert.equal((await pageFixture().m.default()).props.secuencia,false)
+ }finally{if(old===undefined)delete process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED;else process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED=old}
+})
 test('pending or withdrawn affiliation never fakes an unlocked classroom, income, or sales intake',async()=>{
  const pending=pageFixture({affiliation:'pendiente'}),p=(await pending.m.default()).props;assert.equal(p.onboarding.estado,'pendiente');assert.deepEqual(p.negocio,unknown());assert.equal(p.ranking,undefined);assert.equal(pending.businessReads,0);assert.equal(p.bienvenida.id,welcomeId)
  const withdrawn=(await pageFixture({withdrawn:true}).m.default()).props;assert.equal(withdrawn.onboarding.estado,'pendiente');assert.deepEqual(withdrawn.negocio,unknown());assert.equal(withdrawn.ranking,undefined)
@@ -92,16 +102,22 @@ test('real members outside the pilot keep the current classroom without any new 
  assert.equal(v.type,'Aula');assert.equal(v.props.onboarding.estado,'pendiente');assert.equal(pilot.legacyReads,0);assert.equal(v.props.brochureUrl,'/socias/reto-diciembre')
 })
 function videoFixture(opts={}){
- let reads=0,states=0,affiliations=0,signs=0,flags=0,experienceReads=0
+ let reads=0,states=0,affiliations=0,signs=0,flags=0,experienceReads=0,sequenceReads=0
  const key=`reto-diciembre/${classId}/${welcomeId}.mp4`,row={id:classId,activo:true,video_key:key,tipo:opts.kind??'clase',...opts.row}
- const m=load('src/app/api/reto-diciembre/[id]/video/route.ts',{'@/lib/reto-experience':{retoExperienciaNuevaPara:id=>{experienceReads++;return !(opts.experienceChanged&&experienceReads>1)&&experience.retoExperienciaNuevaPara(id,opts.rollout??rollout)}},'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>{states++;return {estado:opts.state??(opts.revoked&&states>1?'revocada':'aprobada'),usuariaId:opts.ownerChanged&&states>1?other:owner}},retoAprendizajeHabilitado:()=>{flags++;return opts.learning!==false&&!(opts.flagChanged&&flags>1)},claveVideoReto:(id,k)=>id===classId&&k===key},'@/lib/supabase/admin':{createAdminClient:()=>({from(){const q={select(){return q},eq(){return q},async maybeSingle(){reads++;return {data:opts.missing?null:opts.withdrawDuringProvider&&affiliations>1?{...row,activo:false}:opts.changed&&reads>1?{...row,video_key:'changed'}:row,error:opts.dbError?{}:null}}};return q}})},'@/lib/class-management':{esUuid:uuid},'@/lib/r2-upload':{r2Configurado:()=>!opts.noStorage,firmarVideoReto:()=>{signs++;return 'https://signed.invalid/video'}},'@/lib/reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>opts.inscripta===true,leerMiAfiliacionReto:async()=>{affiliations++;return {estado:opts.withdrawn&&affiliations>1?'pendiente':opts.affiliation??'verificada'}}}})
- return {m,get signs(){return signs},get affiliations(){return affiliations},get reads(){return reads}}
+ const m=load('src/app/api/reto-diciembre/[id]/video/route.ts',{'@/lib/reto-class-sequence':{secuenciaRetoHabilitada:()=>opts.sequence===true},'@/lib/reto-class-sequence-server':{comprobarSecuenciaClaseReto:async(_db,who,clase)=>{assert.equal(who,owner);assert.equal(clase,classId);sequenceReads++;return opts.sequenceState??'abierta'}}, '@/lib/reto-experience':{retoExperienciaNuevaPara:id=>{experienceReads++;return !(opts.experienceChanged&&experienceReads>1)&&experience.retoExperienciaNuevaPara(id,opts.rollout??rollout)}},'next/server':{NextResponse:{json:(body,init)=>Response.json(body,init)}},'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>{states++;return {estado:opts.state??(opts.revoked&&states>1?'revocada':'aprobada'),usuariaId:opts.ownerChanged&&states>1?other:owner}},retoAprendizajeHabilitado:()=>{flags++;return opts.learning!==false&&!(opts.flagChanged&&flags>1)},claveVideoReto:(id,k)=>id===classId&&k===key},'@/lib/supabase/admin':{createAdminClient:()=>({from(){const q={select(){return q},eq(){return q},async maybeSingle(){reads++;return {data:opts.missing?null:opts.withdrawDuringProvider&&affiliations>1?{...row,activo:false}:opts.changed&&reads>1?{...row,video_key:'changed'}:row,error:opts.dbError?{}:null}}};return q}})},'@/lib/class-management':{esUuid:uuid},'@/lib/r2-upload':{r2Configurado:()=>!opts.noStorage,firmarVideoReto:()=>{signs++;return 'https://signed.invalid/video'}},'@/lib/reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>opts.inscripta===true,leerMiAfiliacionReto:async()=>{affiliations++;return {estado:opts.withdrawn&&affiliations>1?'pendiente':opts.affiliation??'verificada'}}}})
+ return {m,get signs(){return signs},get affiliations(){return affiliations},get reads(){return reads},get sequenceReads(){return sequenceReads}}
 }
 const videoRequest=(query='')=>new Request('https://app.sociasdigitales.com/api/reto-diciembre/'+classId+'/video'+query),context={params:Promise.resolve({id:classId})}
 test('video authorization allows only an explicit published welcome before Whop, requires real affiliation for every class',async()=>{
  const welcome=videoFixture({kind:'bienvenida',affiliation:'pendiente'}),r=await welcome.m.GET(videoRequest(),context);assert.equal(r.status,200);assert.equal(welcome.affiliations,0);assert.equal(welcome.signs,1);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(r.headers.get('x-content-type-options'),'nosniff')
  for(const opts of [{kind:'clase',affiliation:'pendiente'},{kind:'bienvenida',learning:false,affiliation:'pendiente'},{state:'pendiente',kind:'bienvenida'},{state:'revocada',kind:'bienvenida'},{row:{activo:false}},{missing:true},{kind:'inferred-by-title'}]){const f=videoFixture(opts);assert.notEqual((await f.m.GET(videoRequest(),context)).status,200);assert.equal(f.signs,0)}
  const active=videoFixture();assert.equal((await active.m.GET(videoRequest(),context)).status,200);assert.equal(active.affiliations,2)
+})
+test('sequential video access denies a locked or unavailable regular class before signing, while welcome and off flag retain the prior route',async()=>{
+ for(const [sequenceState,status] of [['bloqueada',403],['error',503]]){const f=videoFixture({sequence:true,sequenceState});const r=await f.m.GET(videoRequest(),context);assert.equal(r.status,status);assert.equal(f.signs,0);assert.equal(f.sequenceReads,1)}
+ const active=videoFixture({sequence:true});assert.equal((await active.m.GET(videoRequest(),context)).status,200);assert.equal(active.sequenceReads,1);assert.equal(active.signs,1)
+ const welcome=videoFixture({sequence:true,sequenceState:'bloqueada',kind:'bienvenida',affiliation:'pendiente'});assert.equal((await welcome.m.GET(videoRequest(),context)).status,200);assert.equal(welcome.sequenceReads,0)
+ const off=videoFixture({sequence:false,sequenceState:'bloqueada'});assert.equal((await off.m.GET(videoRequest(),context)).status,200);assert.equal(off.sequenceReads,0)
 })
 test('withdrawn cohort, changed class/key/owner, disabled gate or foreign request parameters never produce a signed URL',async()=>{
  for(const opts of [{revoked:true},{ownerChanged:true},{changed:true},{flagChanged:true},{dbError:true},{noStorage:true},{affiliation:'error'},{withdrawn:true},{withdrawDuringProvider:true}]){const f=videoFixture(opts);assert.notEqual((await f.m.GET(videoRequest(),context)).status,200);assert.equal(f.signs,0)}

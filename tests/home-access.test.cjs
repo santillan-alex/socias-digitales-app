@@ -350,7 +350,7 @@ test('SSR Inicio: pendiente Farmasi adicional no oculta el acceso Socias', async
   assert.doesNotMatch(html, /data-inicio-farmasi/)
 })
 
-test('SSR Inicio: compartir catálogo únicamente con Socias activas y piloto habilitado', async () => {
+test('SSR Inicio: acceso al catálogo propio, sin compartir el catálogo común, únicamente con Socias activas', async () => {
   const opciones = [
     [socia, true, true], [socia, false, false],
     [{...socia, tipo_usuario:'gratuito'}, true, false],
@@ -361,7 +361,7 @@ test('SSR Inicio: compartir catálogo únicamente con Socias activas y piloto ha
   for (const [perfil, retoHabilitado, visible] of opciones) {
     const p = pagina({perfil, retoHabilitado})
     const html = renderToStaticMarkup(await p.page())
-    assert.equal(html.includes('Copiar link del catálogo'), visible)
-    assert.equal(html.includes('data-catalogo-url="https://app.sociasdigitales.com/catalogo"'), visible)
+    assert.equal(html.includes('href="/afiliadas/catalogo-personal"'), visible)
+    assert.doesNotMatch(html,/Copiar link del catálogo|data-catalogo-url=|href="\/catalogo"/)
   }
 })

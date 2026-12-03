@@ -5,6 +5,8 @@ import {estadoRetoDiciembre,retoAprendizajeHabilitado,claveVideoReto} from './re
 import {leerMiAfiliacionReto,soyInscriptaRetoDiciembreValida} from './reto-affiliate-gate-server'
 import {esUuid} from './class-management'
 import {retoExperienciaNuevaPara} from './reto-experience'
+import {secuenciaRetoHabilitada} from './reto-class-sequence'
+import {comprobarSecuenciaClaseReto} from './reto-class-sequence-server'
 
 export type TipoClaseReto='bienvenida'|'clase'
 export {retoAprendizajeHabilitado}
@@ -42,7 +44,7 @@ export async function registrarProgresoReto(claseId:unknown):Promise<ResultadoRe
   if(!esUuid(auth.usuariaId)||!retoExperienciaNuevaPara(auth.usuariaId))return {status:403}
   const pendiente=auth.estado==='pendiente'&&await soyInscriptaRetoDiciembreValida(auth.usuariaId)
   if(auth.estado!=='aprobada'&&!pendiente)return {status:403}
-  const db=createAdminClient()
+  const db=createAdminClient(),secuencia=secuenciaRetoHabilitada()
   const read=()=>db.from('reto_diciembre_clases').select('id,activo,tipo,video_key').eq('id',claseId).eq('activo',true).maybeSingle()
   const before=await read(),c=before.data
   if(before.error)return {status:503}
@@ -53,9 +55,16 @@ export async function registrarProgresoReto(claseId:unknown):Promise<ResultadoRe
   const vigente=access.estado==='aprobada'||access.estado==='pendiente'&&c.tipo==='bienvenida'&&await soyInscriptaRetoDiciembreValida(auth.usuariaId)
   if(!retoAprendizajeHabilitado()||!retoExperienciaNuevaPara(auth.usuariaId)||!vigente||access.usuariaId!==auth.usuariaId)return {status:403}
   if(JSON.stringify(after.data)!==JSON.stringify(c))return {status:409}
+  if(secuenciaRetoHabilitada()!==secuencia)return {status:409}
+  if(secuencia&&c.tipo==='clase'){
+   const sec=await comprobarSecuenciaClaseReto(db,auth.usuariaId,claseId)
+   if(sec!=='abierta')return {status:sec==='error'?503:403}
+   const afiliacion=await leerMiAfiliacionReto()
+   if(afiliacion.estado!=='verificada'||!secuenciaRetoHabilitada()||!retoAprendizajeHabilitado()||!retoExperienciaNuevaPara(auth.usuariaId))return {status:403}
+  }
   // The RPC locks and rechecks the actual cohort/class before the write. Neither
   // owner nor key is accepted from the request; this also rejects replacements.
-  const saved=await db.rpc(pendiente?'registrar_progreso_reto_diciembre_inscripta':'registrar_progreso_reto_diciembre',{p_usuaria_id:auth.usuariaId,p_clase_id:claseId,p_tipo:c.tipo,p_video_key:c.video_key}),r=saved.data
+  const saved=secuencia&&c.tipo==='clase'?await db.rpc('registrar_progreso_reto_diciembre_secuencial',{p_usuaria_id:auth.usuariaId,p_clase_id:claseId,p_video_key:c.video_key}):await db.rpc(pendiente?'registrar_progreso_reto_diciembre_inscripta':'registrar_progreso_reto_diciembre',{p_usuaria_id:auth.usuariaId,p_clase_id:claseId,p_tipo:c.tipo,p_video_key:c.video_key}),r=saved.data
   if(saved.error)return {status:503}
   if(!r||r.clase_id!==claseId||typeof r.completada_at!=='string'||!Number.isFinite(Date.parse(r.completada_at))||Date.parse(r.completada_at)>Date.now()+clockTolerance)return {status:409}
   return {status:200,claseId,completada:true}

@@ -64,6 +64,7 @@ test('published class video is offered only to an approved cohort member',async(
   const route=load('src/app/api/reto-diciembre/[id]/video/route.ts',{'@/lib/reto-experience':{retoExperienciaNuevaPara:()=>true},
    'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':x.module,'@/lib/class-management':{esUuid:v=>v===id},
    '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>{calls.push(table);return query}})},
+   '@/lib/reto-class-sequence':{secuenciaRetoHabilitada:()=>false},'@/lib/reto-class-sequence-server':{comprobarSecuenciaClaseReto:async()=>{throw Error('sequence off')}},
    '@/lib/reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>false,leerMiAfiliacionReto:async()=>({estado:'verificada'})},
    '@/lib/r2-upload':{firmarVideoReto:()=> 'https://example.invalid/video',r2Configurado:()=>true}
   })

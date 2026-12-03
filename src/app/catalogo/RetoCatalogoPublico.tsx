@@ -10,7 +10,7 @@ import {EMPTY_MIRROR,esMirrorPublico,type MirrorPublic} from '@/lib/whop-public-
 import { botonReto, DetalleProductoReto, TarjetaProductoReto } from '@/components/reto-catalogo/RetoCatalogoCompartido'
 import { esCatalogoPublicoReto, reconciliarDetalleReto, type CatalogoPublicoReto } from '@/lib/reto-catalogo'
 
-export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR }: { inicial: CatalogoPublicoReto; espejoInicial?:MirrorPublic; urlCompartir: string }) {
+export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR }: { inicial: CatalogoPublicoReto; espejoInicial?:MirrorPublic }) {
   const [espejo,setEspejo]=useState(espejoInicial)
   const [catalogo,setCatalogo]=useState(inicial),[busqueda,setBusqueda]=useState(''),[categoria,setCategoria]=useState<CategoriaCatalogoPublico>('todas')
   const [detalleId,setDetalleId]=useState<string|null>(null),[cargando,setCargando]=useState(false),[mensaje,setMensaje]=useState(''),[recarga,setRecarga]=useState(0)

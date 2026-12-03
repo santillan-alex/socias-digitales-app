@@ -146,3 +146,41 @@
 @media(max-width:639px){.dashboard{padding-inline:16px}.topNav{padding-bottom:8px}.edition{max-width:190px;font-size:8px;gap:6px;justify-content:flex-end;text-align:right}.edition span{font-size:18px}.hero{border-radius:18px}.heroBottom{align-items:flex-start;flex-direction:column;gap:20px;padding:22px}.heroTitle{font-size:35px!important}.heroCta{min-height:46px;padding-inline:17px;font-size:12px}.sectionNav{column-gap:20px;justify-content:flex-start}.sectionNav a{font-size:11px}.welcome{grid-template-columns:minmax(0,1fr);gap:24px;padding-block:30px}.welcomeCopy>p:not(.step){max-width:none;font-size:13px}.florPortrait{margin-top:20px!important}.florPortrait img{width:60px;height:70px}.welcomeVideo{padding:18px}.player{min-height:190px}.videoUnavailable{min-height:210px}.affiliation{gap:20px;padding:22px}.affiliationIntro{gap:12px}.stepCircle{width:38px;height:38px;font-size:12px}.affiliation>.lightButton,.affiliation>.darkButton{margin-left:0;width:100%}.affiliationIntro>div>p:last-child{font-size:12px}.classes,.business,.community{margin-top:36px}.lessonGrid{gap:14px}.lesson{padding:16px;border-radius:16px}.lessonTop{min-height:70px;margin-bottom:14px;padding-bottom:14px}.lessonNumber{font-size:48px}.lessonTop>svg{width:25px;height:25px}.lessonLabel{font-size:8px}.dashboard .lesson h3{font-size:15px;line-height:1.4}.lessonDescription{font-size:11px}.lessonAction>span{font-size:10px}.lessonAction :global(button){padding-inline:12px;font-size:11px}.business{padding-top:28px}.salesTotal,.commissionTotal,.pointsTotal{padding:22px 20px}.businessOverview p{font-size:35px}.salesTotal p{font-size:48px}.metricLabel{font-size:9px}.businessOverview p+span{font-size:10px}.goalsHeading{gap:9px;margin-top:28px}.dashboard .goalsHeading h3{font-size:23px;max-width:calc(100% - 36px)}.goalsHeading>span{width:100%;margin-left:33px}.goals{gap:12px}.goal{padding:18px 16px;border-radius:16px}.goalTop{font-size:8px}.goalTop>svg{width:19px;height:19px}.goalNumber{font-size:38px;margin-top:18px!important}.goalNumber>span{display:block;margin-top:7px;font-size:10px}.dashboard .goal h4{font-size:12px}.goalEquivalent{font-size:10px}.goalProgress{font-size:9px}.community{padding-top:28px}.communityHeading>svg{width:30px;height:30px}.communityPhotos{gap:10px;margin-top:24px}.communityPhotos figure{border-radius:12px}.communityBottom{gap:18px}.communityBottom>.darkButton{width:100%}.upgrade{grid-template-columns:minmax(0,1fr);margin-top:40px;border-radius:20px}.upgradePhoto{min-height:0;height:280px}.upgradePhoto img{object-position:50% 36%}.upgradeCopy{padding:28px 24px 32px}.upgrade .pinkButton{width:100%;padding-inline:15px;font-size:12px}}
 @media(max-width:359px){.lessonGrid{grid-template-columns:minmax(0,1fr)}.lesson{padding:20px}.lessonTop{min-height:78px}.lessonNumber{font-size:58px}.dashboard .lesson h3{font-size:18px}.lessonDescription{font-size:12px}.lessonLabel{font-size:9px}.goals{grid-template-columns:minmax(0,1fr)}.goalNumber{font-size:48px}.goalNumber>span{display:inline;font-size:12px}.communityPhotos{grid-template-columns:1fr 1fr;gap:10px}.communityPhotos figure:nth-child(3){display:none}.communityPhotos figure,.communityPhotos .communityPhotoMiddle{aspect-ratio:3/4}.edition{max-width:155px;font-size:7px}.heroTitle{font-size:31px!important}}
 @media(prefers-reduced-motion:reduce){.dashboard :is(a,button){transition:none}}
+/* Immersive Reto route — the published progress, never a simulated completion. */
+.journey{margin-top:20px;padding:24px;border:1px solid var(--reto-line);border-radius:22px;background:#fffdfa}
+.journeyHeading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:18px}
+.dashboard .journeyHeading h2{font-family:var(--font-playfair),Georgia,serif;font-size:26px;line-height:1.15;font-weight:500;letter-spacing:-.025em;margin-top:4px}
+.journeyHeading>span{font-size:11px;color:var(--reto-wine);font-weight:600;white-space:nowrap}
+.journeySteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0;margin:0;list-style:none}
+.journeySteps li{min-width:0}
+.journeyStep{display:flex;min-height:90px;align-items:center;gap:11px;padding:14px 12px;border-radius:14px;border:1px solid #e7ddd5;color:var(--reto-muted);background:#f6f2ee;text-decoration:none}
+.journeyNumber{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:#fffdfa;border:1px solid #ded6cf;color:var(--reto-muted);font-size:11px;font-weight:700}
+.journeyNumber svg{width:16px;height:16px}
+.journeyStep strong{display:block;color:var(--reto-ink);font-size:13px;line-height:1.25}
+.journeyStep small{display:block;font-size:10px;line-height:1.5;margin-top:4px}
+.journeyCurrent{background:var(--reto-pink);border-color:#e6a9be;box-shadow:inset 0 0 0 1px #e6a9be}
+.journeyCurrent .journeyNumber{background:var(--reto-wine);border-color:var(--reto-wine);color:#fffdfa}
+.journeyDone:not(.journeyCurrent){background:#e8eee6;border-color:#cedacd}
+.journeyDone .journeyNumber{background:var(--reto-green);border-color:var(--reto-green);color:#fffdfa}
+.journeyArrow{margin-left:auto;width:17px!important;height:17px!important;color:var(--reto-wine)}
+.affiliation{scroll-margin-top:28px}
+.lessonCurrent{border-color:#e6a9be;background:#fff8fa}
+.lessonComplete{border-color:#cfdcd0;background:#f4f8f3}
+.lessonComplete .lessonTop{color:var(--reto-green)}
+.lessonProgress{display:block;appearance:none;width:100%;height:8px;border:0;border-radius:99px;overflow:hidden;background:var(--reto-line);margin-top:14px}
+.lessonProgress::-webkit-progress-bar{background:var(--reto-line);border-radius:99px}.lessonProgress::-webkit-progress-value{background:var(--reto-green);border-radius:99px}.lessonProgress::-moz-progress-bar{background:var(--reto-green);border-radius:99px}
+.businessTools{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.toolCard{display:flex;align-items:center;gap:14px;padding:18px 16px;border:1px solid var(--reto-line);border-radius:17px;background:#fffdfa;color:var(--reto-green);min-width:0}
+.toolCard:nth-child(2){background:#f0e4d4;border-color:#e4d3bf}
+.toolCard span{flex:1;min-width:0}.toolCard strong{display:block;font-size:13px;line-height:1.4}.toolCard small{display:block;margin-top:4px;font-size:11px;line-height:1.5;color:var(--reto-muted)}.toolCard>svg:last-child{width:18px;height:18px}
+.communityLead{margin-top:14px!important;max-width:620px;color:var(--reto-muted);font-size:13px;line-height:1.75}
+.communityPhotos{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:dense;align-items:stretch;grid-auto-rows:clamp(140px,20vw,240px);gap:14px}
+.communityPhotos figure,.communityPhotos .communityPhotoMiddle{aspect-ratio:auto;min-width:0}
+.communityPhotos .communityPhotoFeature{grid-column:span 2;grid-row:span 2}
+.communityPhotos img{object-position:center 40%}
+@media(max-width:850px){.journeySteps{grid-template-columns:repeat(2,minmax(0,1fr))}.journeyStep{min-height:76px}.communityPhotos{grid-auto-rows:190px}}
+@media(max-width:639px){.journey{margin-top:14px;padding:18px 14px}.journeyHeading{align-items:flex-start}.dashboard .journeyHeading h2{font-size:23px}.journeyHeading>span{font-size:10px;white-space:normal;text-align:right;max-width:90px}.journeySteps{gap:8px}.journeyStep{min-height:74px;padding:10px;gap:8px}.journeyNumber{width:28px;height:28px}.journeyStep strong{font-size:12px}.journeyStep small{font-size:9px}.journeyArrow{display:none}.businessTools{grid-template-columns:minmax(0,1fr)}.toolCard{padding:14px}.communityPhotos{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:175px;gap:10px}.communityPhotos .communityPhotoFeature{grid-column:span 2;grid-row:span 1}.communityPhotos figure:nth-child(3){display:block}.communityPhotos figure{border-radius:15px}}
+@media(max-width:359px){.journeyStep{gap:6px;padding:9px 7px}.journeyNumber{width:25px;height:25px}.communityPhotos{grid-auto-rows:145px}}
+
+.welcomeRetry{grid-column:1/-1;padding:14px 16px;border:1px solid var(--reto-line);border-radius:14px;background:#fffdfa;color:var(--reto-muted);font-size:13px;line-height:1.6}.welcomeRetry a{display:inline-flex;min-height:44px;align-items:center;color:var(--reto-green);font-weight:600;text-decoration:underline}
+.journeyStep>span:nth-child(2){min-width:0;overflow-wrap:anywhere}

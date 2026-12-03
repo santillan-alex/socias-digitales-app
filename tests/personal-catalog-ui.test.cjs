@@ -69,7 +69,7 @@ const aliasRules={aliasCatalogoPersonal:x=>typeof x==='string'&&x.length>=3,esAl
 const Private=load('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'next/link':{default:Link},'@/lib/catalogo-personal':aliasRules}).default
 const preview=props=>render(React.createElement(Private,props))
 test('private view preserves top navigation, committed alias states, eligibility and affiliate CTA',()=>{
- const granted=preview({inicial:{estado:'lista',alias:null,elegible:true},enlacesHabilitados:true});assert.match(granted,/Volver a mi inicio/);assert.ok(granted.indexOf('<nav')<granted.indexOf('<h1'));assert.match(granted,/Alias por reservar/);assert.match(granted,/Afiliarme a Flor en Whop/);assert.match(granted,/Reservar el alias por sí solo no autoriza su publicación/)
+ const granted=preview({inicial:{estado:'lista',alias:null,elegible:true},enlacesHabilitados:true});assert.match(granted,/Volver a mi inicio/);assert.ok(granted.indexOf('<nav')<granted.indexOf('<h1'));assert.match(granted,/Alias por reservar/);assert.match(granted,/Afiliarme a Flor en Whop/);assert.match(granted,/Reservar el alias por sí solo no autoriza su publicación/);assert.doesNotMatch(granted,/href="\/catalogo"|Ver catálogo común/)
  const farmasi=preview({inicial:{estado:'lista',alias:null,elegible:false}});assert.match(farmasi,/Acceso no habilitado/);assert.doesNotMatch(farmasi,/whop\.com\/mujerblack|Ver catálogo común|<input/)
  const previously=preview({inicial:{estado:'lista',alias:{alias:'mi-tienda',consentimiento:true,revision:1},elegible:false}});assert.match(previously,/Retirar autorización anterior/);assert.doesNotMatch(previously,/whop\.com\/mujerblack/)
  const saved=preview({inicial:{estado:'lista',alias:{alias:'mi-tienda',consentimiento:false,revision:1},elegible:true}});assert.match(saved,/Alias reservado/);assert.ok(!saved.includes('>Alias reservado</button>'));assert.match(saved,/disabled=""[^>]*value="mi-tienda"/)
@@ -78,6 +78,6 @@ test('private view preserves top navigation, committed alias states, eligibility
 const Muestra=load('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})}}).default
 test('public showcase link remains gated by saved opt-in, eligibility and feature state',()=>{
  for(const [publica,elegible,habilitada,allowed] of [[false,true,true,false],[true,true,false,false],[true,false,true,false],[true,true,true,true]]){
- const html=render(React.createElement(Muestra,{inicial:{alias:'mi-tienda',publica,revision:1},elegible,habilitada,enlacesHabilitados:true}));assert.equal(html.includes('href="https://app.sociasdigitales.com/catalogo/mi-tienda"'),allowed);assert.match(html,/Guardar autorización de muestra/);assert.match(html,/sin atribución comercial/)
+ const html=render(React.createElement(Muestra,{inicial:{alias:'mi-tienda',publica,revision:1},elegible,habilitada,enlacesHabilitados:true}));assert.equal(html.includes('href="https://app.sociasdigitales.com/catalogo/mi-tienda"'),allowed);assert.match(html,/Guardar autorización de muestra/);assert.match(html,/sin atribución comercial/);if(allowed)assert.match(html,/rel="noopener noreferrer" target="_blank"/)
  }
 })
