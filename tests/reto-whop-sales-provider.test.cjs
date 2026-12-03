@@ -67,9 +67,18 @@ test('membership and affiliate identities must match merchant, buyer, product, v
 })
 test('commission requires exactly one collected Affiliate Fee; no rates, no unrelated/uncollected/ambiguous fee, no mixed money',async()=>{
  const variants=[
- [fees([]),'commission_unverified'],[fees([fee(),fee()]),'commission_unverified'],[fees([fee({origin:'marketplace_affiliate_fee'})]),'commission_unverified'],[fees([fee(),fee({origin:'marketplace_affiliate_fee'})]),'commission_unverified'],[fees([fee({type:'whop_fee'})]),'commission_unverified'],[fees([fee({collected_at:null})]),'commission_unverified'],[fees([fee({collected_at:'2026-12-01T03:00:00Z'})]),'commission_unverified'],[fees([fee({amount:money('0.00')})]),'commission_unverified'],[fees([fee({amount:money('-9.00')})]),'commission_unverified'],[fees([fee({amount:money('50000.00'),settlement_amount:money('50000.00')})]),'commission_unverified'],[fees([fee({amount:money('321.99')})]),'commission_unverified'],[fees([fee({amount:money('321.98','usd'),settlement_amount:money('321.98','usd')})]),'currency_mismatch'],[fees([fee({settlement_amount:money('321.98','usd')})]),'currency_mismatch'],[fees([fee()],{has_next_page:true}),'commission_unverified'],[fees([fee()],{has_previous_page:true}),'commission_unverified']
+ [fees([]),'commission_unverified'],[fees([fee(),fee()]),'commission_unverified'],[fees([fee({origin:'marketplace_affiliate_fee'})]),'commission_unverified'],[fees([fee(),fee({origin:'marketplace_affiliate_fee'})]),'commission_unverified'],[fees([fee({type:'unknown_fee_family'})]),'commission_unverified'],[fees([fee({collected_at:null})]),'commission_unverified'],[fees([fee({collected_at:'2026-12-01T03:00:00Z'})]),'commission_unverified'],[fees([fee({amount:money('0.00')})]),'commission_unverified'],[fees([fee({amount:money('-9.00')})]),'commission_unverified'],[fees([fee({amount:money('50000.00'),settlement_amount:money('50000.00')})]),'commission_unverified'],[fees([fee({amount:money('321.99')})]),'commission_unverified'],[fees([fee({amount:money('321.98','usd'),settlement_amount:money('321.98','usd')})]),'currency_mismatch'],[fees([fee({settlement_amount:money('321.98','usd')})]),'currency_mismatch'],[fees([fee()],{has_next_page:true}),'commission_unverified'],[fees([fee()],{has_previous_page:true}),'commission_unverified']
  ]
  for(const [raw,reason] of variants)assert.deepEqual(await exact(fixture({fees:raw})),{estado:'revisar',paymentId:PAY,reason})
+})
+test('direct specific affiliate origin is authoritative across documented broad fee families only',async()=>{
+ for(const type of ['affiliate_program_fee','other_fee','whop_fee','processing_fee']){
+  const result=await exact(fixture({fees:fees([fee({type,origin:'affiliate_fee'})])}));assert.deepEqual(result,{estado:'verificada',venta:proof},type)
+ }
+ for(const line of [fee({type:'unknown_fee',origin:'affiliate_fee'}),fee({type:'other_fee',origin:'marketplace_affiliate_fee'}),fee({type:'whop_fee',origin:'whop_processing_fee'}),fee({type:'affiliate_program_fee',origin:'application_fee'})]){
+  assert.deepEqual(await exact(fixture({fees:fees([line])})),{estado:'revisar',paymentId:PAY,reason:'commission_unverified'})
+ }
+ assert.deepEqual(await exact(fixture({fees:fees([fee({type:'other_fee'}),fee({type:'whop_fee'})])})),{estado:'revisar',paymentId:PAY,reason:'commission_unverified'})
 })
 test('exact payment readback holds observed refund or changed evidence rather than granting stale credit',async()=>{
  for(const [again,reason] of [[pay({substatus:'partially_refunded'}),'refund_or_dispute'],[pay({updated_at:'2026-12-02T03:03:00Z'}),'provider_changed'],[pay({presentment_total:money('12500.00')}),'provider_changed']]){
@@ -125,6 +134,14 @@ test('fee diagnostic distinguishes actual malformed/foreign sign/time evidence w
  ]){
   const f=fixture({diag:true,fees:raw}),r=await f.m.diagnosticarComisionesPilotoWhopReto(diagEnv,f.f,now)
   assert.equal(r.affiliateVerified.shapes[shape],1,shape);assert.equal(r.affiliateVerified.payments,1)
+ }
+})
+test('pilot diagnostic identifies only exact documented broad fee family using fixed counts, never raw unknown value',async()=>{
+ for(const [type,shape,ok] of [['whop_fee','fee_familia_whop',true],['processing_fee','fee_familia_procesamiento',true],['other_fee','fee_familia_otra',true],['SECRET_UNRECOGNIZED_PROVIDER_PAYLOAD','fee_familia_no_admitida',false]]){
+  const f=fixture({diag:true,fees:fees([fee({type,origin:'affiliate_fee'})])}),r=await f.m.diagnosticarComisionesPilotoWhopReto(diagEnv,f.f,now)
+  assert.equal(r.affiliateVerified.shapes.fee_familia_distinta,1);assert.equal(r.affiliateVerified.shapes[shape],1)
+  assert.equal(r.affiliateVerified.shapes[ok?'comision_verificada':'comision_en_revision'],1)
+  assert.doesNotMatch(JSON.stringify(r),/SECRET_UNRECOGNIZED_PROVIDER_PAYLOAD/)
  }
 })
 test('pilot fee diagnosis is disabled unless exact two distinct IDs and explicit production pilot flags, never arbitrary scan',async()=>{

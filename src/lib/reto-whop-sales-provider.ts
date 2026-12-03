@@ -82,6 +82,11 @@ function membershipIdentity(raw:unknown,base:Base):{affiliateId:string;affiliate
  if(!obj(a)||!id(a.id,AFF)||!id(a.user_id,USER)||a.user_id===base.buyerId||a.enabled!==true||!['custom','member','global'].includes(String(a.commission_source)))return {reason:'affiliate_unverified'}
  return {affiliateId:a.id,affiliateUserId:a.user_id}
 }
+// Current Whop PaymentFee contract: type is the broad fee family; origin
+// identifies the specific fee line. A direct affiliate_fee is distinct from
+// marketplace_affiliate_fee. Require a documented family, not an arbitrary string.
+const PAYMENT_FEE_FAMILIES=['whop_fee','processing_fee','affiliate_program_fee','other_fee'] as const
+function knownFeeFamily(value:unknown):value is typeof PAYMENT_FEE_FAMILIES[number]{return typeof value==='string'&&(PAYMENT_FEE_FAMILIES as readonly string[]).includes(value)}
 function collectedCommission(raw:unknown,base:Base,now:Date):{commissionCurrency:MonedaReto;commissionMinor:number}|{reason:PaymentReviewReason}{
  if(!obj(raw)||!Array.isArray(raw.data)||raw.data.length>MAX_FEES||!obj(raw.page_info)||raw.page_info.has_next_page!==false||raw.page_info.has_previous_page!==false||raw.data.some(f=>!obj(f)||typeof f.type!=='string'||typeof f.origin!=='string'))return {reason:'commission_unverified'}
  // Multiple or discordant affiliate fee lines are ambiguous. Never sum them
@@ -89,7 +94,7 @@ function collectedCommission(raw:unknown,base:Base,now:Date):{commissionCurrency
  const affiliates=raw.data.filter(f=>f.type==='affiliate_program_fee'||f.origin==='affiliate_fee'||f.origin==='marketplace_affiliate_fee')
  if(affiliates.length!==1)return {reason:'commission_unverified'}
  const fee=affiliates[0]
- if(fee.type!=='affiliate_program_fee'||fee.origin!=='affiliate_fee')return {reason:'commission_unverified'}
+ if(fee.origin!=='affiliate_fee'||!knownFeeFamily(fee.type))return {reason:'commission_unverified'}
  const collected=stamp(fee.collected_at,now),amount=affiliateFeeMoney(fee.amount),settled=affiliateFeeMoney(fee.settlement_amount)
  if(!collected||collected<base.paidAt||!amount||!settled)return {reason:'commission_unverified'}
  if(amount.currency!==base.grossCurrency||settled.currency!==amount.currency)return {reason:'currency_mismatch'}
@@ -115,7 +120,7 @@ type FeeDiagnosticShape=
  'payment_no_elegible'|'membership_no_verificada'|'affiliate_no_verificada'|
  'fee_no_disponible'|'fee_lista_incompleta'|'fee_lista_invalida'|'fee_lista_completa'|
  'fee_afiliada_ausente'|'fee_afiliada_multiple'|'fee_afiliada_unica'|
- 'fee_familia_afiliada'|'fee_familia_distinta'|'fee_origen_directo'|'fee_origen_marketplace'|'fee_origen_distinto'|
+ 'fee_familia_afiliada'|'fee_familia_distinta'|'fee_familia_whop'|'fee_familia_procesamiento'|'fee_familia_otra'|'fee_familia_no_admitida'|'fee_origen_directo'|'fee_origen_marketplace'|'fee_origen_distinto'|
  'fecha_ausente'|'fecha_invalida'|'fecha_precision_extendida'|'fecha_futura'|'fecha_antes_del_pago'|'fecha_valida'|
  `amount_${MoneyShape}`|`settlement_${MoneyShape}`|
  'monedas_coinciden'|'monedas_distintas'|'signos_coinciden'|'signos_distintos'|'magnitudes_coinciden'|'magnitudes_distintas'|'magnitud_supera_pago'|
@@ -139,6 +144,7 @@ function diagnoseFeeShape(raw:unknown,base:Base,now:Date,bucket:Bucket){
  if(candidates.length!==1){count(bucket,candidates.length?'fee_afiliada_multiple':'fee_afiliada_ausente');return}
  count(bucket,'fee_afiliada_unica');const fee=candidates[0]
  count(bucket,fee.type==='affiliate_program_fee'?'fee_familia_afiliada':'fee_familia_distinta')
+ if(fee.type!=='affiliate_program_fee')count(bucket,fee.type==='whop_fee'?'fee_familia_whop':fee.type==='processing_fee'?'fee_familia_procesamiento':fee.type==='other_fee'?'fee_familia_otra':'fee_familia_no_admitida')
  count(bucket,fee.origin==='affiliate_fee'?'fee_origen_directo':fee.origin==='marketplace_affiliate_fee'?'fee_origen_marketplace':'fee_origen_distinto')
  count(bucket,`amount_${moneyShape(fee.amount)}`);count(bucket,`settlement_${moneyShape(fee.settlement_amount)}`)
  const collected=stamp(fee.collected_at,now)
