@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import Image from 'next/image'
 import CatalogoNavidadHero from '@/components/reto-catalogo/CatalogoNavidadHero'
+import CatalogoPersonalProductos from '@/components/reto-catalogo/CatalogoPersonalProductos'
 import '../catalogo-general.css'
 import { leerMuestraPersonalPublica } from '@/lib/catalogo-personal-server'
 import { leerEspejoWhopPublico } from '@/lib/whop-public-catalog-server'
@@ -31,21 +32,20 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
    <section aria-labelledby="productos-personales" className="sd-catalog-shop">
     <div className="sd-catalog-collection-heading">
      <div className="min-w-0"><p className="sd-catalog-kicker"><span aria-hidden="true">01 /</span> La selección</p><h2 id="productos-personales">La colección de diciembre.</h2></div>
-     {espejo.estado==='lista'&&totalProductos>0&&<p className="sd-catalog-personal-count">{totalProductos} {totalProductos===1?'producto':'productos'}</p>}
+     <p>Elegí por categoría o buscá ese regalo<br className="sd-catalog-desktop-break" /> que tenés en mente.</p>
     </div>
     {totalProductos===0&&espejo.estado==='lista'&&<p role="status" className="sd-catalog-message">Flor todavía no publicó productos. Volvé pronto.</p>}
     {espejo.estado==='error'&&<p role="status" className="sd-catalog-message">No pudimos consultar el catálogo común. Volvé pronto.</p>}
-    {totalProductos>0&&<div className="sd-catalog-grid">
-     {catalogo.productos.map(p=><article key={p.id} className="flex h-full min-w-0 flex-col border-b border-[#E7DDD5] pb-4">
+    {totalProductos>0&&<CatalogoPersonalProductos manual={catalogo.productos} espejo={espejo}
+     manualCards={catalogo.productos.map(p=>({id:p.id,tarjeta:<article className="flex h-full min-w-0 flex-col border-b border-[#E7DDD5] pb-4">
       <ImagenProductoReto producto={p} admin={false} className="!rounded-[2px] !border-0 !bg-[#F5F1ED] !p-0 overflow-hidden"/>
       <p className="mt-3 text-xs font-medium text-[#294A38]">{RETO_NOMBRES_CATEGORIA[p.categoria]}</p>
       <h3 className="mt-2 break-words text-base font-medium uppercase leading-tight sm:text-lg">{p.nombre}</h3>
       {p.marca&&<p className="mt-1 break-words text-xs text-[#746A64]">{p.marca}</p>}
       {p.descripcion&&<p className="mt-2 whitespace-pre-wrap break-words text-sm leading-5 text-[#746A64]">{p.descripcion}</p>}
       {p.opciones&&<p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#655B56]">{p.opciones}</p>}
-     </article>)}
-     {hayCheckout?<WhopMirrorCards productos={espejo.productos} checkoutAlias={alias} checkoutProductIds={checkoutIds}/>:hayEnlaces?<ManualNativeMirrorCards productos={espejo.productos} enlaces={enlacesPersonales}/>:<WhopMirrorCards productos={espejo.productos}/>}
-    </div>}
+     </article>}))}
+     espejoCards={espejo.productos.map(p=>({id:p.id,tarjeta:hayCheckout?<WhopMirrorCards productos={[p]} checkoutAlias={alias} checkoutProductIds={checkoutIds.includes(p.id)?[p.id]:[]}/>:hayEnlaces?<ManualNativeMirrorCards productos={[p]} enlaces={enlacesPersonales}/>:<WhopMirrorCards productos={[p]}/>}))}/>}
    </section>
    <footer className="sd-catalog-footer">
     <p className="sd-catalog-footer-edition"><span aria-hidden="true">✦</span> Edición especial · Diciembre 2026</p>

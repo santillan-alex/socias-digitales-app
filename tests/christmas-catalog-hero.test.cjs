@@ -10,7 +10,7 @@ const { renderToStaticMarkup } = require('react-dom/server')
 const root = path.resolve(__dirname, '..')
 const source = fs.readFileSync(path.join(root, 'src/app/catalogo/RetoCatalogoPublico.tsx'), 'utf8')
 const css = fs.readFileSync(path.join(root, 'src/app/catalogo/catalogo-general.css'), 'utf8')
-const categoryNames = { todas: 'Todos', maquillaje: 'Maquillaje', carteras: 'Carteras', perfumes: 'Perfumes', 'ropa-interior': 'Ropa interior' }
+const categoryNames = { todas: 'Todos', maquillaje: 'Maquillaje', carteras: 'Carteras', perfumes: 'Perfumes', 'ropa-interior': 'Ropa interior', otras: 'Otros productos' }
 const normalize = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 const filter = (products, query, category) => products.filter(product =>
   (category === 'todas' || product.categoria === category) && normalize(product.nombre).includes(normalize(query)))
@@ -32,6 +32,13 @@ new Function('require', 'module', 'exports', ts.transpileModule(heroSource, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
 }).outputText)(name => name === 'next/image' ? { default: ({ priority: _priority, ...props }) => React.createElement('img', props) } : require(name), heroModule, heroModule.exports)
 const Hero = heroModule.exports.default
+const filtersModule = { exports: {} }
+const filtersSource = fs.readFileSync(path.join(root, 'src/components/reto-catalogo/CatalogoFiltrosPublicos.tsx'), 'utf8')
+new Function('require', 'module', 'exports', ts.transpileModule(filtersSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+}).outputText)(name => name === '@/lib/reto-catalogo' ? { filtrarCatalogoReto: filter } : name === '@/lib/whop-public-catalog' ? {
+  filtrarEspejoWhop: filter, WHOP_MIRROR_CATEGORY_LABELS: categoryNames,
+} : require(name), filtersModule, filtersModule.exports)
 
 const manual = { id: 'manual', nombre: 'Cartera artesanal', categoria: 'carteras' }
 const mirror = { id: 'mirror', nombre: 'Maquillaje de muestra', categoria: 'maquillaje', productoUrl: 'https://whop.com/mujerblack/maquillaje-de-muestra' }
@@ -52,6 +59,7 @@ function render(inicial, espejoInicial = emptyMirror, { search, category, loadin
     react: ReactWithState,
     './catalogo-general.css': {},
     '@/components/reto-catalogo/CatalogoNavidadHero': { default: Hero },
+    '@/components/reto-catalogo/CatalogoFiltrosPublicos': filtersModule.exports,
     'next/image': { default: ({ priority: _priority, ...props }) => React.createElement('img', props) },
     '@/components/reto-catalogo/WhopMirrorCards': {
       default: ({ productos, comprasGenerales }) => productos.map(product => React.createElement('article', { key: product.id, 'data-public-product': product.id },
@@ -61,10 +69,6 @@ function render(inicial, espejoInicial = emptyMirror, { search, category, loadin
     '@/lib/whop-public-catalog': { EMPTY_MIRROR: emptyMirror, esMirrorPublico: () => true, filtrarEspejoWhop: filter },
     '@/components/reto-catalogo/RetoCatalogoCompartido': {
       botonReto: 'fixture-btn',
-      FiltrosReto: ({ busqueda, categoria }) => React.createElement('section', { 'aria-label': 'Buscar productos' },
-        React.createElement('input', { type: 'search', defaultValue: busqueda, 'aria-label': 'Buscar' }),
-        React.createElement('div', { role: 'group', 'aria-label': 'Categorías' },
-          Object.entries(categoryNames).map(([value, name]) => React.createElement('button', { key: value, type: 'button', 'aria-pressed': value === categoria }, name)))),
       TarjetaProductoReto: ({ producto }) => React.createElement('article', { 'data-public-product': producto.id }, producto.nombre),
     },
     '@/lib/reto-catalogo': { filtrarCatalogoReto: filter, esCatalogoPublicoReto: () => true, reconciliarDetalleReto: () => ({}) },
@@ -136,11 +140,20 @@ test('partial-source failures retain the available real product stream with the 
 test('search and category selection retain selected filter semantics and offer a reset on no matches', () => {
   const html = render({ estado: 'lista', productos: [manual] }, { estado: 'lista', productos: [mirror], consultadoEn: null }, { search: 'inexistente', category: 'carteras' })
   assert.match(html, /value="inexistente"/)
-  assert.match(html, /aria-pressed="true">Carteras/)
+  assert.match(html, /aria-pressed="true"[^>]*>Carteras/)
   assert.match(html, /0 productos en tu selección/)
   assert.match(html, /Sin coincidencias/)
   assert.match(html, />Ver todos los productos<\/button>/)
   assert.doesNotMatch(html, /data-public-product=/)
+})
+
+test('the additional public category filters mirror-only products without exposing manual items', () => {
+  const set = { id: 'set', nombre: 'Pulsera de muestra', categoria: 'otras', productoUrl: 'https://whop.com/mujerblack/pulsera-de-muestra' }
+  const html = render({ estado: 'lista', productos: [manual] }, { estado: 'lista', productos: [mirror, set], consultadoEn: null }, { category: 'otras' })
+  assert.match(html, /aria-pressed="true"[^>]*>Otros productos<\/button>/)
+  assert.match(html, /Pulsera de muestra/)
+  assert.match(html, /1 producto en tu selección/)
+  assert.doesNotMatch(html, /Cartera artesanal|Maquillaje de muestra/)
 })
 
 test('loading keeps the existing stream visible and prevents another catalogue update', () => {
@@ -210,7 +223,7 @@ test('both catalogue spreads use a consistent holiday masthead, visible burgundy
   }
   assert.match(css, /--catalog-wine:\s*#731e31/)
   assert.match(css, /\.sd-catalog-grid article :is\(h2, h3\)\s*\{[^}]*text-transform:\s*uppercase/)
-  assert.match(css, /\.sd-catalog-grid article > div:first-child\s*\{[^}]*border-radius:\s*2px/)
+  assert.match(css, /\.sd-catalog-grid article > div:first-child\s*\{[^}]*border-radius:\s*7px/)
   assert.doesNotMatch(css, /:hover[^{}]*img\s*\{[^}]*transform/)
   assert.match(css, /\.sd-catalog-grid article > div:first-child img\s*\{[^}]*object-fit:\s*contain/)
 })

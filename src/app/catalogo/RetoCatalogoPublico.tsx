@@ -3,19 +3,20 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import CatalogoNavidadHero from '@/components/reto-catalogo/CatalogoNavidadHero'
+import CatalogoFiltrosPublicos, { filtrarCatalogoPublico, type CategoriaCatalogoPublico } from '@/components/reto-catalogo/CatalogoFiltrosPublicos'
 import './catalogo-general.css'
 import WhopMirrorCards from '@/components/reto-catalogo/WhopMirrorCards'
-import {EMPTY_MIRROR,esMirrorPublico,filtrarEspejoWhop,type MirrorPublic} from '@/lib/whop-public-catalog'
-import { botonReto, DetalleProductoReto, FiltrosReto, TarjetaProductoReto } from '@/components/reto-catalogo/RetoCatalogoCompartido'
-import { esCatalogoPublicoReto, filtrarCatalogoReto, reconciliarDetalleReto, type CatalogoPublicoReto, type CategoriaReto } from '@/lib/reto-catalogo'
+import {EMPTY_MIRROR,esMirrorPublico,type MirrorPublic} from '@/lib/whop-public-catalog'
+import { botonReto, DetalleProductoReto, TarjetaProductoReto } from '@/components/reto-catalogo/RetoCatalogoCompartido'
+import { esCatalogoPublicoReto, reconciliarDetalleReto, type CatalogoPublicoReto } from '@/lib/reto-catalogo'
 
 export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR }: { inicial: CatalogoPublicoReto; espejoInicial?:MirrorPublic; urlCompartir: string }) {
   const [espejo,setEspejo]=useState(espejoInicial)
-  const [catalogo,setCatalogo]=useState(inicial),[busqueda,setBusqueda]=useState(''),[categoria,setCategoria]=useState<CategoriaReto|'todas'>('todas')
+  const [catalogo,setCatalogo]=useState(inicial),[busqueda,setBusqueda]=useState(''),[categoria,setCategoria]=useState<CategoriaCatalogoPublico>('todas')
   const [detalleId,setDetalleId]=useState<string|null>(null),[cargando,setCargando]=useState(false),[mensaje,setMensaje]=useState(''),[recarga,setRecarga]=useState(0)
   const seleccion=useRef<string|null>(null),leyendo=useRef(false),focoPendiente=useRef(false),botonActualizar=useRef<HTMLButtonElement>(null)
-  const productos=catalogo.estado==='lista'?catalogo.productos:[], visibles=filtrarCatalogoReto(productos,busqueda,categoria,'todos')
-  const espejoVisibles=espejo.estado==='lista'?filtrarEspejoWhop(espejo.productos,busqueda,categoria):[]
+  const productos=catalogo.estado==='lista'?catalogo.productos:[]
+  const {manual:visibles,espejo:espejoVisibles}=filtrarCatalogoPublico(productos,espejo.estado==='lista'?espejo.productos:[],busqueda,categoria)
   const totalVisibles=visibles.length+espejoVisibles.length
   const detalle=productos.find(p=>p.id===detalleId)??null
   function seleccionar(id:string|null){seleccion.current=id;setDetalleId(id)}
@@ -77,7 +78,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
                 <p>Elegí por categoría o buscá ese regalo<br className="sd-catalog-desktop-break" /> que tenés en mente.</p>
               </div>
 
-              <FiltrosReto editorial busqueda={busqueda} alBuscar={setBusqueda} categoria={categoria} alCategoria={setCategoria} />
+              <CatalogoFiltrosPublicos busqueda={busqueda} alBuscar={setBusqueda} categoria={categoria} alCategoria={setCategoria} />
 
               <div className="sd-catalog-results">
                 <p role="status">{totalVisibles} {totalVisibles === 1 ? 'producto' : 'productos'}{busqueda || categoria !== 'todas' ? ' en tu selección' : ' para descubrir'}</p>
