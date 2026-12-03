@@ -9,8 +9,8 @@ function loadPure(relative,deps={}){
  return m.exports
 }
 const sequence=loadPure('lib/reto-class-sequence.ts'),catalog=loadPure('lib/catalogo-personal.ts',{'./reto-catalogo':{},'./test-accounts':{}})
-let selected,changed,focused
-const tabs=loadPure('app/reto-diciembre/RetoClassroomTabs.tsx',{'./RetoClassroom.module.css':{default:styles},react:{...React,useState:initial=>[selected??initial,n=>{changed=n}],useRef:()=>({current:Array.from({length:4},(_,i)=>({focus(){focused=i}}))})}})
+let selected,changed,focused,scrolled
+const tabs=loadPure('app/reto-diciembre/RetoClassroomTabs.tsx',{'./RetoClassroom.module.css':{default:styles},react:{...React,useState:initial=>[selected??initial,n=>{changed=n}],useRef:()=>({current:Array.from({length:4},(_,i)=>({focus(){focused=i},scrollIntoView(opts){assert.equal(opts.inline,'start');scrolled=i}}))})}})
 const mocks={'@/components/reto/RetoRedesDeferred':{default:()=>React.createElement('div',{'data-redes':'own',id:'para-redes-reto'},'Para redes.')},'@/lib/reto-class-sequence':sequence,'@/lib/catalogo-personal':catalog,'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},'./RetoClassroomTabs':tabs,'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')}}
 const mod={exports:{}}
 new Function('require','module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(name=>mocks[name]??require(name),mod,mod.exports)
@@ -51,9 +51,9 @@ test('tabs respond immediately to click, arrow keys and Home/End; only choice mo
  }
  let tree=buttonList(0)
  assert.equal(tree.buttons[0].props['aria-selected'],true);assert.equal(tree.panels[0].props.children,paneles[0]);assert.equal(tree.panels[2].props.children,null)
- tree.buttons[2].props.onClick();assert.equal(changed,2)
+ tree.buttons[2].props.onClick();assert.equal(changed,2);assert.equal(scrolled,2)
  tree=buttonList(changed);assert.equal(tree.buttons[2].props['aria-selected'],true);assert.equal(tree.panels[2].props.hidden,false);assert.equal(tree.panels[0].props.hidden,true);assert.equal(tree.panels[0].props.children,null)
- const press=(button,key,expected)=>{let prevented=false;button.props.onKeyDown({key,preventDefault(){prevented=true}});assert.equal(prevented,true);assert.equal(changed,expected);assert.equal(focused,expected)}
+ const press=(button,key,expected)=>{let prevented=false;button.props.onKeyDown({key,preventDefault(){prevented=true}});assert.equal(prevented,true);assert.equal(changed,expected);assert.equal(focused,expected);assert.equal(scrolled,expected)}
  press(tree.buttons[2],'ArrowRight',3);press(buttonList(3).buttons[3],'ArrowRight',0);press(buttonList(0).buttons[0],'ArrowLeft',3);press(buttonList(3).buttons[3],'Home',0);press(buttonList(0).buttons[0],'End',3)
 })
 
@@ -190,4 +190,12 @@ test('accessible tab rows, wide player and live small-phone refinements remain',
  assert.match(css,/\.welcomePlay,\.welcomeUnavailable\{[^}]*width:100%;aspect-ratio:16\/9/);assert.match(css,/\.welcomePlayback\{display:block;width:100%;aspect-ratio:16\/9;height:auto;max-height:none/)
  assert.match(css,/@media\(max-width:480px\)\{\s*\.businessOverview\{grid-template-columns:minmax\(0,1fr\)/)
  assert.match(css,/@media\(max-width:430px\)\{\s*\.lessonGrid\{grid-template-columns:minmax\(0,1fr\)/)
+})
+
+test('mobile route swipe uses a horizontal native carousel with larger cards and desktop grid intact',()=>{
+ const css=fs.readFileSync(path.join(__dirname,'../src/app/reto-diciembre/RetoClassroom.module.css'),'utf8')
+ assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/)
+ assert.match(css,/@media\(max-width:639px\)[\s\S]*?grid-auto-flow:column;grid-auto-columns:clamp\(190px,73%,240px\);[^}]*overflow-x:auto[^}]*scroll-snap-type:x mandatory/)
+ assert.match(css,/\.journeySteps li\{scroll-snap-align:start/)
+ assert.match(html({}),/Deslizá para ver los cuatro pasos/)
 })

@@ -16,7 +16,7 @@ const fecha=(x:unknown):x is string=>typeof x==='string'&&x.length<=50&&/^\d{4}-
 const telefono=(x:unknown):string|null=>typeof x==='string'&&/^\+?[0-9(][0-9 ().-]*$/.test(x)&&x.length>=8&&x.length<=40&&x.replace(/\D/g,'').length>=8&&x.replace(/\D/g,'').length<=15?x:null
 const internal=new Set(['prod_ocZucfjy5TLeg','prod_ufavRQrOYmJtU','prod_CVDSrvtvYOYRs','prod_D3PDJodboUoiV','prod_hv5UZJkjKHjYu','prod_uzYf4BbPX5Ncg'])
 type Auth={status:200;actor:string;session:string;db:ReturnType<typeof createAdminClient>}|{status:401|403|404|503}
-async function authorize(role:'admin'|'alumna'):Promise<Auth>{
+async function authorize(role:'admin'|'alumna',testReadUnavailable=false):Promise<Auth>{
  if(!seguimientoPedidosHabilitado())return {status:404}
  try{
   const c=await createClient(),a=await c.auth.getUser(),u=a.data.user
@@ -24,7 +24,10 @@ async function authorize(role:'admin'|'alumna'):Promise<Auth>{
   const p=await c.from('perfiles').select('id,rol,estado').eq('id',u.id).maybeSingle()
   if(p.error||p.data?.id!==u.id)return {status:503}
   if(p.data.rol!==role||p.data.estado!=='activa')return {status:403}
-  if(role==='alumna'&&(esCuentaPrueba(u.id)||!retoExperienciaNuevaPara(u.id)||(await leerMiAfiliacionReto()).estado!=='verificada'))return {status:403}
+  // The test ledger never creates real fulfillment. Hide its student-only
+  // read panel without granting access; writes and all other gates stay denied.
+  if(role==='alumna'&&esCuentaPrueba(u.id))return {status:testReadUnavailable?404:403}
+  if(role==='alumna'&&(!retoExperienciaNuevaPara(u.id)||(await leerMiAfiliacionReto()).estado!=='verificada'))return {status:403}
   const q=await c.auth.getClaims(),claims=q.data?.claims
   if(q.error||claims?.sub!==u.id||!idReto(claims.session_id))return {status:401}
   if(!isAdminSupabaseConfigured())return {status:503}
@@ -90,7 +93,7 @@ export async function guardarSeguimientoPedidoAdmin(raw:unknown){
  }catch{return failed(503)}
 }
 export async function leerMisPedidosSeguimiento():Promise<{status:200;estado:'lista';pedidos:PedidoSeguimientoAfiliada[]}|{status:number;error:string}>{
- const a=await authorize('alumna');if(a.status!==200)return failed(a.status)
+ const a=await authorize('alumna',true);if(a.status!==200)return failed(a.status)
  const mapa=leerMapaFisico(process.env.SOCIAS_WHOP_PRODUCTOS_FISICOS);if(!mapa)return failed(503)
  try{
   const r=await a.db.rpc('leer_reto_mis_pedidos',{p_actor:a.actor,p_session:a.session,p_pairs:mapa.map(p=>p.productId+':'+p.variantId).sort()})

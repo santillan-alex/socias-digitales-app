@@ -91,6 +91,32 @@ test('only the own verified affiliate can report the pending shipping payment, w
  }
  for(const status of ['stale','review','denied','invalid'])assert.notEqual((await fixture({role:'alumna',outcome:{status}}).m.informarPagoEnvioAfiliada({id:sale,revision:1})).status,200)
 })
+test('QA fulfillment read is intentionally unavailable, never returns real orders or permits reports; other gates unchanged',async()=>{
+ const qa=fixture({role:'alumna',qa:true})
+ const core={'@/lib/whop-connection-server':{whopJson:(x,s=200)=>Response.json(x,{status:s,headers:{'Cache-Control':'private, no-store'}})},'@/lib/whop-pedidos-seguimiento-server':qa.m,'@/lib/metrics':{origenMetricasPermitido:(o,u)=>o===new URL(u).origin},'@/lib/class-cover-server':{leerImagenAcotada:async r=>new Uint8Array(await r.arrayBuffer())}}
+ const endpoint=load('src/app/api/afiliadas/pedidos/route.ts',core),url='https://fixture.invalid/api/afiliadas/pedidos'
+ const result=await endpoint.GET(new Request(url))
+ assert.equal(result.status,404)
+ assert.deepEqual(await result.json(),{error:'Seguimiento no habilitado.'})
+ assert.equal(result.headers.get('cache-control'),'private, no-store')
+ const report=await endpoint.POST(new Request(url,{method:'POST',headers:{origin:'https://fixture.invalid'},body:JSON.stringify({id:sale,revision:1})}))
+ assert.equal(report.status,403);assert.deepEqual(await report.json(),{error:'Acceso no disponible.'})
+ assert.deepEqual(qa.calls,[]);assert.deepEqual(qa.providers,[])
+ for(const [opts,status] of [
+  [{role:'alumna',qa:true,inactive:true},403],
+  [{role:'alumna',qa:true,unconfirmed:true},401],
+  [{role:'alumna',qa:true,missing:true},401],
+  [{role:'alumna',qa:true,anon:true},401],
+  [{role:'alumna',unlinked:true},403],
+  [{role:'alumna',noSession:true},401],
+  [{role:'alumna',wrongSubject:true},401],
+  [{role:'admin'},403],
+  [{role:'alumna',env:{}},404],
+ ]){
+  const x=fixture(opts);assert.equal((await x.m.leerMisPedidosSeguimiento()).status,status);assert.deepEqual(x.calls,[]);assert.deepEqual(x.providers,[])
+ }
+ const real=fixture({role:'alumna',rows:[]});assert.deepEqual(await real.m.leerMisPedidosSeguimiento(),{status:200,estado:'lista',pedidos:[]});assert.equal(real.calls.length,1)
+})
 test('routes keep private no-store responses and reject non-origin mutations, extra path arguments or oversized JSON',async()=>{
  let writes=0,reads=0,reports=0
  const core={'@/lib/whop-connection-server':{whopJson:(x,s=200)=>Response.json(x,{status:s,headers:{'Cache-Control':'private, no-store'}})},'@/lib/whop-pedidos-seguimiento-server':{guardarSeguimientoPedidoAdmin:async()=>{writes++;return {status:200,seguimiento:{}}},leerHistorialSeguimientoAdmin:async()=>{reads++;return {status:200,estado:'lista',pedidos:[]}},leerMisPedidosSeguimiento:async()=>({status:200,estado:'lista',pedidos:[]}),informarPagoEnvioAfiliada:async()=>{reports++;return {status:200,seguimiento:{}}}},'@/lib/metrics':{origenMetricasPermitido:(o,u)=>o===new URL(u).origin},'@/lib/class-cover-server':{leerImagenAcotada:async(r,limit)=>{const b=new Uint8Array(await r.arrayBuffer());if(b.byteLength>limit)throw Error();return b}}}

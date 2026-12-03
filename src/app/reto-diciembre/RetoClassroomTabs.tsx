@@ -24,7 +24,9 @@ export default function RetoClassroomTabs({ruta,paneles}:{ruta:readonly [RutaRet
  const refs=useRef<Array<HTMLButtonElement|null>>([])
  function seleccionar(paso:PasoReto,focus=false){
   setActual(paso)
-  if(focus)refs.current[paso]?.focus()
+  const elegido=refs.current[paso]
+  if(focus)elegido?.focus({preventScroll:true})
+  elegido?.scrollIntoView?.({block:'nearest',inline:'start'})
  }
  function teclado(event:KeyboardEvent<HTMLButtonElement>){
   let siguiente:PasoReto
@@ -41,6 +43,7 @@ export default function RetoClassroomTabs({ruta,paneles}:{ruta:readonly [RutaRet
    <ol className={styles.journeySteps} role="tablist" aria-label="Secciones del Reto">
     {ruta.map((paso,index)=><li key={paso.numero} role="presentation"><button type="button" id={'reto-tab-'+paso.numero} role="tab" aria-controls={'reto-panel-'+paso.numero} aria-selected={actual===index} tabIndex={actual===index?0:-1} ref={el=>{refs.current[index]=el}} onClick={()=>seleccionar(pasos[index])} onKeyDown={teclado} className={`${styles.journeyStep} ${actual===index?styles.journeyCurrent:''} ${paso.completado?styles.journeyDone:''}`}><span className={styles.journeyNumber}>{paso.completado?<Flecha check/>:paso.numero}</span><span><strong>{paso.titulo}</strong><small>{paso.detalle}</small></span>{actual===index&&<Flecha/>}</button></li>)}
    </ol>
+   <div className={styles.journeySwipe} aria-hidden="true"><span>Deslizá para ver los cuatro pasos</span><span>↔</span></div>
   </nav>
   {ruta.map((paso,index)=><div key={paso.numero} id={'reto-panel-'+paso.numero} role="tabpanel" aria-labelledby={'reto-tab-'+paso.numero} hidden={index!==actual} tabIndex={index===actual?0:-1} className={styles.journeyPanel}>{index===actual?paneles[index]:null}</div>)}
  </NavegacionReto.Provider>
