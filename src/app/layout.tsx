@@ -46,6 +46,21 @@ export const metadata: Metadata = {
     siteName: "Socias Digitales",
     url: "/",
     type: "website",
+    images: [{
+      url: "/share/socias-academy-social-20261203.jpg",
+      width: 1200,
+      height: 630,
+      alt: "Socias Digitales Academy",
+    }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Socias Digitales",
+    description: "Tu espacio de aprendizaje, comunidad y negocio digital.",
+    images: [{
+      url: "/share/socias-academy-social-20261203.jpg",
+      alt: "Socias Digitales Academy",
+    }],
   },
 };
 
