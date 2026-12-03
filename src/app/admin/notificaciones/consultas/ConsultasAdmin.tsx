@@ -1,6 +1,7 @@
 'use client'
 
 import {useCallback,useEffect,useRef,useState} from 'react'
+import {avisarBandejaConsultasActualizada} from '@/lib/admin-consultas-avisos'
 import {consultaGuardadaUI,fechaConsulta,leerBandejaConsultasUI,leerConsultaAdminUI,sumarMensajesAnteriores,normalizarTextoConsulta,nuevoRequestIdConsulta,textoConsultaValido,type BandejaConsultas,type ConversacionConsultaAdmin} from '@/lib/reto-soporte-ui'
 import {AvisoConsulta,botonClaro,ConversacionMensajes,EditorConsulta,EstadoConsulta} from '@/components/soporte/ConsultasPresentacion'
 import {accesoPerdido,ErrorConsulta,mensajeErrorConsulta,solicitudConsulta} from '@/components/soporte/consulta-http'
@@ -15,7 +16,7 @@ export default function ConsultasAdmin(){
  const cargarBandeja=useCallback(async(c:AbortController,n:number)=>{
   const d=leerBandejaConsultasUI(await solicitudConsulta(endpoint+(n===1?'':'?pagina='+String(n)),c.signal),n)
   if(!d)throw Error()
-  if(!c.signal.aborted&&active.current===c){setBandeja(d);setPagina(n)}
+  if(!c.signal.aborted&&active.current===c){setBandeja(d);setPagina(n);avisarBandejaConsultasActualizada()}
   return d
  },[])
  const cargarDetalle=useCallback(async(c:AbortController,id:string,n:number,actualizarLista:boolean)=>{
@@ -28,7 +29,7 @@ export default function ConsultasAdmin(){
    try{
     const ok=consultaGuardadaUI(await solicitudConsulta(endpoint,c.signal,{accion:'leer',id,hasta:ultimo}))
     if(ok&&!c.signal.aborted&&active.current===c){
-     setConversacion(prev=>prev?.id===id&&prev.ultimoSeq===ultimo?{...prev,sinLeer:0}:prev)
+     setConversacion(prev=>prev?.id===id&&prev.ultimoSeq===ultimo?{...prev,sinLeer:0}:prev);avisarBandejaConsultasActualizada()
      if(actualizarLista)await cargarBandeja(c,n)
     }
    }catch(e){if(accesoPerdido(e)&&active.current===c&&!c.signal.aborted){limpiarAcceso();setError(mensajeErrorConsulta(e))}}

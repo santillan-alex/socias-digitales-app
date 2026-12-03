@@ -47,7 +47,7 @@ test('same request ID format, normalize plaintext exactly, production flags are 
 function harness(file){
  const values=[],refs=[],effects=[];let cursor=0,refCursor=0
  const hooks={useState:v=>{const i=cursor++;if(!(i in values))values[i]=typeof v==='function'?v():v;return [values[i],next=>{values[i]=typeof next==='function'?next(values[i]):next}]},useRef:v=>{const i=refCursor++;return refs[i]??={current:v}},useCallback:fn=>fn,useEffect:fn=>effects.push(fn)}
- const Comp=load(file,{react:hooks,'@/lib/reto-soporte-ui':ui,'@/components/soporte/ConsultasPresentacion':presentacion,'@/components/soporte/consulta-http':http}).default
+ const Comp=load(file,{react:hooks,'@/lib/reto-soporte-ui':ui,'@/components/soporte/ConsultasPresentacion':presentacion,'@/components/soporte/consulta-http':http,'@/lib/admin-consultas-avisos':{avisarBandejaConsultasActualizada:()=>{}}}).default
  const render=()=>{cursor=0;refCursor=0;return Comp({})}
  function nodes(n,fn){if(Array.isArray(n))return n.flatMap(x=>nodes(x,fn));if(!n||!n.props)return [];return [...(fn(n)?[n]:[]),...nodes(n.props.children,fn)]}
  const txt=n=>Array.isArray(n)?n.map(txt).join(''):typeof n==='string'?n:n?.props?txt(n.props.children):''
@@ -124,7 +124,7 @@ test('admin pages paginate and mobile returns to list without changing any data'
 })
 test('notification inbox nav is separate from private replies, and Reto help requires actual enrollment before rendering',async()=>{
  const Link=({children,...props})=>React.createElement('a',props,children)
- const nav=load('src/components/soporte/BandejaComunicacionNav.tsx',{'next/link':{default:Link}}).default
+ const nav=load('src/components/soporte/BandejaComunicacionNav.tsx',{'next/link':{default:Link},'./AdminConsultasAvisos':{CantidadConsultasAdmin:()=>null,useAdminConsultasAvisos:()=>({resumen:null,desactualizada:false})}}).default
  const html=renderToStaticMarkup(React.createElement(nav,{actual:'consultas'}))
  assert.match(html,/href="\/admin\/notificaciones\/consultas"[^>]*aria-current="page"/);assert.match(html,/Avisos/);assert.match(html,/Consultas privadas/)
  const student=read('src/app/reto-diciembre/ayuda/page.tsx'),admin=read('src/app/admin/notificaciones/consultas/page.tsx')

@@ -8,12 +8,14 @@ const summary={id:cid,estado:'pendiente',revision:1,actualizadoAt:stamp,ultimoSe
 const flags={RETO_DICIEMBRE_ENABLED:'true',SOCIAS_RETO_SOPORTE_ENABLED:'true',SOCIAS_RETO_SOPORTE_SCHEMA_READY:'true'}
 function fixture(opts={}){
  const calls=[],authCalls=[],actor=opts.role==='admin'?admin:uid
- const rpc=async(name,args)=>{calls.push({name,args});return {data:opts.data!==undefined?opts.data:name==='guardar_reto_soporte'?{status:'ok'}:name==='leer_reto_soporte_propio'?{status:'ok',conversacion:detail}:args.p_id?{status:'ok',conversacion:detailAdmin}:list,error:opts.rpcError??null}}
+ const rpc=async(name,args)=>{calls.push({name,args});return {data:opts.data!==undefined?opts.data:name==='resumen_reto_soporte_notificaciones'?{status:'ok',mensajesSinLeer:3,conversacionesSinLeer:1,pendientes:1,totalMensajesAlumna:5}:name==='guardar_reto_soporte'?{status:'ok'}:name==='leer_reto_soporte_propio'?{status:'ok',conversacion:detail}:args.p_id?{status:'ok',conversacion:detailAdmin}:list,error:opts.rpcError??null}}
  const client={auth:{getUser:async()=>{authCalls.push('user');return {data:{user:opts.noUser?null:{id:actor,email:'fixture@example.invalid',email_confirmed_at:opts.unconfirmed?null:stamp,is_anonymous:opts.anonymous===true}},error:opts.authError??null}},getClaims:async()=>{authCalls.push('claims');return {data:{claims:{sub:opts.claimSubject??actor,session_id:opts.session??sid}},error:opts.claimError??null}}},from(table){assert.equal(table,'perfiles');return {select(fields){assert.equal(fields,'id,rol,estado');return this},eq(k,v){assert.equal(k,'id');assert.equal(v,actor);return this},maybeSingle:async()=>({data:{id:opts.profileId??actor,rol:opts.role??'alumna',estado:opts.inactive?'pausada':'activa'},error:opts.profileError??null})}}}
  const server=load('src/lib/reto-support-server.ts',{'server-only':{},'./supabase/server':{createClient:async()=>client},'./supabase/admin':{createAdminClient:()=>({rpc}),isAdminSupabaseConfigured:()=>opts.noAdminConfig!==true},'./reto-diciembre-server':{estadoRetoDiciembre:async()=>{authCalls.push('reto');return {estado:opts.reto??'pendiente',usuariaId:opts.retoId??actor}}},'./reto-encuesta-access':{encuestaRetoPara:()=>opts.rollout!==false},'./reto-support':types},opts.env??flags)
  const http=load('src/lib/reto-support-http.ts',{'server-only':{},'./reto-support':types,'./reto-support-server':server,'./class-cover-server':cover,'./metrics':metrics})
  const own=load('src/app/api/reto-diciembre/soporte/route.ts',{'@/lib/reto-support-http':http}),staff=load('src/app/api/admin/notificaciones/consultas/route.ts',{'@/lib/reto-support-http':http})
- return {server,calls,authCalls,own,staff,actor}
+ const notifications=load('src/lib/reto-support-notifications-server.ts',{'server-only':{},'./reto-support-server':server,'./reto-support':types})
+ const count=load('src/app/api/admin/notificaciones/consultas/resumen/route.ts',{'@/lib/reto-support-notifications-server':notifications})
+ return {server,calls,authCalls,own,staff,count,actor}
 }
 const base='https://app.example.invalid/api/reto-diciembre/soporte',adminBase='https://app.example.invalid/api/admin/notificaciones/consultas'
 const get=(url=base)=>new Request(url)
@@ -61,4 +63,17 @@ test('same-origin JSON bounded mutations only; responses anonymous/cache private
   const f=fixture(),r=await f.own.POST(request);assert.equal(r.status,status);assert.match(r.headers.get('cache-control'),/private, no-store/);assert.equal(f.calls.length,0)
  }
  for(const file of ['src/lib/reto-support-server.ts','src/lib/reto-support-http.ts'])assert.doesNotMatch(read(file),/avisos_email|webpush|sendEmail|fetch\(['"]https:|console\.|\.storage\./)
+})
+
+const summaryBase=adminBase+'/resumen',counts={status:'ok',mensajesSinLeer:3,conversacionesSinLeer:1,pendientes:1,totalMensajesAlumna:5}
+test('staff-only count endpoint reuses verified actual session, returns exact unread message quantity and no body or identity',async()=>{
+ const f=fixture({role:'admin'}),r=await f.count.GET(get(summaryBase));assert.equal(r.status,200);assert.deepEqual(await r.json(),{estado:'lista',mensajesSinLeer:3,conversacionesSinLeer:1,pendientes:1,totalMensajesAlumna:5});assert.deepEqual(f.calls,[{name:'resumen_reto_soporte_notificaciones',args:{p_actor:admin,p_session:sid}}]);assert.match(r.headers.get('cache-control'),/private, no-store/);assert.equal(r.headers.get('referrer-policy'),'no-referrer');assert.equal(f.count.POST,undefined)
+ for(const options of [{role:'alumna'},{role:'admin',inactive:true},{role:'admin',unconfirmed:true},{role:'admin',anonymous:true},{role:'admin',claimSubject:uid},{role:'admin',session:'bad'},{role:'admin',env:{}},{role:'admin',noUser:true},{role:'admin',noAdminConfig:true}]){const x=fixture(options),res=await x.count.GET(get(summaryBase));assert.notEqual(res.status,200);assert.equal(x.calls.length,0);assert.match(res.headers.get('cache-control'),/private, no-store/)}
+ for(const suffix of ['?id='+cid,'?owner='+uid,'?pagina=1','?x=']){const x=fixture({role:'admin'});assert.equal((await x.count.GET(get(summaryBase+suffix))).status,400);assert.equal(x.calls.length,0)}
+})
+test('notification count DTO fails closed on broader content, invalid counts, DB failure and expired session; zero is explicit',async()=>{
+ for(const data of [{...counts,texto:'private'},{...counts,ownerId:uid},{...counts,id:cid},{...counts,mensajesSinLeer:-1},{...counts,mensajesSinLeer:7},{...counts,conversacionesSinLeer:4},{...counts,pendientes:7},{...counts,totalMensajesAlumna:2.5},{...counts,totalMensajesAlumna:Number.MAX_SAFE_INTEGER+1},{...counts,mensajesSinLeer:'3'}]){const x=fixture({role:'admin',data}),r=await x.count.GET(get(summaryBase));assert.equal(r.status,503);assert.doesNotMatch(await r.text(),/private|11111111|44444444/)}
+ const denied=fixture({role:'admin',data:{status:'denied'}});assert.equal((await denied.count.GET(get(summaryBase))).status,403)
+ const error=fixture({role:'admin',rpcError:{message:'private'}});assert.equal((await error.count.GET(get(summaryBase))).status,503)
+ const zero=fixture({role:'admin',data:{status:'ok',mensajesSinLeer:0,conversacionesSinLeer:0,pendientes:0,totalMensajesAlumna:0}});assert.deepEqual(await (await zero.count.GET(get(summaryBase))).json(),{estado:'lista',mensajesSinLeer:0,conversacionesSinLeer:0,pendientes:0,totalMensajesAlumna:0})
 })

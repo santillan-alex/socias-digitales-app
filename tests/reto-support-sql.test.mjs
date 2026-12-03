@@ -80,3 +80,29 @@ test('rate, safe plain text, bounded message pages and list page totals',{skip},
  for(let n=8;n<59;n++){await add(db,n,'Alumna '+n);assert.equal(status(await send(db,{actor:ids(n),sess:session(n),request:req(1)})),'ok')}
  const page1=await staff(db),page2=await staff(db,null,2);assert.equal(page1.total,52);assert.equal(page1.conversaciones.length,50);assert.equal(page2.total,52);assert.equal(page2.conversaciones.length,2);assert.equal(new Set([...page1.conversaciones,...page2.conversaciones].map(x=>x.id)).size,52)
 }))
+
+const notificationMigration=await fs.readFile(path.join(dir,'../supabase/migrations/20261203115643_reto_support_notification_summary.sql'),'utf8')
+const notificationCounts=(db,actor=admin,sess=session(3))=>svc(db,'select public.resumen_reto_soporte_notificaciones($1,$2) r',[actor,sess])
+const expectedCounts=(mensajesSinLeer,conversacionesSinLeer,pendientes,totalMensajesAlumna)=>({status:'ok',mensajesSinLeer,conversacionesSinLeer,pendientes,totalMensajesAlumna})
+test('in-app staff notification counts every immutable student send, retry never duplicates and only explicit team read clears observed seq',{skip},async()=>fixture(async db=>{
+ await db.exec(notificationMigration);await db.exec(notificationMigration)
+ for(const role of ['anon','authenticated','service_role'])assert.equal((await db.query("select has_function_privilege($1,'public.resumen_reto_soporte_notificaciones(uuid,uuid)','execute') r",[role])).rows[0].r,role==='service_role')
+ for(const table of ['reto_soporte_conversaciones','reto_soporte_mensajes'])for(const role of ['anon','authenticated','service_role'])assert.equal((await db.query('select has_table_privilege($1,$2,$3) r',[role,'public.'+table,'select'])).rows[0].r,false)
+ assert.deepEqual(await notificationCounts(db),expectedCounts(0,0,0,0));assert.deepEqual(await notificationCounts(db,own,session(1)),{status:'denied'});assert.deepEqual(await notificationCounts(db,admin,session(1)),{status:'denied'})
+ assert.equal(status(await send(db,{request:req(10),texto:'Primera pregunta'})),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(1,1,1,1))
+ assert.equal(status(await send(db,{request:req(11),texto:'Segunda pregunta'})),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(2,1,1,2))
+ assert.equal(status(await send(db,{request:req(11),texto:'Segunda pregunta'})),'ok');assert.equal(status(await send(db,{request:req(11),texto:'Texto cambiado'})),'conflict');assert.deepEqual(await notificationCounts(db),expectedCounts(2,1,1,2))
+ const id=(await student(db)).conversacion.id;assert.equal((await staff(db,id)).conversacion.mensajes.length,2);assert.deepEqual(await notificationCounts(db),expectedCounts(2,1,1,2))
+ assert.equal(status(await ack(db,'alumna',2)),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(2,1,1,2),'student read does not clear staff alerts')
+ assert.equal(status(await ack(db,'admin',1,id)),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(1,1,1,2))
+ // Net unread can stay equal while one new message arrives and team reads an older one.
+ assert.equal(status(await send(db,{request:req(12),texto:'Tercera pregunta'})),'ok');assert.equal(status(await ack(db,'admin',2,id)),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(1,1,1,3))
+ assert.equal(status(await reply(db,id,3,req(13),'Respuesta privada')),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(1,1,0,3),'staff response does not create a student notification')
+ assert.equal(status(await ack(db,'admin',4,id)),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(0,0,0,3))
+ assert.equal(status(await send(db,{actor:other,sess:session(2),request:req(20),texto:'Otra alumna'})),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(1,1,1,4))
+ assert.equal(status(await resolve(db,id,4)),'ok');assert.deepEqual(await notificationCounts(db),expectedCounts(1,1,1,4))
+ const retained=await notificationCounts(db);assert.deepEqual(Object.keys(retained).sort(),['conversacionesSinLeer','mensajesSinLeer','pendientes','status','totalMensajesAlumna']);assert.doesNotMatch(JSON.stringify(retained),/pregunta|Alumna Uno|example\.invalid/)
+ await db.query("update auth.sessions set not_after=now()-interval '1 second' where id=$1",[session(3)]);assert.deepEqual(await notificationCounts(db),{status:'denied'})
+ // Explicit deletion of a synthetic profile cascades its private support data; no orphan alert retained.
+ await db.query("update auth.sessions set not_after=now()+interval '1 day' where id=$1",[session(3)]);await db.query('delete from public.perfiles where id=$1',[own]);assert.deepEqual(await notificationCounts(db),expectedCounts(1,1,1,1))
+}))

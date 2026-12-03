@@ -66,3 +66,25 @@ Run real local PGlite with vetted module path (not production), e.g.
 The SQL fixture covers direct privileges, confirmed active sessions, own vs
 other owner, admin-only routes, no public data, idempotency, CAS conflict,
 read watermarks, reopened threads, revocation, rate limits, and pagination.
+
+### Notificación in-app al equipo
+
+`GET /api/admin/notificaciones/consultas/resumen` exposes only
+`{estado:'lista',mensajesSinLeer,conversacionesSinLeer,pendientes,totalMensajesAlumna}`.
+An active confirmed administrator must have the same private support/session
+permission on every request. It is `no-store`, rejects query parameters, and
+never marks a conversation read. `mensajesSinLeer` counts each retained
+student message newer than its thread's shared staff read cursor; two consecutive
+messages in one conversation count as two, while an identical request retry
+remains one. Staff replies are not student events. `totalMensajesAlumna` is the
+exact count of all retained student messages, used for live detection even if the
+team acknowledges messages concurrently. Counts can decrease after an authorized
+profile/history deletion; the client should resync its baseline without raising
+a new-message alert for that decrease. The existing explicit `leer` action is the
+only normal way to advance a thread's staff read cursor.
+
+Migration `20261203115643_reto_support_notification_summary.sql` adds an indexed
+count-only service RPC, without changing existing support tables, messages,
+permissions, emails, push, broadcast notices, or other programs. Alerts are
+visible inside the administration app only while the authenticated staff UI is
+open. No external delivery, recipient data or text is generated.

@@ -213,4 +213,10 @@ test('the mobile welcome adds only a decorative editorial greeting, never conten
  const css=fs.readFileSync(path.join(__dirname,'../src/app/reto-diciembre/RetoClassroom.module.css'),'utf8')
  assert.match(css,/\.welcomeGreeting\{display:none\}/);assert.match(css,/@media\(max-width:639px\)[\s\S]*?\.welcomeGreeting\{position:relative;isolation:isolate;display:flex/)
  assert.match(html({}),/¡Bienvenidas!/);for(let step=1;step<4;step++)assert.doesNotMatch(html({},step),/welcomeGreeting/)
+ const greeting=css.match(/\.welcomeGreeting\{position:relative[^}]*\}/)?.[0]
+ const ornaments=css.match(/\.welcomeGreeting::before,\.welcomeGreeting::after[^}]*\}[\s\S]*?\.welcomeGreeting::after\{[^}]*\}/)?.[0]
+ assert.match(greeting,/background:#f2dce2/)
+ assert.doesNotMatch(greeting,/gradient|box-shadow|filter/)
+ assert.match(ornaments,/border:1px solid #d7acb8/)
+ assert.doesNotMatch(ornaments,/gradient|box-shadow|filter/)
 })
