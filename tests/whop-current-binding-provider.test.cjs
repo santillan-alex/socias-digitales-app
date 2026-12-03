@@ -182,3 +182,43 @@ test('account approval is retained when applications are required, without bypas
  assert.equal(f.calls.some(x=>x.url.searchParams.has('product_ids')),false,'Existing exact legacy search remains on its original proven read path')
  for(const opts of [{rows:[enrollment(target,{status:'archived'})]},{products:{[target]:{global_affiliate_status:'disabled'}}},{legacyId:'aff_changed'}]){const bad=fixture({legacy:true,rows:[],program:{application_required:true},...opts});assert.equal(await bad.provider.verificarPermisoProductoWhop(legacy,target,env,bad.transport),false)}
 })
+
+test('a fresh linkless OAuth proof prefers the exact approved account over an arbitrary product enrollment',async()=>{
+ const f=fixture({legacy:true,rows:[enrollment(source)],program:{application_required:true}})
+ const result=await f.provider.diagnosticarVinculacionWhop(code,undefined,env,f.transport)
+ assert.deepEqual(result,{ok:true,binding:legacy})
+ assert.equal(f.calls.some(x=>x.url.pathname.endsWith('/product_affiliates')),false,'positive exact account proof needs no arbitrary product')
+ assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(result.binding,target,env,f.transport),{ok:true,reason:'account_affiliate_active'})
+ assert.equal(f.calls.some(x=>x.url.pathname.endsWith('/affiliate_program')),false,'account application was already approved')
+ assert.ok(f.calls.every(x=>x.request.method==='GET'))
+})
+test('linkless exact account proof never bypasses current target archive, identity, duplicate or offer checks',async()=>{
+ for(const [options,reason] of [
+  [{rows:[enrollment(source),enrollment(target,{status:'archived'})]},'target_archived'],
+  [{rows:[enrollment(target,{user:{id:'user_other',username:code}})]},'target_identity'],
+  [{rows:[enrollment(target),enrollment(target,{id:'apaf_other'})]},'target_duplicate'],
+  [{rows:[enrollment(source)],products:{[target]:{global_affiliate_status:'disabled'}}},'global_disabled'],
+  [{rows:[enrollment(source)],products:{[target]:{global_affiliate_percentage:0}}},'global_rate'],
+  [{rows:[enrollment(source)],products:{[target]:{account:{id:'biz_other'}}}},'product_ownership'],
+ ]){
+  const f=fixture({legacy:true,program:{application_required:true},...options})
+  const result=await f.provider.diagnosticarVinculacionWhop(code,undefined,env,f.transport)
+  assert.deepEqual(result,{ok:true,binding:legacy})
+  assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(result.binding,target,env,f.transport),{ok:false,reason})
+ }
+ const fallback=fixture({legacySearchRows:[],legacyAccountRows:[legacyRow()],rows:[enrollment(source)],exactProductRows:{[target]:[enrollment(target,{status:'archived'})]},program:{application_required:true}})
+ const result=await fallback.provider.diagnosticarVinculacionWhop(code,undefined,env,fallback.transport)
+ assert.deepEqual(result,{ok:true,binding:legacy})
+ assert.deepEqual(await fallback.provider.diagnosticarPermisoProductoWhop(result.binding,target,env,fallback.transport),{ok:false,reason:'target_archived'})
+})
+test('linkless without verified account proof remains product-specific; native and persisted product proof never become account-wide silently',async()=>{
+ const productOnly=fixture({rows:[enrollment(source)],program:{application_required:true}})
+ assert.deepEqual(await productOnly.provider.diagnosticarVinculacionWhop(code,undefined,env,productOnly.transport),{ok:true,binding})
+ assert.deepEqual(await productOnly.provider.diagnosticarPermisoProductoWhop(binding,target,env,productOnly.transport),{ok:false,reason:'application_required'})
+ const both=fixture({legacy:true,rows:[enrollment(source)],program:{application_required:true}})
+ assert.deepEqual(await both.provider.diagnosticarVinculacionWhop(code,source,env,both.transport),{ok:true,binding})
+ assert.deepEqual(await both.provider.verificarVinculacionWhop(binding,env,both.transport),binding)
+ assert.deepEqual(await both.provider.diagnosticarPermisoProductoWhop(binding,target,env,both.transport),{ok:false,reason:'application_required'})
+ const archived=fixture({legacy:true,rows:[enrollment(source,{status:'archived'})]})
+ assert.equal((await archived.provider.diagnosticarVinculacionWhop(code,source,env,archived.transport)).ok,false)
+})

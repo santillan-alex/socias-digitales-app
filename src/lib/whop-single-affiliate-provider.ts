@@ -160,6 +160,12 @@ async function inspectBinding(code:string,sourceProductId:string|undefined,env:E
  try{
   const identity=await comprobarConexionWhop(env,transporte)
   if(identity.estado!=='verificado'||identity.cuenta?.id!==WHOP_EXPECTED_BUSINESS)return {diagnostic:{ok:false,reason:'identity'}}
+  // A new linkless OAuth request has no source product. An exact approved
+  // account-wide affiliate is independent evidence and should win over the
+  // arbitrary first product enrollment. For an explicit source (including
+  // stored apaf_ proofs) preserve the original source-specific validation.
+  const preferredLegacy=sourceProductId===undefined?await diagnosticarAfiliacionWhop(code,env,transporte):null
+  if(preferredLegacy?.ok)return {diagnostic:preferredLegacy}
   const [searched,source]=await Promise.all([enrollments(code,env,transporte),sourceProductId?currentGET('products/'+sourceProductId,env,transporte):Promise.resolve(null)])
   if(source&&(!source.ok||!ownedProduct(source.value,sourceProductId!)))return {diagnostic:source.ok?{ok:false,reason:'invalid_binding'}:source,permissionFailure:source.ok?'source_ownership':readFailure('source',source)}
   const fallbackUsed=!!sourceProductId&&searched.ok&&!searched.rows.some(row=>row.productId===sourceProductId)
@@ -179,7 +185,7 @@ async function inspectBinding(code:string,sourceProductId:string|undefined,env:E
   }
   // Existing account-wide affiliates remain valid evidence. Do not manufacture one
   // from an apaf_ record, or change its commission/approval in the provider.
-  const legacy=await diagnosticarAfiliacionWhop(code,env,transporte)
+  const legacy=preferredLegacy??await diagnosticarAfiliacionWhop(code,env,transporte)
   return {diagnostic:legacy.ok||enrolled.ok?legacy:enrolled,rows:enrolled.ok?enrolled.rows:undefined,permissionFailure:legacy.ok?undefined:!enrolled.ok?readFailure('enrollment',enrolled):readFailure('source',legacy)}
  }catch{return {diagnostic:{ok:false,reason:'transport'}}}
 }
