@@ -43,10 +43,10 @@ new Function('require', 'module', 'exports', ts.transpileModule(filtersSource, {
 const manual = { id: 'manual', nombre: 'Cartera artesanal', categoria: 'carteras' }
 const mirror = { id: 'mirror', nombre: 'Maquillaje de muestra', categoria: 'maquillaje', productoUrl: 'https://whop.com/mujerblack/maquillaje-de-muestra' }
 
-function render(inicial, espejoInicial = emptyMirror, { search, category, loading = false } = {}) {
+function render(inicial, espejoInicial = emptyMirror, { search, category, sort, loading = false } = {}) {
   // SSR initial-state injection exercises the existing empty/search/loading branches,
   // while the real hook handles keep the component's hook order intact.
-  const initialStates = new Map([[2, search], [3, category], [5, loading]])
+  const initialStates = new Map([[2, search], [3, category], [5, loading], [8, sort]])
   let stateIndex = 0
   const ReactWithState = {
     ...React,
@@ -168,7 +168,7 @@ test('verified same-model variants become adjacent in size order without changin
   assert.deepEqual(actual, [m, l, xl, mirror, otherModel, manual])
   for(const item of actual) assert.ok(input.includes(item))
   const html = render({ estado: 'lista', productos: [] }, { estado: 'lista', productos: [...input], consultadoEn: null })
-  assert.deepEqual([...html.matchAll(/data-public-product="([^"]+)"/g)].map(x=>x[1]), actual.map(x=>x.id))
+  assert.deepEqual([...html.matchAll(/data-public-product="([^"]+)"/g)].map(x=>x[1]), [manual,mirror,m,l,xl,otherModel].map(x=>x.id))
   const searched = filtersModule.exports.filtrarCatalogoPublico([], input, 'TALLE L', 'ropa-interior')
   assert.deepEqual(searched.espejo, [l])
 })
@@ -183,6 +183,45 @@ test('unreviewed variants group only exact base and recognized different sizes, 
   assert.deepEqual(filtersModule.exports.ordenarVariantesCatalogo(input),[xs,s,m,l,xl,close,same1,cross,malformed,same2])
 })
 
+test('recommended presentation prioritizes real bag titles, then backpacks, wallets, perfume, jewelry, beauty, lingerie and other across both sources',()=>{
+  const m=(id,nombre,categoria,precioARS='100000',foto='disponible')=>Object.freeze({id,nombre,categoria,precioARS,foto,productoUrl:'https://whop.com/mujerblack/'+id})
+  const p=[
+   m('panty',"VICTORIA'S SECRET VS PANTY COTTON MONOGRAM WHITE – TALLE XL",'ropa-interior','34680'),
+   m('cream','CREMA VIRGO','otras','41000'),
+   m('wallet','BILLETERA GUESS NIGHTFALL HOMBRE','carteras','111000'),
+   m('jewel','SET PULSERA CON CHARM DE CARTERA GUESS + ARITOS','otras','64035.6'),
+   m('missing','CARTERA MICHAEL KORS SIN FOTO','carteras','149500','pendiente'),
+   m('other','Producto no identificado','otras'),
+   m('bag','CROSSBODY TOMMY HILFIGER WENDY MINI','carteras','145207.20'),
+   m('backpack','BACKPACK DISNEY MICKEY EARS BLACK','carteras','210000'),
+   m('guess','CARTERA GUESS NOELLE','carteras','225000'),
+   m('makeup','10 PC DISCOVERY LIP','maquillaje','63000'),
+   m('perfume','THE KINGDOM WOMAN LATTAFA','perfumes','98000'),
+   m('michael','CARTERA MICHAEL KORS JET SET ITEM MARRÓN','carteras','315000'),
+  ]
+  const manualInfo=Object.freeze({id:'manual-wallet',nombre:'Monedero artesanal',categoria:'carteras',foto:true})
+  const manualNoPrice=Object.freeze({id:'manual-bag',nombre:'Cartera de cuero',categoria:'carteras',foto:true})
+  const result=filtersModule.exports.filtrarCatalogoPublico(Object.freeze([manualInfo,manualNoPrice]),Object.freeze(p),'','todas')
+  assert.deepEqual(result.ordenados.map(f=>f.producto.id),['michael','guess','bag','manual-bag','missing','backpack','manual-wallet','wallet','perfume','jewel','cream','makeup','panty','other'])
+  assert.equal(new Set(result.ordenados.map(f=>f.producto)).size,p.length+2)
+  for(const item of result.ordenados)assert.ok([...p,manualInfo,manualNoPrice].includes(item.producto))
+  const html=render({estado:'lista',productos:[manualInfo,manualNoPrice]},{estado:'lista',productos:p,consultadoEn:null})
+  assert.deepEqual([...html.matchAll(/data-public-product="([^"]+)"/g)].map(x=>x[1]),result.ordenados.map(x=>x.producto.id))
+  assert.ok(html.indexOf('>Todos</button>')<html.indexOf('>Carteras</button>'));assert.ok(html.indexOf('>Carteras</button>')<html.indexOf('>Maquillaje</button>'))
+  assert.match(html,/<select>[\s\S]*?Recomendados[\s\S]*?Mayor precio[\s\S]*?Menor precio[\s\S]*?A–Z<\/option><\/select>/)
+  const filtered=filtersModule.exports.filtrarCatalogoPublico([manualInfo,manualNoPrice],p,'cartera','carteras')
+  assert.deepEqual(filtered.ordenados.map(x=>x.producto.id),['michael','guess','manual-bag','missing'])
+})
+test('explicit price modes are globally monotonic and never invent prices for manual products; alphabetical groups use actual model names',()=>{
+  const m=(id,nombre,precioARS)=>Object.freeze({id,nombre,categoria:'ropa-interior',precioARS,foto:'disponible',productoUrl:'https://whop.com/mujerblack/'+id})
+  const xl=m('xl','Modelo B – TALLE XL','12.5'),l=m('l','Modelo B – TALLE L','12.50'),xs=m('xs','Modelo B – TALLE XS','20'),a=m('a','Ágata','25'),z=m('z','Zeta','2')
+  const info=Object.freeze({id:'info',nombre:'Amapola',categoria:'carteras',foto:true})
+  const input=Object.freeze([xl,a,l,z,xs]),sort=orden=>filtersModule.exports.filtrarCatalogoPublico([info],input,'','todas',orden).ordenados.map(f=>f.producto)
+  assert.deepEqual(sort('mayor-precio'),[a,xs,l,xl,z,info]);assert.deepEqual(sort('menor-precio'),[z,l,xl,xs,a,info]);assert.deepEqual(sort('az'),[a,info,xs,l,xl,z])
+  const html=render({estado:'lista',productos:[info]},{estado:'lista',productos:[...input],consultadoEn:null},{sort:'mayor-precio'})
+  assert.deepEqual([...html.matchAll(/data-public-product="([^"]+)"/g)].map(x=>x[1]),sort('mayor-precio').map(x=>x.id))
+  assert.match(html,/option value="mayor-precio" selected="">Mayor precio/)
+})
 test('loading keeps the existing stream visible and prevents another catalogue update', () => {
   const html = render({ estado: 'lista', productos: [manual] }, emptyMirror, { loading: true })
   assert.match(html, /Cartera artesanal/)

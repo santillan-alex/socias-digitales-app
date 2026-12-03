@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import CatalogoNavidadHero from '@/components/reto-catalogo/CatalogoNavidadHero'
-import CatalogoFiltrosPublicos, { filtrarCatalogoPublico, type CategoriaCatalogoPublico } from '@/components/reto-catalogo/CatalogoFiltrosPublicos'
+import CatalogoFiltrosPublicos, { filtrarCatalogoPublico, type CategoriaCatalogoPublico, type OrdenCatalogoPublico } from '@/components/reto-catalogo/CatalogoFiltrosPublicos'
 import './catalogo-general.css'
 import WhopMirrorCards from '@/components/reto-catalogo/WhopMirrorCards'
 import {EMPTY_MIRROR,esMirrorPublico,type MirrorPublic} from '@/lib/whop-public-catalog'
@@ -14,10 +14,11 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
   const [espejo,setEspejo]=useState(espejoInicial)
   const [catalogo,setCatalogo]=useState(inicial),[busqueda,setBusqueda]=useState(''),[categoria,setCategoria]=useState<CategoriaCatalogoPublico>('todas')
   const [detalleId,setDetalleId]=useState<string|null>(null),[cargando,setCargando]=useState(false),[mensaje,setMensaje]=useState(''),[recarga,setRecarga]=useState(0)
+  const [orden,setOrden]=useState<OrdenCatalogoPublico>('recomendados')
   const seleccion=useRef<string|null>(null),leyendo=useRef(false),focoPendiente=useRef(false),botonActualizar=useRef<HTMLButtonElement>(null)
   const productos=catalogo.estado==='lista'?catalogo.productos:[]
-  const {manual:visibles,espejo:espejoVisibles}=filtrarCatalogoPublico(productos,espejo.estado==='lista'?espejo.productos:[],busqueda,categoria)
-  const totalVisibles=visibles.length+espejoVisibles.length
+  const {ordenados}=filtrarCatalogoPublico(productos,espejo.estado==='lista'?espejo.productos:[],busqueda,categoria,orden)
+  const totalVisibles=ordenados.length
   const detalle=productos.find(p=>p.id===detalleId)??null
   function seleccionar(id:string|null){seleccion.current=id;setDetalleId(id)}
   useEffect(()=>{if(!detalle&&focoPendiente.current&&!cargando){focoPendiente.current=false;botonActualizar.current?.focus()}},[detalle,cargando])
@@ -78,7 +79,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
                 <p>Elegí por categoría o buscá ese regalo<br className="sd-catalog-desktop-break" /> que tenés en mente.</p>
               </div>
 
-              <CatalogoFiltrosPublicos busqueda={busqueda} alBuscar={setBusqueda} categoria={categoria} alCategoria={setCategoria} />
+              <CatalogoFiltrosPublicos busqueda={busqueda} alBuscar={setBusqueda} categoria={categoria} alCategoria={setCategoria} orden={orden} alOrden={setOrden} />
 
               <div className="sd-catalog-results">
                 <p role="status">{totalVisibles} {totalVisibles === 1 ? 'producto' : 'productos'}{busqueda || categoria !== 'todas' ? ' en tu selección' : ' para descubrir'}</p>
@@ -89,8 +90,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
               {mensaje && !detalle && <p role="status" className="sd-catalog-message">{mensaje}</p>}
 
               <section aria-label="Catálogo de diciembre" className="sd-catalog-grid">
-                {visibles.map(p => <TarjetaProductoReto key={p.id} producto={p} admin={false} accion={() => seleccionar(p.id)} recarga={recarga} />)}
-                <WhopMirrorCards productos={espejoVisibles} comprasGenerales />
+                {ordenados.map(f=>f.fuente==='manual'?<TarjetaProductoReto key={'manual:'+f.producto.id} producto={f.producto} admin={false} accion={() => seleccionar(f.producto.id)} recarga={recarga}/>:<WhopMirrorCards key={'espejo:'+f.producto.id} productos={[f.producto]} comprasGenerales/>)}
                 {!totalVisibles && (
                   <article className="sd-catalog-empty">
                     <h2>{productos.length || espejo.productos.length ? 'Sin coincidencias' : 'Próximamente'}</h2>

@@ -377,3 +377,24 @@
   [data-catalogo-general] .sd-catalog-welcome-santa { left: calc(100% - var(--santa-width) - 12px); }
   [data-catalogo-general] *, [data-catalogo-general] *::before, [data-catalogo-general] *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Compact native sort beside the existing search; shared by both catalogues. */
+[data-catalogo-general] [aria-label="Buscar productos"] > div.sd-catalog-search-controls:first-child {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 217px); gap: 10px;
+  width: min(100%, 515px); flex: 1 1 515px; min-width: 0;
+}
+[data-catalogo-general] .sd-catalog-search-controls label { min-width: 0; }
+[data-catalogo-general] .sd-catalog-search-controls select {
+  width: 100%; min-width: 0; min-height: 46px; padding: 9px 9px; border: 1px solid #bdaba0;
+  border-radius: 9px; background: #fffaf4; color: var(--catalog-ink); font: inherit; font-size: 16px;
+}
+[data-catalogo-general] .sd-catalog-search-controls select:focus-visible { outline: 2px solid var(--catalog-deep); outline-offset: 3px; }
+@media(max-width: 1000px) {
+  [data-catalogo-general] [aria-label="Buscar productos"] { flex-wrap: wrap; }
+  [data-catalogo-general] [aria-label="Buscar productos"] > div.sd-catalog-search-controls:first-child { width: 100%; flex-basis: 100%; }
+}
+@media(max-width: 639px) {
+  [data-catalogo-general] [aria-label="Buscar productos"] > div.sd-catalog-search-controls:first-child { grid-template-columns: minmax(0, 1fr) minmax(0, 145px); gap: 8px; flex-basis: auto; }
+  [data-catalogo-general] .sd-catalog-search-controls label { display: block; }
+  [data-catalogo-general] .sd-catalog-search-controls :is(input,select) { margin-top: 7px; }
+}

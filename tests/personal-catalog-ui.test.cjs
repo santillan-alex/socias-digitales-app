@@ -7,35 +7,37 @@ const manual={id:'manual-one',categoria:'carteras',nombre:'Ficha manual',marca:'
 const p1={id:'prod_fixtureA',nombre:'Cartera de muestra',precioARS:'10000',categoria:'carteras',foto:'pendiente'}
 const p2={id:'prod_fixtureB',nombre:'Producto sin enlace',precioARS:'20000',categoria:'otras',foto:'pendiente'}
 const mirror=(productos=[p1,p2])=>({estado:'lista',productos,consultadoEn:'2026-12-02T00:00:00Z'})
-const rules={nativeProductLink:x=>typeof x==='string'&&/^https:\/\/whop\.com\/mujerblack\/[a-z-]+\?a=fixture$/.test(x)}
-const mirrorCards=({productos,comprasGenerales,checkoutAlias,checkoutProductIds=[]})=>{assert.notEqual(comprasGenerales,true);return React.createElement(React.Fragment,null,...productos.map(p=>React.createElement('article',{key:p.id},React.createElement('h2',null,p.nombre),checkoutAlias&&checkoutProductIds.includes(p.id)?React.createElement('button',{'data-checkout-id':p.id},'Comprar'):null)))}
+const rules={nativeProductLink:x=>typeof x==='string'&&/^https:\/\/whop\.com\/mujerblack\/[a-z-]+\?a=[a-z-]+$/.test(x)}
+const mirrorCards=({productos,comprasGenerales,checkoutAlias,checkoutProductIds=[]})=>{assert.notEqual(comprasGenerales,true);return React.createElement(React.Fragment,null,...productos.map(p=>React.createElement('article',{key:p.id},React.createElement('h2',null,p.nombre),checkoutAlias&&checkoutProductIds.includes(p.id)?React.createElement('button',{'data-checkout-id':p.id,'data-checkout-alias':checkoutAlias},'Comprar'):null)))}
 const manualCards=load('src/components/reto-catalogo/ManualNativeMirrorCards.tsx',{'./WhopMirrorCards':{default:mirrorCards},'@/lib/whop-personal-native-links':rules}).default
 const generalFilter=(productos,busqueda,categoria)=>productos.filter(p=>(categoria==='todas'||p.categoria===categoria)&&((p.nombre+' '+(p.marca??'')+' '+(p.descripcion??'')).toLowerCase().includes(busqueda.toLowerCase())))
 const filters=load('src/components/reto-catalogo/CatalogoFiltrosPublicos.tsx',{'@/lib/reto-catalogo':{filtrarCatalogoReto:generalFilter},'@/lib/whop-public-catalog':{filtrarEspejoWhop:generalFilter,WHOP_MIRROR_CATEGORY_LABELS:{carteras:'Carteras',maquillaje:'Maquillaje',perfumes:'Perfumes','ropa-interior':'Ropa interior',otras:'Otros productos'}}})
-function publicPage({result={catalogo:{alias:'mi-tienda',productos:[manual]},espejo:mirror()},links={},checkoutIds=[],calls=[],search,category}={}){
+function publicPage({result={catalogo:{alias:'mi-tienda',productos:[manual]},espejo:mirror()},links={},checkoutIds=[],calls=[],search,category,sort,alias='mi-tienda'}={}){
  let state=0
- const injectedReact={...React,useState(initial){const override=[search,category][state++];return React.useState(override===undefined?initial:override)}}
+ const injectedReact={...React,useState(initial){const override=[search,category,sort][state++];return React.useState(override===undefined?initial:override)}}
  const personalProducts=load('src/components/reto-catalogo/CatalogoPersonalProductos.tsx',{'react':injectedReact,'./CatalogoFiltrosPublicos':filters}).default
- return load('src/app/catalogo/[alias]/page.tsx',{
+ const page=load('src/app/catalogo/[alias]/page.tsx',{
   '../catalogo-general.css':{},'@/components/reto-catalogo/CatalogoNavidadHero':{default:Hero},
   '@/components/reto-catalogo/CatalogoPersonalProductos':{default:personalProducts},
   'next/navigation':{notFound:()=>{throw Error('notFound')}},'next/image':{default:Image},
   '@/lib/catalogo-personal-server':{leerMuestraPersonalPublica:()=>{}},'@/lib/whop-public-catalog-server':{leerEspejoWhopPublico:()=>{}},
-  '@/lib/catalogo-personal-espejo':{leerMuestraConEspejo:async alias=>{assert.equal(alias,'mi-tienda');calls.push('showcase');return result}},
-  '@/lib/whop-personal-native-links-server':{leerEnlacesNativosPublicos:async alias=>{assert.equal(alias,'mi-tienda');calls.push('links');return links}},
-  '@/lib/whop-single-checkout-server':{checkoutPublicProducts:async()=>checkoutIds},
+  '@/lib/catalogo-personal-espejo':{leerMuestraConEspejo:async who=>{assert.equal(who,alias);calls.push('showcase');return result}},
+  '@/lib/whop-personal-native-links-server':{leerEnlacesNativosPublicos:async who=>{assert.equal(who,alias);calls.push('links');return links}},
+  '@/lib/whop-single-checkout-server':{checkoutPublicProducts:async who=>{assert.equal(who,alias);return checkoutIds}},
   '@/components/reto-catalogo/ManualNativeMirrorCards':{default:manualCards},'@/components/reto-catalogo/WhopMirrorCards':{default:mirrorCards},
   '@/components/reto-catalogo/RetoCatalogoCompartido':{ImagenProductoReto:({producto,admin})=>{assert.equal(admin,false);return React.createElement('div',null,producto.id)}},
   '@/lib/reto-catalogo':{RETO_NOMBRES_CATEGORIA:{carteras:'Carteras'}}
  })
+ return {...page,fixtureAlias:alias}
 }
-async function markup(mod){return render(await mod.default({params:Promise.resolve({alias:'mi-tienda'})}))}
+async function markup(mod){return render(await mod.default({params:Promise.resolve({alias:mod.fixtureAlias??'mi-tienda'})}))}
 test('public denial still terminates before reading affiliate links',async()=>{const calls=[],m=publicPage({result:null,calls});await assert.rejects(()=>markup(m),/notFound/);assert.deepEqual(calls,['showcase'])})
 test('single public grid preserves every actual product and never inserts general purchase CTA',async()=>{
  const html=await markup(publicPage());assert.match(html,/Navidad · Edición diciembre/);assert.match(html,/Encontrá tu regalo/);assert.match(html,/Regalos que hacen la diferencia/);assert.doesNotMatch(html,/Selección de mi-tienda|>mi-tienda</);assert.equal((html.match(/mi-tienda/g)||[]).length,1);assert.match(html,/Bienvenida a nuestra/);assert.match(html,/href="\/api\/catalogo\/volver-panel\?desde=%2Fcatalogo%2Fmi-tienda"/);assert.doesNotMatch(html,/reto-diciembre-portada-/);assert.match(html,/href="#productos-personales"/);assert.match(html,/3 productos/);assert.match(html,/Ficha manual/);assert.match(html,/Cartera de muestra/);assert.match(html,/Producto sin enlace/);assert.match(html,/Catálogo informativo, sin compra en línea/);assert.equal((html.match(/class="sd-catalog-grid"/g)||[]).length,1);assert.doesNotMatch(html,/href="https:\/\/whop|compras atribuidas/)
 })
 test('personal public catalogue exposes all six category filters and a real accessible search',async()=>{
  const html=await markup(publicPage());assert.match(html,/aria-label="Buscar productos"/);assert.match(html,/type="search"/);assert.match(html,/aria-label="Categorías"/)
+ assert.match(html,/<label>Ordenar<select>/);assert.match(html,/Recomendados|Mayor precio/)
  for(const label of ['Todos','Maquillaje','Carteras','Perfumes','Ropa interior','Otros productos'])assert.match(html,new RegExp('>'+label+'</button>'))
  assert.match(html,/aria-pressed="true"[^>]*>Todos<\/button>/)
 })
@@ -60,6 +62,26 @@ test('personal slots follow ordered variant IDs and preserve each separate autho
  const titles=[...html.matchAll(/<h2>VICTORIA&#x27;S SECRET COTTON THONG PRINT – TALLE (XS|S|M|L|XL)<\/h2>/g)].map(x=>x[1])
  assert.deepEqual(titles,['M','L','XL']);assert.match(html,new RegExp('data-checkout-id="'+m.id+'"'));assert.match(html,new RegExp('data-checkout-id="'+xl.id+'"'));assert.doesNotMatch(html,new RegExp('data-checkout-id="'+l.id+'"'))
  assert.doesNotMatch(html,/Cartera de muestra|Producto sin enlace/)
+})
+test('ordering two different personal catalogues preserves the exact affiliate native href, verified checkout owner and product slots',async()=>{
+ const bag={...p1,nombre:'CARTERA MICHAEL KORS',precioARS:'155000',foto:'disponible'},perfume={...p2,nombre:'PERFUME LATTAFA',categoria:'perfumes',precioARS:'98000',foto:'disponible'}
+ const idPair=[bag.id,perfume.id],source=mirror([perfume,bag]),nativeUsed=new Set()
+ const orderOf=html=>[...html.matchAll(/<h2>(CARTERA MICHAEL KORS|PERFUME LATTAFA)<\/h2>/g)].map(x=>x[1])
+ for(const [alias,code]of [['tienda-primera','afiliada-uno'],['tienda-segunda','afiliada-dos']]){
+  const result={catalogo:{alias,productos:[]},espejo:source}
+  const links={[bag.id]:'https://whop.com/mujerblack/cartera-michael-kors?a='+code,[perfume.id]:'https://whop.com/mujerblack/perfume-lattafa?a='+code}
+  const before=await markup(publicPage({result,alias,links})),after=await markup(publicPage({result,alias,links,sort:'menor-precio'}))
+  assert.deepEqual(orderOf(before),[bag.nombre,perfume.nombre]);assert.deepEqual(orderOf(after),[perfume.nombre,bag.nombre])
+  const hrefs=html=>[...html.matchAll(/href="(https:\/\/whop\.com\/mujerblack\/[^"]+)"/g)].map(x=>x[1]).sort()
+  assert.deepEqual(hrefs(before),Object.values(links).sort());assert.deepEqual(hrefs(after),hrefs(before));hrefs(after).forEach(x=>nativeUsed.add(x))
+  for(const sort of ['recomendados','mayor-precio','menor-precio','az']){
+   const html=await markup(publicPage({result,alias,checkoutIds:idPair,sort}))
+   assert.equal((html.match(/data-checkout-id=/g)||[]).length,2)
+   for(const id of idPair)assert.match(html,new RegExp('data-checkout-id="'+id+'" data-checkout-alias="'+alias+'"'))
+   assert.doesNotMatch(html,/href="https:\/\/whop/)
+  }
+ }
+ assert.equal(nativeUsed.size,4)
 })
 test('reviewed personal href is preserved exactly; missing and rejected links have no purchase action',async()=>{
  const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',links={[p1.id]:url,[p2.id]:'https://example.invalid/invalid'};const html=await markup(publicPage({links}));assert.match(html,new RegExp('href="'+url.replace('?','\\?')+'"'));assert.match(html,/rel="noopener noreferrer sponsored"/);assert.match(html,/aria-label="Comprar Cartera de muestra"/);assert.doesNotMatch(html,/example\.invalid|Comprar Producto sin enlace/);assert.match(html,/Sin enlace de compra/);assert.match(html,/Compra segura\. El envío puede tener un costo adicional\./);const footer=html.match(/<footer[\s\S]*?<\/footer>/)?.[0];assert.match(footer,/El precio final, la disponibilidad y el costo de envío se confirman al finalizar la compra\./);assert.match(footer,/enlaces de afiliación aportados por la titular; atribución no verificada\./);assert.doesNotMatch(footer,/Whop|comisión/)
