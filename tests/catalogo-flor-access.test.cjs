@@ -14,14 +14,15 @@ test('root catalogue guard allows only current verified active administrator, no
  for(const opts of denied)assert.equal(await guard(opts).auth(),false)
  const f=guard();assert.equal(await f.auth(),true);assert.deepEqual(f.calls,['perfiles'])
 })
-test('Flor-only SSR denies guests/students before reading either catalogue; active admin retains internal preview',async()=>{
- for(const allowed of [false,true]){
+test('general SSR serves the same public projection without requiring a visitor, student or admin session',async()=>{
+ for(const identity of ['visitor','student','active-admin']){
   const calls=[]
-  const page=load('src/app/catalogo-flor/page.tsx',{'next/navigation':{notFound:()=>{throw Error('notFound')}},'@/lib/catalogo-flor-auth':{autorizarCatalogoFlor:async()=>allowed},'@/lib/reto-catalogo-server':{leerCatalogoRetoPublico:async()=>{calls.push('manual');return {estado:'lista',productos:[]}}},'@/lib/whop-public-catalog-server':{leerEspejoWhopPublico:async()=>{calls.push('whop');return {estado:'lista',productos:[]}}},'../catalogo/RetoCatalogoPublico':{default:()=>null}})
+  const dto={catalogo:{estado:'lista',productos:[]},espejo:{estado:'lista',productos:[],consultadoEn:null}}
+  const page=load('src/app/catalogo-flor/page.tsx',{'@/lib/catalogo-general-publico-server':{leerCatalogoGeneralPublico:async()=>{calls.push(identity);return dto}},'../catalogo/RetoCatalogoPublico':{default:()=>null}})
   assert.equal(page.dynamic,'force-dynamic');assert.equal(page.metadata.robots.index,false)
-  if(!allowed){await assert.rejects(()=>page.default(),/notFound/);assert.deepEqual(calls,[])}
-  else{const r=await page.default();assert.ok(React.isValidElement(r));assert.deepEqual(calls.sort(),['manual','whop']);assert.equal(r.props.urlCompartir,undefined)}
+  const r=await page.default();assert.ok(React.isValidElement(r));assert.deepEqual(calls,[identity]);assert.deepEqual(r.props,{inicial:dto.catalogo,espejoInicial:dto.espejo})
  }
+ assert.doesNotMatch(read('src/app/catalogo-flor/page.tsx'),/autorizar|catalogo-flor-auth|auth\.getUser/)
 })
 test('both Flor-only raw feed endpoints reject non-admin before data reads; internal authenticated refresh still works',async()=>{
  for(const allowed of [false,true]){
@@ -41,14 +42,16 @@ test('personal alias public page, published images and checkout routes are separ
  const owner=read('src/app/afiliadas/catalogo-personal/SingleCodeOwner.tsx');assert.match(owner,/<a href=\{path\} target="_blank" rel="noopener noreferrer"/);assert.match(owner,/active&&reviewed&&path&&[\s\S]*?href="https:\/\/www\.andreani\.com\/\?tab=cotizar-envio" target="_blank" rel="noopener noreferrer"/)
 })
 
-test('the former root returns notFound without disclosing the new private route or reading products',()=>{
- const oldPage=load('src/app/catalogo/page.tsx',{'next/navigation':{notFound:()=>{throw Error('notFound')}}})
- assert.throws(()=>oldPage.default(),/notFound/)
+test('the former root redirects to the same general public route without reading products',()=>{
+ const destinations=[]
+ const oldPage=load('src/app/catalogo/page.tsx',{'next/navigation':{redirect:(path)=>{destinations.push(path);throw Error('redirect')}}})
+ assert.throws(()=>oldPage.default(),/redirect/)
+ assert.deepEqual(destinations,['/catalogo-flor'])
  assert.equal(oldPage.metadata.robots.index,false)
- assert.doesNotMatch(read('src/app/catalogo/page.tsx'),/catalogo-flor|redirect|leerCatalogo|leerEspejo/)
+ assert.doesNotMatch(read('src/app/catalogo/page.tsx'),/leerCatalogo|leerEspejo|auth\.getUser/)
  assert.doesNotMatch(read('src/app/catalogo/[alias]/page.tsx'),/catalogo-flor/)
 })
-test('the internal Flor catalogue is visible only as a verified administration shortcut, not on student or public surfaces',()=>{
+test('existing verified administration shortcut remains; no forced redirection from a personal catalogue',()=>{
  const panel=read('src/app/admin/catalogos-personales/page.tsx'),catalogue=read('src/app/admin/reto-catalogo/RetoCatalogoAdmin.tsx')
  assert.doesNotMatch(panel,/['"]\/catalogo(?:-flor)?['"]|Ver catálogo interno/)
  assert.doesNotMatch(catalogue,/href="\/catalogo(?:-flor)?"|Ver catálogo interno/)
@@ -59,4 +62,34 @@ test('the internal Flor catalogue is visible only as a verified administration s
  assert.match(adminPage,/catalogoInternoHabilitado=\{catalogoInternoHabilitado\}/)
  assert.match(dashboard,/catalogoInternoHabilitado && <a href="\/catalogo-flor" target="_blank" rel="noopener noreferrer"/)
 
+})
+
+test('the independent public reader projects only the authorized published fields and never a private plan or affiliate code',async()=>{
+ const reto=load('src/lib/reto-catalogo.ts')
+ const mirror=load('src/lib/whop-public-catalog.ts',{'./whop-connection':load('src/lib/whop-connection.ts'),'./whop-photo':load('src/lib/whop-photo.ts')})
+ const manual={estado:'lista',productos:[{id:'a0000000-0000-4000-8000-000000000001',nombre:'Cartera',descripcion:'Descripción de producto',marca:'Marca',opciones:'Única',categoria:'carteras',foto:true}]}
+ const espejo={estado:'lista',consultadoEn:new Date().toISOString(),productos:[{id:'prod_fixture',nombre:'Cartera Whop',precioARS:'1000.00',categoria:'carteras',foto:'pendiente',productoUrl:'https://whop.com/mujerblack/cartera-whop'}]}
+ assert.ok(reto.esCatalogoPublicoReto(manual));assert.ok(mirror.esMirrorPublico(espejo))
+ function read(manualInput=manual,mirrorInput=espejo){return load('src/lib/catalogo-general-publico-server.ts',{'@/lib/reto-catalogo-server':{leerCatalogoRetoPublico:async()=>manualInput},'@/lib/whop-public-catalog-server':{leerEspejoWhopPublico:async()=>mirrorInput},'@/lib/reto-catalogo':reto,'@/lib/whop-public-catalog':mirror}).leerCatalogoGeneralPublico()}
+ const projection=await read({...manual,owner_id:'never-leak-owner'})
+ assert.deepEqual(projection,{catalogo:manual,espejo})
+ const publicInvalid=await read({...manual,productos:[{...manual.productos[0],foto_ref:'never-leak'}]}, {...espejo,productos:[{...espejo.productos[0],variantId:'plan_private'}]})
+ assert.equal(publicInvalid.catalogo.estado,'error');assert.equal(publicInvalid.espejo.estado,'error')
+ assert.doesNotMatch(JSON.stringify(publicInvalid),/never-leak|plan_private/)
+ const withCode=await read(manual,{...espejo,productos:[{...espejo.productos[0],productoUrl:'https://whop.com/mujerblack/cartera-whop?a=owner'}]})
+ assert.equal(withCode.catalogo.estado,'lista');assert.equal(withCode.espejo.estado,'error')
+})
+
+test('public refresh is read-only, rejects unrecognized queries, preserves partial errors and leaves legacy private feeds intact',async()=>{
+ let reads=0;let current={catalogo:{estado:'lista',productos:[]},espejo:{estado:'lista',productos:[],consultadoEn:null}}
+ const route=load('src/app/api/catalogo/publico/route.ts',{'@/lib/catalogo-general-publico-server':{leerCatalogoGeneralPublico:async()=>{reads++;return current}}})
+ for(const visitor of ['', 'student-session', 'admin-session']){
+  const r=await route.GET(new Request('https://app.sociasdigitales.com/api/catalogo/publico',{headers:visitor?{cookie:'session='+visitor}:{}}));assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.deepEqual(await r.json(),current)
+ }
+ assert.equal((await route.GET(new Request('https://app.sociasdigitales.com/api/catalogo/publico?alias=otro'))).status,400)
+ assert.equal(reads,3);assert.equal(route.POST,undefined)
+ current={...current,espejo:{estado:'error',productos:[],consultadoEn:null}};assert.equal((await route.GET(new Request('https://app.sociasdigitales.com/api/catalogo/publico'))).status,200)
+ current={...current,catalogo:{estado:'error',mensaje:'Ups'}};assert.equal((await route.GET(new Request('https://app.sociasdigitales.com/api/catalogo/publico'))).status,503)
+ const client=read('src/app/catalogo/RetoCatalogoPublico.tsx');assert.match(client,/fetch\('\/api\/catalogo\/publico'/);assert.doesNotMatch(client,/fetch\('\/api\/(reto-catalogo|whop-catalogo)'/);assert.match(client,/<WhopMirrorCards[^>]*comprasGenerales/)
+ assert.doesNotMatch(client,/checkoutAlias|affiliateCode|referenciaAfiliada/)
 })

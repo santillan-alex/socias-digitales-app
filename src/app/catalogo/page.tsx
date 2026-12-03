@@ -1,9 +1,9 @@
-import { notFound } from 'next/navigation'
+import { redirect } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { robots: { index: false, follow: false }, referrer: 'no-referrer' } as const
 
-// The bare catalogue URL is not published. Personal alias routes remain independent.
+// Reuse the same general public view. Personal alias routes remain independent.
 export default function CatalogoIndexPage() {
-  notFound()
+  redirect('/catalogo-flor')
 }

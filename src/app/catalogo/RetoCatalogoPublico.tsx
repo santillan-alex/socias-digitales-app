@@ -35,15 +35,13 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
   async function actualizar(){
     if(leyendo.current)return;leyendo.current=true;setCargando(true);setMensaje('')
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000)
-    let mirrorPromise:Promise<MirrorPublic>|null=null
     try{
-      const pending:Promise<MirrorPublic>=fetch('/api/whop-catalogo',{cache:'no-store',signal:controller.signal}).then(async (r):Promise<MirrorPublic>=>{const d:unknown=await r.json();return esMirrorPublico(d)?d:{estado:'error',productos:[],consultadoEn:null}}).catch(():MirrorPublic=>({estado:'error',productos:[],consultadoEn:null}))
-      mirrorPromise=pending;void pending.then(d=>setEspejo(d))
-      const response=await fetch('/api/reto-catalogo',{cache:'no-store',signal:controller.signal}),body:unknown=await response.json()
-      if(!esCatalogoPublicoReto(body)||!response.ok&&body.estado!=='error')throw Error()
-      aplicarCatalogo(body)
-    }catch{aplicarCatalogo({estado:'error',mensaje:'No pudimos cargar los productos. Volvé a intentar.'})}
-    finally{if(mirrorPromise)await mirrorPromise;clearTimeout(timer);leyendo.current=false;setCargando(false)}
+      const response=await fetch('/api/catalogo/publico',{cache:'no-store',signal:controller.signal}),body:unknown=await response.json()
+      if(!body||typeof body!=='object'||!('catalogo' in body)||!('espejo' in body)||!esCatalogoPublicoReto(body.catalogo)||!esMirrorPublico(body.espejo)||!response.ok&&(body.catalogo.estado!=='error'||body.espejo.estado!=='error'))throw Error()
+      setEspejo(body.espejo)
+      aplicarCatalogo(body.catalogo)
+    }catch{setEspejo({estado:'error',productos:[],consultadoEn:null});aplicarCatalogo({estado:'error',mensaje:'No pudimos cargar los productos. Volvé a intentar.'})}
+    finally{clearTimeout(timer);leyendo.current=false;setCargando(false)}
   }
   return (
     <main data-catalogo-general="true" className="sd-catalog">

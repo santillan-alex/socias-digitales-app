@@ -344,6 +344,25 @@ function visibleNodes(node){
  return[node,...(node.type==='details'&&!node.props.open?children.filter(n=>n?.type==='summary'):children).flatMap(visibleNodes)]
 }
 function primaryLabels(tree){return visibleNodes(tree).filter(n=>n.type==='button'&&n.props.className?.includes('bg-[#294A38]')).map(text)}
+test('returning from Whop makes the separate final request prominent; no submission occurs without consent',async()=>{
+ let calls=0
+ const ui=owner({automatic:true,whopConnected:true,merchantAvailable:true},{fetch:async()=>{calls++;throw Error()}})
+ let tree=ui.render(),visible=visibleNodes(tree)
+ assert.match(text(tree),/Último paso: solicitá tu afiliación/)
+ assert.match(text(tree),/Cuenta Whop conectada/)
+ assert.match(text(tree),/Para que Flor reciba tu solicitud, marcá la autorización/)
+ let button=control(tree,'Solicitar mi afiliación');assert.equal(button.props.disabled,true)
+ button.props.onClick();await settle();assert.equal(calls,0)
+ const consent=visible.find(n=>n.type==='input'&&n.props.type==='checkbox')
+ assert.ok(consent);consent.props.onChange({target:{checked:true}})
+ tree=ui.render();assert.equal(control(tree,'Solicitar mi afiliación').props.disabled,false)
+ assert.equal(calls,0);assert.deepEqual(primaryLabels(tree),['Solicitar mi afiliación'])
+ const requested=owner({automatic:true,whopConnected:true,merchantAvailable:true,merchantRequested:true,initial:record}).render()
+ assert.match(text(requested),/Último paso: comprobá tu afiliación/);assert.match(text(requested),/solicitud de afiliación está registrada para Flor/)
+ assert.deepEqual(primaryLabels(requested),['Comprobar vinculación'])
+ const recovery=owner({automatic:true,whopConnected:true,merchantAvailable:false}).render()
+ assert.match(text(recovery),/Conectar tu cuenta no envía la solicitud a Flor/);assert.deepEqual(primaryLabels(recovery),['Actualizar estado'])
+})
 test('automatic Reto presents one primary action for every step and keeps optional links inside closed help',()=>{
  const base={automatic:true,whopAvailable:true,merchantAvailable:true,catalogoUrl:'/catalogo/maria'}
  const cases=[
