@@ -89,9 +89,9 @@ export default function ClassPlayer({clase,url,progreso,esAdmin,siguiente,onSigu
 
   return <dialog ref={dialogRef} onCancel={event=>{event.preventDefault();cerrar()}}
     aria-labelledby="clase-reproductor-titulo"
-    className="sd-video-dialog m-auto max-h-[calc(100dvh-2rem)] w-[min(94vw,960px)] max-w-none overflow-y-auto rounded-[24px] border border-[#E7DDD5] bg-[#FAF7F3] p-4 text-[#211C19] backdrop:bg-[#171413]/80 sm:p-6">
-    <div className="mb-4 flex items-start justify-between gap-3">
-      <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#294A38]">{clase.modulo}</p><h2 id="clase-reproductor-titulo" className="mt-1 text-lg font-semibold leading-snug">{clase.titulo}</h2></div>
+    className="sd-video-dialog m-auto max-h-[calc(100dvh-2rem)] w-[min(94vw,960px)] max-w-none overflow-y-auto rounded-[24px] border border-[#E7DDD5] bg-[#FAF7F3] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] text-[#211C19] backdrop:bg-[#171413]/80 sm:p-6">
+    <div className="mb-4 flex min-w-0 items-start justify-between gap-3 max-sm:sticky max-sm:top-0 max-sm:z-10 max-sm:-mx-4 max-sm:-mt-4 max-sm:mb-2 max-sm:border-b max-sm:border-[#E7DDD5] max-sm:bg-[#FAF7F3] max-sm:px-4 max-sm:py-3">
+      <div className="min-w-0 max-sm:max-h-[35dvh] max-sm:overflow-y-auto"><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-[#294A38]">{clase.modulo}</p><h2 id="clase-reproductor-titulo" className="mt-1 text-lg font-semibold leading-snug">{clase.titulo}</h2></div>
       <button type="button" onClick={cerrar} aria-label="Cerrar reproductor" autoFocus className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#D8CFC8] text-2xl">×</button>
     </div>
     <div className="aspect-video overflow-hidden rounded-2xl bg-black">
@@ -116,6 +116,6 @@ export default function ClassPlayer({clase,url,progreso,esAdmin,siguiente,onSigu
     {error && <div role="alert" className="mt-3 rounded-xl border border-[#EC9BB6] p-3 text-sm"><p>{error}</p><button type="button" onClick={()=>{if(fallido.current)void guardar(fallido.current)}} className="mt-2 min-h-11 rounded-full border px-4">Reintentar guardar</button></div>}
     <SuccessCelebration celebration={celebration} placement="inline" />
     <ClassMaterials key={clase.id} claseId={clase.id} />
-    {siguiente && <div className="mt-4 border-t border-[#E7DDD5] pt-4"><button type="button" onClick={()=>{guardarPosicion();onSiguiente()}} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-full bg-[#294A38] px-5 py-3 text-left text-sm font-medium text-white"><span className="min-w-0">Siguiente: {siguiente}</span><span aria-hidden="true">→</span></button></div>}
+    {siguiente && <div className="mt-4 border-t border-[#E7DDD5] pt-4"><button type="button" onClick={()=>{guardarPosicion();onSiguiente()}} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-full bg-[#294A38] px-5 py-3 text-left text-sm font-medium text-white"><span className="min-w-0 break-words [overflow-wrap:anywhere]">Siguiente: {siguiente}</span><span aria-hidden="true">→</span></button></div>}
   </dialog>
 }

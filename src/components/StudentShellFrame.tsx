@@ -45,7 +45,7 @@ export default function StudentShellFrame({ datos, children }: { datos: StudentN
             <img src="/academy-horizontal-color.png" alt="Socias Digitales Academy" className="h-11 w-auto max-w-full object-contain" />
           </Link>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            {tieneMenu && <button type="button" onClick={abrirMenu} aria-haspopup="dialog" aria-controls="sd-student-navigation-dialog" aria-expanded={menuAbierto} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#E7DDD5] bg-[#FFFDFA] px-3 text-xs font-semibold text-[#294A38] lg:hidden ${foco}`}>
+            {tieneMenu && <button type="button" onClick={abrirMenu} aria-haspopup="dialog" aria-controls="sd-student-navigation-dialog" aria-expanded={menuAbierto} className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-[#E7DDD5] bg-[#FFFDFA] px-3 text-xs font-semibold text-[#294A38] lg:hidden ${foco}`}>
               <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
               <span className="sr-only sm:not-sr-only">Menú</span>
             </button>}

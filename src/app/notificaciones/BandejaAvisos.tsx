@@ -54,9 +54,9 @@ export default function BandejaAvisos({ userId, iniciales, errorCarga }: { userI
   }
 
   return <>
-    <div className="mt-6 flex items-center gap-2">
-      {(['todos','nuevos'] as const).map(valor => <button key={valor} type="button" aria-pressed={filtro === valor} onClick={() => setFiltro(valor)} className={`rounded-full px-4 py-2 text-xs font-semibold ${filtro === valor ? 'bg-[#294A38] text-white' : 'border border-[#e7ddd5] bg-[#FAF7F3]'}`}>{valor === 'todos' ? 'Todos' : `Sin leer · ${nuevos}`}</button>)}
-      <button type="button" onClick={() => router.refresh()} className="ml-auto text-xs font-medium text-[#294A38]">Actualizar</button>
+    <div className="mt-6 flex flex-wrap items-center gap-2">
+      {(['todos','nuevos'] as const).map(valor => <button key={valor} type="button" aria-pressed={filtro === valor} onClick={() => setFiltro(valor)} className={`min-h-11 rounded-full px-4 py-2 text-xs font-semibold ${filtro === valor ? 'bg-[#294A38] text-white' : 'border border-[#e7ddd5] bg-[#FAF7F3]'}`}>{valor === 'todos' ? 'Todos' : `Sin leer · ${nuevos}`}</button>)}
+      <button type="button" onClick={() => router.refresh()} className="ml-auto min-h-11 rounded-full px-3 text-xs font-medium text-[#294A38] underline underline-offset-4">Actualizar</button>
     </div>
     {errorCarga || error ? <p role="alert" className="mt-4 rounded-xl border border-[#EC9BB6] p-4 text-sm">{error || 'No pudimos cargar los avisos. Probá actualizar.'}</p> : null}
     <div className="mt-5 space-y-3">
@@ -65,8 +65,8 @@ export default function BandejaAvisos({ userId, iniciales, errorCarga }: { userI
         <h2 className="mt-3 text-lg font-semibold">{aviso.titulo}</h2>
         <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#746a64]">{aviso.mensaje}</p>
         <div className="mt-5 flex flex-wrap items-center gap-4">
-          {aviso.destino && <Link href={aviso.destino} className="inline-flex items-center gap-2 text-sm font-semibold text-[#294A38]">Abrir <ArrowIcon /></Link>}
-          {!aviso.leido && <button disabled={guardando !== null} onClick={() => marcarLeido(aviso.id)} type="button" className="ml-auto text-xs text-[#294A38] disabled:opacity-50">{guardando === aviso.id ? 'Guardando…' : 'Marcar como leído'}</button>}
+          {aviso.destino && <Link href={aviso.destino} className="inline-flex min-h-11 items-center gap-2 py-2 text-sm font-semibold text-[#294A38]">Abrir <ArrowIcon /></Link>}
+          {!aviso.leido && <button disabled={guardando !== null} onClick={() => marcarLeido(aviso.id)} type="button" className="ml-auto min-h-11 px-2 text-xs font-medium text-[#294A38] disabled:opacity-50">{guardando === aviso.id ? 'Guardando…' : 'Marcar como leído'}</button>}
         </div>
       </article>)}
       {!errorCarga && !avisos.some(aviso => filtro === 'todos' || !aviso.leido) && <section className="rounded-[22px] border border-[#e7ddd5] bg-[#FAF7F3] p-8 text-center text-sm text-[#746a64]">{filtro === 'nuevos' ? 'Estás al día.' : 'Todavía no tenés avisos. Las novedades aparecerán acá.'}</section>}

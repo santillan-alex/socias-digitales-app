@@ -27,8 +27,8 @@
 .chartSwitch button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; border-radius:999px; padding:8px 12px; color:#746A64; font-size:12px; cursor:pointer; }
 .chartSwitch button[aria-pressed=true] { background:#294A38; color:#FFFDFA; }
 .graph { width:100%; height:auto; display:block; margin-top:20px; }
-.monthList { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; margin-top:8px; }
-.month { border-radius:10px; border:1px solid transparent; padding:8px 2px; min-height:44px; font-size:11px; color:#746A64; cursor:pointer; }
+.monthList { display:grid; grid-template-columns:repeat(6,minmax(44px,1fr)); gap:4px; margin-top:8px; }
+.month { border-radius:10px; border:1px solid transparent; padding:8px 2px; min-height:44px; min-width:44px; font-size:11px; color:#746A64; cursor:pointer; }
 .month[aria-pressed=true] { background:#F4CAD8; border-color:#EC9BB6; color:#211C19; }
 .selected { margin-top:16px; border-top:1px solid #E7DDD5; padding-top:14px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:12px; }
 .selected strong { font-family:var(--font-poppins),sans-serif; font-size:18px; }
@@ -59,6 +59,11 @@
   .stats .stat:last-child { grid-column:1/-1; }
   .statValue { font-size:22px; }
   .amount { font-size:clamp(28px,9vw,44px); }
-  .month { font-size:10px; }
+  .monthList { grid-template-columns:repeat(3,minmax(44px,1fr)); }
+  .table { table-layout:fixed; overflow-wrap:anywhere; }
+  .month { font-size:11px; }
   .canvas { margin:auto; }
+}
+@media (min-width:390px) and (max-width:680px) {
+  .monthList { grid-template-columns:repeat(6,minmax(44px,1fr)); }
 }

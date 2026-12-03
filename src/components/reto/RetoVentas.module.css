@@ -3,3 +3,13 @@
 @media(max-width:600px){.metrics{grid-template-columns:minmax(0,1fr)}.metric{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 16px;padding:18px}.metric strong{margin:0;font-size:28px;text-align:right}.metric span{font-size:13px;max-width:12rem}.metric small{grid-column:1/-1;margin-top:0;font-size:12px}.field input[type=file]{font-size:16px}}
 
 .whopSyncPanel{display:grid;gap:12px;background:#fffdfa}.whopSyncPanel h2{margin:0 0 6px;font-size:22px;color:#294a38;line-height:1.25}.whopSyncPanel .sectionLabel{margin-bottom:6px}.whopSyncPanel .actions{margin-top:0}.whopSyncPanel>button{justify-self:start}.whopSyncMetrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.whopSyncMetrics>div{min-width:0;padding:12px;border:1px solid #e7ddd5;border-radius:14px;display:grid;gap:8px;background:#faf7f3}.whopSyncMetrics>div:nth-child(2){background:#f4cad8;border-color:#ec9bb6}.whopSyncMetrics span{font-size:12px;line-height:1.4;color:#294a38}.whopSyncMetrics strong{font-size:25px;font-weight:600;color:#294a38}.whopSyncPanel .check{margin-top:3px}.whopSyncPanel p{margin:0}@media(max-width:720px){.whopSyncMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.whopSyncMetrics>div:last-child{grid-column:1/-1}.whopSyncPanel>button{width:100%}}
+
+/* The student's embedded sales and ranking can contain much longer values than a placeholder. */
+@media(max-width:600px){
+ .root[aria-label="Mis ventas del Reto"] .heading>div{min-width:0;overflow-wrap:anywhere}
+ .root[aria-label="Mis ventas del Reto"] :is(.button,.proof){max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ .root[aria-label="Mis ventas del Reto"] .amounts>div,.root[aria-label="Mis ventas del Reto"] .cardHead>div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .root[aria-label="Mis ventas del Reto"] .field input[type=date]{max-width:100%}
+ .panel[aria-label="Ranking del Reto"] .sourceHead>span{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere}
+ .panel[aria-label="Ranking del Reto"] .sourceHead>strong{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}

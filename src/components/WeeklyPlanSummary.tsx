@@ -18,7 +18,7 @@ export default function WeeklyPlanSummary({ semana, fecha, error = false, bloque
   const periodo = resumen.desde && resumen.hasta ? `${Number(resumen.desde.slice(8))}/${Number(resumen.desde.slice(5, 7))} al ${Number(resumen.hasta.slice(8))}/${Number(resumen.hasta.slice(5, 7))}` : null
   return <section aria-label="Tu planificación semanal" className="min-w-0 rounded-[24px] border border-[#EC9BB6]/65 bg-[#FFFDFA] p-5 sm:p-6">
     <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#294A38]">Un paso a la vez</p><h2 className="mt-2 text-xl font-semibold">Tu semana</h2>{periodo && <p className="mt-1 text-xs text-[#746A64]">Del {periodo}</p>}</div><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F4CAD8] text-[#294A38]"><NavigationIcon name="calendario" /></span></div>
-    <dl className="mt-5 grid grid-cols-3 gap-2">{[
+    <dl className="mt-5 grid grid-cols-1 gap-2 min-[360px]:grid-cols-3">{[
       { nombre: 'Planeadas', valor: resumen.total, fondo: 'bg-[#F4EFEA] border-[#E7DDD5]' },
       { nombre: 'Completadas', valor: resumen.completadas, fondo: 'bg-[#F4CAD8] border-[#EC9BB6]/60' },
       { nombre: 'Por hacer', valor: resumen.pendientes, fondo: 'bg-[#F4EFEA] border-[#E7DDD5]' },

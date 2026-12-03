@@ -162,9 +162,9 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex min-w-0 items-center gap-4">
               {avatarUrl ? (
-                <img src={avatarUrl} className="w-16 h-16 rounded-full object-cover border-4 border-[#F4CAD8]" alt="" />
+                <img src={avatarUrl} className="w-16 h-16 shrink-0 rounded-full object-cover border-4 border-[#F4CAD8]" alt="" />
               ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#F4CAD8] font-impact text-xl font-medium text-[#294A38]">{(nombre || 'SD').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase()}</div>
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#F4CAD8] font-impact text-xl font-medium text-[#294A38]">{(nombre || 'SD').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase()}</div>
               )}
               <div className="min-w-0">
                 <p className="font-bold text-gray-900 text-lg">{nombre}</p>
@@ -200,9 +200,9 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
                 <div className="flex h-28 w-28 items-center justify-center rounded-full bg-[#F4CAD8] font-impact text-3xl font-medium text-[#294A38]">{(nombre || 'SD').split(' ').map(p => p[0]).slice(0, 2).join('').toUpperCase()}</div>
               )}
             </div>
-            <label className="cursor-pointer text-sm text-[#294A38] hover:text-[#171413] font-medium">
+            <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 py-2 text-sm font-medium text-[#294A38] underline underline-offset-4 hover:text-[#171413] focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-[#294A38]">
               {subiendoFoto ? 'Subiendo...' : 'Cambiar foto'}
-              <input type="file" accept="image/*" onChange={subirFoto} className="hidden" />
+              <input type="file" accept="image/*" aria-label="Cambiar foto de perfil" onChange={subirFoto} className="sr-only" />
             </label>
           </div>
 
@@ -302,7 +302,7 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
         )}
         <section className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#EC9BB6]/45 bg-[#FAF7F3] p-5 sm:flex-row sm:items-center">
           <div><h2 className="text-sm font-semibold">Seguridad de tu cuenta</h2><p className="mt-1 text-xs text-[#655B56]">Tu contraseña es personal.</p></div>
-          <Link href="/cuenta/contrasena" className="text-sm font-semibold text-[#294A38] underline underline-offset-4">Cambiar contraseña</Link>
+          <Link href="/cuenta/contrasena" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline underline-offset-4">Cambiar contraseña</Link>
         </section>
 
         <EmailPreference />

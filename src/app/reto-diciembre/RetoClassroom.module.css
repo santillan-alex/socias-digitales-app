@@ -210,3 +210,26 @@
 /* Three confirmed Reto milestones: spacious at desktop, balanced at small widths. */
 @media(min-width:851px){.goals{grid-template-columns:repeat(3,minmax(0,1fr))}.goal{padding:22px 20px}}
 @media(min-width:360px) and (max-width:850px){.goals .goal:last-child:nth-child(odd){grid-column:1/-1}}
+
+/* Keep the real commercial sections separated, even when the history is empty. */
+.goals~section[aria-label="Ranking del Reto"]{margin-top:clamp(24px,3vw,32px)}
+/* Narrow phones need room for the complete amount, video controls and recovery actions. */
+@media(max-width:639px){
+ .journeyHeading>div,.sectionHeading>div,.affiliationIntro>div,.communityHeading>div,.heroBottom>div{min-width:0;overflow-wrap:anywhere}
+ .heroCta,.darkButton,.lightButton,.pinkButton{max-width:100%;min-width:0;overflow-wrap:anywhere}
+ .lessonAction{min-width:0;overflow-wrap:anywhere}
+ .lessonAction :global(video){display:block;width:100%;max-width:100%;height:auto}
+ .onboardingPlayer{aspect-ratio:auto;min-height:180px;align-content:center}
+ .salesTotal>.metricLabel{display:inline-block;max-width:100%;padding-inline-end:34px}
+}
+@media(max-width:480px){
+ .businessOverview{grid-template-columns:minmax(0,1fr)}
+ .salesTotal,.commissionTotal,.pointsTotal{padding:18px 20px}
+ .dashboard .businessOverview p{margin-top:10px;font-size:clamp(27px,7.2vw,34px);line-height:1.2}
+ .businessOverview p+span{margin-top:7px}
+ .salesTotal>svg{top:17px;right:20px}
+}
+@media(max-width:430px){
+ .lessonGrid{grid-template-columns:minmax(0,1fr)}
+ .lesson{padding:18px}
+}

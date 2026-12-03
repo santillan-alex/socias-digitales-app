@@ -291,6 +291,12 @@ body {
     font-weight: 500;
     text-decoration: none;
   }
+  /* Preserve the space needed by the fixed bar when focusing or scrolling a
+     control into view. Remove the bar only during a genuine mobile keyboard. */
+  html:has(.platform-design--member) { scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .platform-design--member .sd-mobile-navigation[data-teclado="visible"] { display: none; }
+  .sd-student-shell__content :is(input, select, textarea, [contenteditable="true"]):focus { scroll-margin-top: 96px; }
+  .sd-mobile-navigation__item { overflow-wrap: anywhere; text-align: center; }
   .sd-mobile-navigation__icon { display: flex; align-items: center; justify-content: center; min-height: 24px; }
   .sd-mobile-navigation__item--active { background: var(--sd-blush); color: var(--sd-green); font-weight: 600; }
   .sd-push-prompt { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
@@ -335,7 +341,7 @@ body {
 }
 
 @media (max-width: 1023px) and (max-height: 480px) {
-  .platform-design--member:has(input:focus, textarea:focus) .sd-mobile-navigation { display: none; }
+  .platform-design--member:has(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus, textarea:focus, select:focus, [contenteditable="true"]:focus) .sd-mobile-navigation { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

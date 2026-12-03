@@ -17,8 +17,8 @@ const modulos = [
 export default function RetoPendingDashboard() {
   return <div data-platform-role="member" className="min-h-dvh bg-[#FAF7F3] text-[#211C19]">
     <header className="border-b border-[#E7DDD5] px-5 py-3 sm:px-8"><div className="mx-auto flex min-h-14 max-w-[1400px] items-center justify-between gap-3">
-      <img src="/academy-horizontal-color.png" alt="Socias Digitales Academy" className="h-11 w-auto max-w-[62%] object-contain" />
-      <Link href="/perfil" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E7DDD5] bg-[#FFFDFA] px-4 text-sm font-medium text-[#294A38] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#294A38]"><NavigationIcon name="perfil"/>Mi perfil</Link>
+      <img src="/academy-horizontal-color.png" alt="Socias Digitales Academy" className="h-11 w-auto min-w-0 max-w-[55%] object-contain sm:max-w-[62%]" />
+      <Link href="/perfil" className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[#E7DDD5] bg-[#FFFDFA] px-3 text-sm font-medium text-[#294A38] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#294A38] sm:px-4"><NavigationIcon name="perfil"/>Mi perfil</Link>
     </div></header>
     <div className="mx-auto max-w-4xl">
       <main className="min-w-0 px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
