@@ -12,6 +12,7 @@ const enrollment=(productId=source,patch={})=>({id:productId===source?'apaf_sour
 const binding={sellerId:seller,affiliateId:'apaf_source',userId:uid,code,proofKind:'product_affiliate',proofProductId:source}
 const legacy={sellerId:seller,affiliateId:'aff_legacy',userId:uid,code}
 const product=id=>({id,account:{id:seller},global_affiliate_status:'enabled',global_affiliate_percentage:30})
+const legacyRow=(patch={})=>({id:legacy.affiliateId,company:{id:seller},status:'active',user:{id:uid,username:code},...patch})
 function fixture(opts={}){
  const calls=[]
  const provider=load('src/lib/whop-single-affiliate-provider.ts',{'server-only':{},'./whop-connection':connection,'./whop-connection-server':{comprobarConexionWhop:async()=>({estado:opts.identityDenied?'sin_permiso':'verificado',cuenta:{id:opts.foreignIdentity?'biz_other':seller}}),leerAcotado:r=>r.json()},'./whop-single-affiliate':rules})
@@ -21,10 +22,24 @@ function fixture(opts={}){
   if(opts.httpError)return Response.json({ignored:'not forwarded'},{status:opts.httpError})
   if(opts.pathHTTP?.[url.pathname])return Response.json({ignored:'private-provider-payload'},{status:opts.pathHTTP[url.pathname]})
   if(Object.hasOwn(opts.pathRaw??{},url.pathname))return Response.json(opts.pathRaw[url.pathname])
-  if(url.pathname==='/api/v1/affiliates')return Response.json({data:opts.legacy?[{id:opts.legacyId??legacy.affiliateId,company:{id:seller},status:'active',user:{id:uid,username:code}}]:[],page_info:{has_next_page:false}})
+  if(url.pathname==='/api/v1/affiliates'){
+   assert.equal(url.searchParams.get('account_id'),seller);assert.equal(url.searchParams.get('status'),'active')
+   if(!url.searchParams.has('query')){
+    assert.equal(url.searchParams.get('first'),'50')
+    const pages=opts.legacyAccountPages,next=url.searchParams.get('after'),page=pages?(next?pages[1]:pages[0]):null
+    return Response.json(page??{data:opts.legacyAccountRows??(opts.legacy?[legacyRow({id:opts.legacyId??legacy.affiliateId})]:[]),page_info:{has_next_page:false}})
+   }
+   return Response.json({data:opts.legacySearchRows??(opts.legacy?[legacyRow({id:opts.legacyId??legacy.affiliateId})]:[]),page_info:{has_next_page:false}})
+  }
   assert.equal(request.headers['Api-Version-Date'],'2026-12-01')
   if(url.pathname==='/api/v1/product_affiliates'){
-   assert.equal(url.searchParams.get('account_id'),seller);assert.equal(url.searchParams.get('query'),code);assert.equal(url.searchParams.get('first'),'50');assert.equal(url.searchParams.has('status'),false,'Archived target evidence must not be filtered out')
+   assert.equal(url.searchParams.get('account_id'),seller);assert.equal(url.searchParams.get('first'),'50');assert.equal(url.searchParams.has('status'),false,'Archived target evidence must not be filtered out')
+   const productId=url.searchParams.get('product_ids')
+   if(productId){
+    assert.equal(url.searchParams.has('query'),false)
+    return Response.json(opts.exactProductRaw?.[productId]??{data:opts.exactProductRows?.[productId]??(opts.rows??[enrollment()]).filter(row=>row.product.id===productId),page_info:{has_next_page:false}})
+   }
+   assert.equal(url.searchParams.get('query'),code)
    if(opts.raw!==undefined)return Response.json(opts.raw)
    const next=url.searchParams.get('after'),page=opts.pages?(next?opts.pages[1]:opts.pages[0]):null
    return Response.json(page??{data:opts.rows??[enrollment()],page_info:{has_next_page:false}})
@@ -64,6 +79,37 @@ test('prefix search and pagination require an exact unique user and complete non
  const ambiguous=fixture({rows:[enrollment(),enrollment(target,{user:{id:'user_other',username:code}})]});assert.equal((await ambiguous.provider.diagnosticarVinculacionWhop(code,source,env,ambiguous.transport)).ok,false)
  const duplicate=fixture({rows:[enrollment(),enrollment()]});assert.equal((await duplicate.provider.diagnosticarVinculacionWhop(code,source,env,duplicate.transport)).ok,false)
  for(const raw of [{data:[],page_info:{has_next_page:true}},{data:[],page_info:{}},{data:[enrollment(source,{id:'aff_wrong'})],page_info:{has_next_page:false}}]){const bad=fixture({raw});assert.equal((await bad.provider.diagnosticarVinculacionWhop(code,source,env,bad.transport)).ok,false)}
+})
+test('source-specific list proves a fresh exact enrollment omitted from the username index and checks its target independently',async()=>{
+ const unrelated=enrollment(source,{id:'apaf_different',user:{id:'user_other',username:'different-name'}})
+ const f=fixture({rows:[],exactProductRows:{[source]:[unrelated,enrollment()],[target]:[enrollment(target)]},program:{application_required:true}})
+ assert.deepEqual(await f.provider.diagnosticarVinculacionWhop(code,source,env,f.transport),{ok:true,binding})
+ assert.deepEqual(await f.provider.verificarVinculacionWhop(binding,env,f.transport),binding)
+ assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(binding,target,env,f.transport),{ok:true,reason:'enrollment_active'})
+ assert.ok(f.calls.some(x=>x.url.searchParams.get('product_ids')===source&&!x.url.searchParams.has('query')))
+ assert.ok(f.calls.some(x=>x.url.searchParams.get('product_ids')===target&&!x.url.searchParams.has('query')))
+ assert.ok(f.calls.every(x=>x.request.method==='GET'))
+})
+test('bounded legacy account list matches exactly across pages when username search returns no result',async()=>{
+ const unrelated=legacyRow({id:'aff_other',user:{id:'user_other',username:'other-name'}})
+ const f=fixture({rows:[],legacySearchRows:[],legacyAccountPages:[{data:[unrelated],page_info:{has_next_page:true,end_cursor:'next'}},{data:[legacyRow()],page_info:{has_next_page:false}}],exactProductRows:{[target]:[enrollment(target,{status:'archived'})]}})
+ assert.deepEqual(await f.provider.diagnosticarVinculacionWhop(code,source,env,f.transport),{ok:true,binding:legacy})
+ assert.deepEqual(await f.provider.verificarVinculacionWhop(legacy,env,f.transport),legacy)
+ assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(legacy,target,env,f.transport),{ok:false,reason:'target_archived'})
+ assert.ok(f.calls.some(x=>x.url.pathname.endsWith('/affiliates')&&!x.url.searchParams.has('query')&&x.url.searchParams.get('after')==='next'))
+})
+test('fallback refuses unknown, ambiguous, archived, out-of-product, or unbounded results without inventing evidence',async()=>{
+ const badCases=[
+  {exactProductRows:{[source]:[enrollment(source,{status:'archived'})]},legacy:true},
+  {exactProductRows:{[source]:[enrollment(target)]},legacy:true},
+  {exactProductRows:{[source]:[enrollment(),enrollment(source,{id:'apaf_other',user:{id:'user_other',username:code}})]}},
+  {exactProductRaw:{[source]:{data:[enrollment()],page_info:{has_next_page:true,end_cursor:'repeats'}}},legacy:true},
+  {legacySearchRows:[],legacyAccountRows:[legacyRow(),legacyRow({id:'aff_other',user:{id:'user_other',username:code}})]},
+  {legacySearchRows:[],legacyAccountPages:[{data:[legacyRow()],page_info:{has_next_page:true,end_cursor:'next'}},{data:[legacyRow()],page_info:{has_next_page:false}}]},
+  {legacySearchRows:[],legacyAccountRows:[legacyRow({status:'archived'})]},
+  {legacySearchRows:[],legacyAccountRows:[]},
+ ]
+ for(const opts of badCases){const f=fixture({rows:[],...opts});assert.equal((await f.provider.diagnosticarVinculacionWhop(code,source,env,f.transport)).ok,false,JSON.stringify(opts))}
 })
 test('active exact target enrollment permits custom participation without inventing a commission',async()=>{
  const f=fixture({rows:[enrollment(),enrollment(target)],products:{[target]:{global_affiliate_status:'disabled',global_affiliate_percentage:null}},program:{application_required:true}})
@@ -133,5 +179,6 @@ test('permission diagnostic validates inputs before reads and sanitizes transpor
 
 test('account approval is retained when applications are required, without bypassing target offers or withdrawals',async()=>{
  const f=fixture({legacy:true,rows:[],program:{application_required:true}});assert.deepEqual(await f.provider.diagnosticarPermisoProductoWhop(legacy,target,env,f.transport),{ok:true,reason:'account_affiliate_active'});assert.equal(f.calls.some(x=>x.url.pathname.endsWith('/affiliate_program')),false);
+ assert.equal(f.calls.some(x=>x.url.searchParams.has('product_ids')),false,'Existing exact legacy search remains on its original proven read path')
  for(const opts of [{rows:[enrollment(target,{status:'archived'})]},{products:{[target]:{global_affiliate_status:'disabled'}}},{legacyId:'aff_changed'}]){const bad=fixture({legacy:true,rows:[],program:{application_required:true},...opts});assert.equal(await bad.provider.verificarPermisoProductoWhop(legacy,target,env,bad.transport),false)}
 })

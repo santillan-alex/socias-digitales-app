@@ -96,6 +96,36 @@ test('Reto pending owner connects Whop and checks only their own current pending
  assert.equal(control(disconnected,'Comprobar vinculación').props.disabled,true)
  const connect=all(disconnected).find(node=>node.type==='form');assert.equal(connect.props.action,'/api/whop/connect');assert.equal(connect.props.method,'post')
 })
+test('automatic pending feedback distinguishes affiliation status, provider availability, identity and enrollment without exposing raw diagnostics',async()=>{
+ const cases=[
+  ['whop_no_exact_match',/Whop todavía no muestra una afiliación activa/],['whop_incomplete',/no devolvió todos los datos/],
+  ['whop_http_403',/no permitió consultar tu afiliación/],['whop_http_404',/no encontró el producto o la afiliación/],['whop_http_429',/limitando las consultas/],['whop_http_503',/no está respondiendo correctamente/],
+  ['reference_stale',/no coincide con el catálogo vigente/],['whop_identity_mismatch',/pertenece a otra cuenta Whop/],['whop_account_in_use',/ya está vinculada a otro perfil/],
+  ['reto_activation_unconfirmed',/todavía no se pudo confirmar la activación/],['reto_not_eligible',/inscripción o la visibilidad/],
+  ['whop_http_503 secret-provider-body',null],['unknown-private-provider-output',null],['connection_verified',null]
+ ]
+ for(const [diagnostic,message] of cases){
+  for(const submit of [true,false]){
+   const ui=owner({initial:submit?null:record,automatic:true,whopConnected:true,catalogoUrl:'/catalogo/maria'},{fetch:async()=>({ok:true,json:async()=>({record:{...record,revision:submit?1:record.revision},diagnostic,error:'private-provider-error'})})})
+   if(submit){all(ui.render()).find(n=>n.type==='input'&&n.props.type==='text').props.onChange({target:{value:native}});all(ui.render()).find(n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});all(ui.render()).find(n=>n.type==='form').props.onSubmit({preventDefault(){}})}
+   else control(ui.render(),'Comprobar vinculación').props.onClick()
+   await settle();const tree=ui.render(),messageText=text(tree)
+   assert.match(messageText,message??(submit?/Tu enlace quedó guardado/:/Tu vinculación todavía no se pudo confirmar/))
+   assert.doesNotMatch(messageText,/private-provider|secret-provider|unknown-private|whop_http_|Vinculación verificada|catálogo ya está listo|Ver mi catálogo/)
+   assert.equal(control(tree,'Comprobar vinculación').props.disabled,false)
+  }
+ }
+ const legacy=owner({}, {fetch:async()=>({ok:true,json:async()=>({record:{...record,revision:1},diagnostic:'whop_no_exact_match'})})})
+ all(legacy.render()).find(n=>n.type==='input'&&n.props.type==='text').props.onChange({target:{value:native}});all(legacy.render()).find(n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}});all(legacy.render()).find(n=>n.type==='form').props.onSubmit({preventDefault(){}})
+ await settle();assert.match(text(legacy.render()),/Flor revisará tu conexión/);assert.doesNotMatch(text(legacy.render()),/no muestra una afiliación activa/)
+})
+test('recognized non-success response explains an activation failure but blocks uncertain retries until read-only reload',async()=>{
+ let calls=0;const ui=owner({initial:record,automatic:true,whopConnected:true,catalogoUrl:'/catalogo/maria'},{fetch:async()=>{calls++;return{ok:false,status:409,json:async()=>({diagnostic:'reto_activation_unconfirmed',record:{...record,state:'revisada',revision:4},error:'private-response'})}}})
+ control(ui.render(),'Comprobar vinculación').props.onClick();await settle();const tree=ui.render()
+ assert.match(text(tree),/todavía no se pudo confirmar la activación/);assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|private-response/)
+ assert.ok(control(tree,'Actualizar'));assert.equal(control(tree,'Comprobar vinculación').props.disabled,true)
+ control(tree,'Comprobar vinculación').props.onClick();await settle();assert.equal(calls,1)
+})
 test('a reviewed row without confirmed Reto activation never displays automatic success',async()=>{
  const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:4},diagnostic:'reto_activation_unconfirmed'})})})
  control(ui.render(),'Comprobar vinculación').props.onClick();await settle()

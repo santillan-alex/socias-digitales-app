@@ -8,6 +8,34 @@ export function catalogoPersonalPath(raw:unknown):string|null{
  return alias.length>=3&&alias.length<=32&&/^[a-z]+(?:-[a-z]+)*$/.test(alias)?raw:null
 }
 
+// Only the server's fixed diagnostic vocabulary can select a message here.
+// Never render provider bodies, error text, or an arbitrary diagnostic string.
+function mensajeDiagnosticoWhop(raw:unknown):string|null{
+ switch(raw){
+  case 'whop_identity_required':return 'Conectá tu cuenta Whop para terminar.'
+  case 'whop_identity_mismatch':return 'El enlace pertenece a otra cuenta Whop. Revisá la cuenta conectada y tu enlace.'
+  case 'whop_account_in_use':return 'Esta cuenta Whop ya está vinculada a otro perfil. Contactá al equipo.'
+  case 'whop_no_exact_match':return 'Whop todavía no muestra una afiliación activa para tu enlace. Confirmá que estés afiliada a MujerBlack y que hayas copiado tu enlace personal; después volvé a comprobar.'
+  case 'whop_incomplete':return 'Whop no devolvió todos los datos necesarios para comprobar tu afiliación. Volvé a comprobar más tarde.'
+  case 'whop_invalid_binding':return 'Los datos de afiliación de Whop no coinciden con el producto de tu enlace. Revisá el enlace o elegí otro producto de MujerBlack.'
+  case 'whop_affiliation_unverified':return 'No pudimos volver a confirmar tu afiliación activa en Whop. Revisá su estado y volvé a comprobar.'
+  case 'reference_stale':return 'Tu enlace no coincide con el catálogo vigente. Retirá la conexión y pegá tu enlace personal de otro producto de MujerBlack.'
+  case 'reto_activation_unconfirmed':return 'La comprobación avanzó, pero todavía no se pudo confirmar la activación de tu Reto. Volvé a comprobar tu vinculación.'
+  case 'reto_not_eligible':return 'Tu inscripción o la visibilidad de tu catálogo todavía no permiten completar la vinculación. Revisá tu acceso al Reto.'
+  case 'whop_disabled':case 'whop_identity':return 'La consulta de afiliaciones de MujerBlack no está disponible en este momento. Volvé a comprobar más tarde o contactá al equipo.'
+  case 'whop_transport':case 'whop_verification_unavailable':return 'No pudimos completar la consulta de Whop. Volvé a comprobar más tarde.'
+  case 'whop_invalid_response':return 'Whop devolvió información que no pudimos confirmar. Volvé a comprobar más tarde o contactá al equipo.'
+  case 'stale':case 'readback':return 'Tu vinculación cambió mientras la comprobábamos. Actualizá para ver el estado actual.'
+  case 'not_found':return 'Todavía no encontramos un enlace guardado. Actualizá para comprobar tu vinculación.'
+  case 'whop_http_401':case 'whop_http_403':return 'Whop no permitió consultar tu afiliación. Volvé a comprobar más tarde; si persiste, contactá al equipo.'
+  case 'whop_http_404':return 'Whop no encontró el producto o la afiliación. Revisá que tu enlace sea de un producto vigente de MujerBlack.'
+  case 'whop_http_429':return 'Whop está limitando las consultas en este momento. Esperá unos minutos antes de volver a comprobar.'
+ }
+ if(typeof raw==='string'&&/^whop_http_5\d{2}$/.test(raw))return 'Whop no está respondiendo correctamente en este momento. Volvé a comprobar más tarde.'
+ if(typeof raw==='string'&&/^whop_http_[34]\d{2}$/.test(raw))return 'Whop no aceptó la consulta de afiliación. Volvé a comprobar más tarde o contactá al equipo.'
+ return null
+}
+
 type Props={initial:SingleCodeRecord|null;products?:Array<{id:string;name:string}>;enabled:boolean;eligible:boolean;pilotAvailable?:boolean;catalogoUrl?:string;automatic?:boolean;whopAvailable?:boolean;whopConnected?:boolean;initialVerified?:boolean}
 export default function SingleCodeOwner({initial,enabled,eligible,pilotAvailable=false,catalogoUrl,automatic=false,whopAvailable=false,whopConnected=false,initialVerified=false}:Props){
  const [r,setR]=useState(initial),[reference,setReference]=useState(''),[consent,setConsent]=useState(false),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState(false),[message,setMessage]=useState('')
@@ -24,9 +52,11 @@ export default function SingleCodeOwner({initial,enabled,eligible,pilotAvailable
   try{
    const input=action==='submit'?{action,expected:r?.revision??null,consentVersion:2,reference:parsed!.reference}:{action,expected:r!.revision}
    const response=await fetch('/api/whop-single-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),cache:'no-store',signal:AbortSignal.timeout(automatic?60000:12000)}),d=await response.json(),next=d.record as SingleCodeRecord
+   const diagnostic=automatic&&action==='submit'?mensajeDiagnosticoWhop(d.diagnostic):null
+   if(!response.ok&&diagnostic){setBlocked(true);setMessage(diagnostic);return}
    const revision=r?.revision??0,autoApproved=automatic&&d.diagnostic==='connection_verified'&&action==='submit'&&next?.state==='revisada'&&next.revision===revision+2&&next.reference?.reference===parsed?.reference&&next.binding?.code===parsed?.code
    if(!response.ok||!next||!autoApproved&&(next.revision!==revision+1||next.state!==(action==='submit'?'pendiente':'retirada')))throw Error()
-   setR(next);setVerified(autoApproved);setReference('');setConsent(false);setMessage(action==='withdraw'?'Conexión retirada.':autoApproved?'¡Tu catálogo ya está listo para compartir!':automatic?(d.diagnostic==='whop_identity_required'?'Conectá tu cuenta Whop para terminar.':d.diagnostic==='whop_identity_mismatch'?'El enlace pertenece a otra cuenta Whop. Revisá la cuenta conectada y tu enlace.':d.diagnostic==='whop_account_in_use'?'Esta cuenta Whop ya está vinculada a otro perfil. Contactá al equipo.':'Tu enlace quedó guardado. Comprobá tu afiliación en Whop para continuar.'):'Enlace enviado. Flor revisará tu conexión.')
+   setR(next);setVerified(autoApproved);setReference('');setConsent(false);setMessage(action==='withdraw'?'Conexión retirada.':autoApproved?'¡Tu catálogo ya está listo para compartir!':automatic?(diagnostic??'Tu enlace quedó guardado. Comprobá tu afiliación en Whop para continuar.'):'Enlace enviado. Flor revisará tu conexión.')
   }catch{setBlocked(true);setMessage('No pudimos comprobar el cambio. Actualizá antes de reintentar.')}
   finally{lock.current=false;setBusy(false)}
  }
@@ -35,9 +65,11 @@ export default function SingleCodeOwner({initial,enabled,eligible,pilotAvailable
   if(lock.current||blocked||!automatic||!active||!pending)return
   lock.current=true;setBusy(true);setMessage('')
   try{const response=await fetch('/api/whop-single-code/reverify',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(60000)}),d=await response.json(),next=d.record as SingleCodeRecord
+   const diagnostic=mensajeDiagnosticoWhop(d.diagnostic)
+   if(!response.ok&&diagnostic){setBlocked(true);setMessage(diagnostic);return}
    if(!response.ok||!next||next.ownerId!==r?.ownerId||next.state!=='pendiente'&&next.state!=='revisada'||next.revision!==r.revision+(r.state==='pendiente'&&next.state==='revisada'?1:0))throw Error()
    const confirmed=next.state==='revisada'&&d.diagnostic==='connection_verified'
-   setR(next);setVerified(confirmed);setMessage(confirmed?'¡Tu catálogo ya está listo para compartir!':d.diagnostic==='whop_identity_required'?'Conectá tu cuenta Whop para terminar.':'Tu vinculación todavía no se pudo confirmar. Revisá tu cuenta y tu afiliación en Whop.')
+   setR(next);setVerified(confirmed);setMessage(confirmed?'¡Tu catálogo ya está listo para compartir!':diagnostic??'Tu vinculación todavía no se pudo confirmar. Revisá tu cuenta y tu afiliación en Whop.')
   }catch{setBlocked(true);setMessage('No pudimos comprobar la vinculación. Actualizá antes de reintentar.')}finally{lock.current=false;setBusy(false)}
  }
 
