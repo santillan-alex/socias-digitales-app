@@ -6,6 +6,7 @@ import RetoClassroomTabs,{RetoTabButton} from './RetoClassroomTabs'
 import RetoRedes from '@/components/reto/RetoRedesDeferred'
 import {clasesDesbloqueadasReto} from '@/lib/reto-class-sequence'
 import {aliasCatalogoPersonal} from '@/lib/catalogo-personal'
+import {grupoWhatsAppRetoValido} from '@/lib/reto-whatsapp-group-server'
 import styles from './RetoClassroom.module.css'
 
 export type ClaseRetoPublica={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;tipo?:'bienvenida'|'clase';completada?:boolean}
@@ -15,7 +16,7 @@ export type FotoComunidadReto={src:string;alt:string}
 export type RetoClassroomProps={
  clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode
  onboarding?:OnboardingReto;bienvenida?:ClaseRetoPublica|null;videoBienvenida?:ReactNode;negocio?:NegocioReto;ranking?:ReactNode;ventas?:ReactNode;premios?:ReactNode;pedidos?:ReactNode
- comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean;secuencia?:boolean;ayudaHabilitada?:boolean
+ comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean;secuencia?:boolean;ayudaHabilitada?:boolean;grupoWhatsAppUrl?:string|null
 }
 
 function IconoReto({tipo,className=''}:{tipo:'play'|'bolso'|'meta'|'flecha'|'check'|'personas'|'grafico'|'estrella'|'envio'|'candado';className?:string}){
@@ -42,7 +43,8 @@ const fotosReales:FotoComunidadReto[]=[
  {src:'/reto-diciembre/flor-viaje-india.webp',alt:'Flor visitando el Taj Mahal durante un viaje'},
 ]
 
-export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false}:RetoClassroomProps){
+export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false,grupoWhatsAppUrl=null}:RetoClassroomProps){
+ const grupo=grupoWhatsAppRetoValido(grupoWhatsAppUrl)
  const conectada=onboarding.estado==='activa',puntos=conectada?numero(negocio?.puntos):null
  const portada=activos?.portadaSrc,flor=activos?.florSrc??'/reto-diciembre/bienvenida-video.webp'
  const fotos=(comunidad?.fotos??fotosReales).slice(0,7)
@@ -67,8 +69,9 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  const ruta=[
   {numero:'01',titulo:'Bienvenida',detalle:bienvenidaVista?'Completada':video?'Mirá el video':'Próximamente',completado:bienvenidaVista},
   {numero:'02',titulo:'Tu afiliación',detalle:conectada?'Conectada':'Vinculá tu cuenta',completado:conectada},
-  {numero:'03',titulo:'Tus clases',detalle:conectada?(clasesDelReto.length?progresoClasesDisponible?`${completadas} de ${clasesDelReto.length} completadas`:secuencia?'Avance por comprobar':'Disponibles':'Próximamente'):'Por desbloquear',completado:conectada&&progresoClasesDisponible&&clasesDelReto.length>0&&completadas===clasesDelReto.length},
-  {numero:'04',titulo:'Mi negocio',detalle:conectada?(catalogoPublico?'Listo para vender':'Tu espacio está activo'):'Por desbloquear',completado:conectada},
+  {numero:'03',titulo:'Grupo de WhatsApp',detalle:grupo?'Informativo':'Próximamente',completado:false},
+  {numero:'04',titulo:'Tus clases',detalle:conectada?(clasesDelReto.length?progresoClasesDisponible?`${completadas} de ${clasesDelReto.length} completadas`:secuencia?'Avance por comprobar':'Disponibles':'Próximamente'):'Por desbloquear',completado:conectada&&progresoClasesDisponible&&clasesDelReto.length>0&&completadas===clasesDelReto.length},
+  {numero:'05',titulo:'Mi negocio',detalle:conectada?(catalogoPublico?'Listo para vender':'Tu espacio está activo'):'Por desbloquear',completado:conectada},
  ] as const
 
  const bienvenidaPanel=<section id="bienvenida-reto" aria-labelledby="bienvenida-titulo" className={styles.onboardingWelcome}>
@@ -83,6 +86,10 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
     <div className={styles.affiliationIntro}><span className={styles.stepCircle}>{conectada?<IconoReto tipo="check"/>:'02'}</span><div><h2 id="afiliacion-reto">{mensaje}</h2><p>{conectada?'Tu cuenta de Whop está vinculada a MujerBlack.':onboarding.estado==='error'?(onboarding.error??'Volvé a intentarlo para conocer el estado de tu cuenta.'):onboarding.estado==='pendiente'?'Completá la vinculación de tu cuenta personal de Whop.':onboarding.estado==='verificando'?'Consultá el estado de tu vinculación.':'Conectá tu cuenta personal de Whop para afiliarte a MujerBlack.'}</p></div></div>
     <Link href={vincular} className={conectada?styles.darkButton:styles.lightButton}>{conectada?'Gestionar vinculación':onboarding.estado==='verificando'?'Ver mi vinculación':onboarding.estado==='pendiente'||onboarding.estado==='error'?'Comprobar vinculación':'Vincular mi cuenta'}<IconoReto tipo="flecha"/></Link>
    </section>
+ const grupoPanel=<section id="grupo-whatsapp-reto" aria-labelledby="grupo-whatsapp-titulo" className={styles.whatsappGroup}>
+  <div className={styles.whatsappGroupIntro}><span className={styles.whatsappGroupIcon}><IconoReto tipo="personas"/></span><div><h2 id="grupo-whatsapp-titulo">Unite al grupo informativo</h2><p>Fotos, novedades y avisos del Reto Diciembre.</p></div></div>
+  {grupo?<a href={grupo} target="_blank" rel="noopener noreferrer" className={styles.darkButton}>Unirme al grupo de WhatsApp <IconoReto tipo="flecha"/></a>:<span className={styles.groupPending} role="status">Próximamente</span>}
+ </section>
  const bloqueado=(paso:'clases'|'negocio')=><section id={paso==='clases'?'clases-reto':'mi-negocio-reto'} aria-labelledby={paso==='clases'?'clases-titulo':'negocio-titulo'} className={styles.lockedModule}>
   <span className={styles.lockedIcon}><IconoReto tipo={paso==='clases'?'play':'bolso'}/></span><h2 id={paso==='clases'?'clases-titulo':'negocio-titulo'}>{paso==='clases'?'Tus clases del Reto.':'Mi negocio.'}</h2>
   <p>{paso==='clases'?'Conectá tu afiliación para habilitar las clases de esta edición.':'Conectá tu afiliación para acceder a tu catálogo, tus ventas y tus puntos.'}</p>
@@ -135,7 +142,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
    {topNav}
    <h1 className={styles.srOnly}>Reto Diciembre</h1>
    {portada&&<header className={styles.hero}><div className={styles.cover}><Image src={portada} width={1600} height={750} priority sizes="(max-width: 1100px) 100vw, 1120px" alt="The Revolution Argentina · Reto Diciembre"/></div></header>}
-   <RetoClassroomTabs ruta={ruta} paneles={[bienvenidaPanel,afiliacionPanel,clasesPanel,negocioPanel]}/>
+   <RetoClassroomTabs ruta={ruta} paneles={[bienvenidaPanel,afiliacionPanel,grupoPanel,clasesPanel,negocioPanel]}/>
   </div>
  </main>
 }
