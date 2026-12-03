@@ -15,7 +15,7 @@ export type FotoComunidadReto={src:string;alt:string}
 export type RetoClassroomProps={
  clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode
  onboarding?:OnboardingReto;bienvenida?:ClaseRetoPublica|null;videoBienvenida?:ReactNode;negocio?:NegocioReto;ranking?:ReactNode;ventas?:ReactNode;premios?:ReactNode;pedidos?:ReactNode
- comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean;secuencia?:boolean
+ comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean;secuencia?:boolean;ayudaHabilitada?:boolean
 }
 
 function IconoReto({tipo,className=''}:{tipo:'play'|'bolso'|'meta'|'flecha'|'check'|'personas'|'grafico'|'estrella'|'envio'|'candado';className?:string}){
@@ -42,7 +42,7 @@ const fotosReales:FotoComunidadReto[]=[
  {src:'/reto-diciembre/flor-viaje-india.webp',alt:'Flor visitando el Taj Mahal durante un viaje'},
 ]
 
-export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false}:RetoClassroomProps){
+export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false}:RetoClassroomProps){
  const conectada=onboarding.estado==='activa',puntos=conectada?numero(negocio?.puntos):null
  const portada=activos?.portadaSrc,flor=activos?.florSrc??'/reto-diciembre/bienvenida-video.webp'
  const fotos=(comunidad?.fotos??fotosReales).slice(0,7)
@@ -56,7 +56,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  const progresoBienvenidaDisponible=registroProgreso&&typeof bienvenida?.completada==='boolean'
  const bienvenidaVista=progresoBienvenidaDisponible&&bienvenida?.completada===true
  const topNav=<nav aria-label="Tu espacio del Reto" className={styles.topNav}>
-  <Link href={exclusivo?'/perfil':'/inicio'} className={styles.back}>← {exclusivo?'Mi perfil':'Mi inicio'}</Link>
+  <div className={styles.topNavLinks}><Link href={exclusivo?'/perfil':'/inicio'} className={styles.back}>← {exclusivo?'Mi perfil':'Mi inicio'}</Link>{ayudaHabilitada?<Link href="/reto-diciembre/ayuda" prefetch={false} className={styles.helpLink}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9h8M8 12h5"/></svg>Ayuda</Link>:null}</div>
   <span className={styles.edition}>The Revolution Argentina <span aria-hidden="true">✳</span> Diciembre</span>
  </nav>
  const progresoClasesDisponible=registroProgreso&&clasesDelReto.every(c=>typeof c.completada==='boolean')
@@ -77,6 +77,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
    <div>{error?<p role="alert">No pudimos comprobar tu video de bienvenida. <Link href="/reto-diciembre">Volver a intentar</Link></p>:<p role="status">El video de bienvenida todavía no está disponible.</p>}</div>
   </div>}
   {bienvenida&&secuencia&&!progresoBienvenidaDisponible?<p role="alert" className={styles.welcomeNotice}>No pudimos comprobar tu avance en la bienvenida. <Link href="/reto-diciembre">Volver a intentar</Link></p>:null}
+  <div className={styles.welcomeGreeting} aria-hidden="true"><span className={styles.welcomeGreetingStar}>✳</span><p>¡Bienvenidas!</p><span className={styles.welcomeGreetingLabel}>Reto Diciembre · 2026</span></div>
  </section>
  const afiliacionPanel=<section id="afiliacion-paso" aria-labelledby="afiliacion-reto" className={`${styles.affiliation} ${conectada?styles.affiliationReady:''}`}>
     <div className={styles.affiliationIntro}><span className={styles.stepCircle}>{conectada?<IconoReto tipo="check"/>:'02'}</span><div><h2 id="afiliacion-reto">{mensaje}</h2><p>{conectada?'Tu cuenta de Whop está vinculada a MujerBlack.':onboarding.estado==='error'?(onboarding.error??'Volvé a intentarlo para conocer el estado de tu cuenta.'):onboarding.estado==='pendiente'?'Completá la vinculación de tu cuenta personal de Whop.':onboarding.estado==='verificando'?'Consultá el estado de tu vinculación.':'Conectá tu cuenta personal de Whop para afiliarte a MujerBlack.'}</p></div></div>

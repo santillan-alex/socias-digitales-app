@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import AdminSectionMenu from '@/components/AdminSectionMenu'
 import NavigationIcon from '@/components/NavigationIcon'
+import BandejaComunicacionNav from '@/components/soporte/BandejaComunicacionNav'
 import { AUDIENCIAS, type Audiencia, type Aviso, fechaAviso } from '@/lib/notifications'
 
-export default function NotificacionesAdmin({ historial, cantidades, errorCarga, emailEstados, emailListo }: { historial: Aviso[]; cantidades: Record<string, number>; errorCarga: boolean; emailEstados: Record<string, Record<string, number>>; emailListo: boolean }) {
+export default function NotificacionesAdmin({ historial, cantidades, errorCarga, emailEstados, emailListo, consultasHabilitadas=false }: { historial: Aviso[]; cantidades: Record<string, number>; errorCarga: boolean; emailEstados: Record<string, Record<string, number>>; emailListo: boolean; consultasHabilitadas?:boolean }) {
   const router = useRouter()
   const [titulo, setTitulo] = useState('')
   const [mensaje, setMensaje] = useState('')
@@ -86,6 +87,7 @@ export default function NotificacionesAdmin({ historial, cantidades, errorCarga,
       <Link href="/admin" className="text-sm font-medium text-[#294A38]">← Panel de Flor</Link>
       <div className="mt-5"><AdminSectionMenu /></div>
       <header className="mt-7"><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#294A38]">Comunicación</p><h1 className="mt-2 text-4xl sm:text-5xl">Notificaciones</h1></header>
+      {consultasHabilitadas&&<BandejaComunicacionNav actual="avisos"/>}
       {errorCarga && <p role="alert" className="mt-5 rounded-xl border border-[#EC9BB6] p-4 text-sm">No pudimos cargar los avisos o destinatarias. Actualizá antes de publicar.</p>}
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[1.2fr_1fr]">
         <section className="rounded-[24px] border border-[#e7ddd5] bg-[#FAF7F3] p-5 sm:p-6">

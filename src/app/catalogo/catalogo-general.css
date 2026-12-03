@@ -385,8 +385,11 @@
 }
 [data-catalogo-general] .sd-catalog-search-controls label { min-width: 0; }
 [data-catalogo-general] .sd-catalog-search-controls select {
-  width: 100%; min-width: 0; min-height: 46px; padding: 9px 9px; border: 1px solid #bdaba0;
-  border-radius: 9px; background: #fffaf4; color: var(--catalog-ink); font: inherit; font-size: 16px;
+  -webkit-appearance: none; appearance: none;
+  width: 100%; min-width: 0; min-height: 46px; padding: 9px 35px 9px 10px; border: 1px solid #bdaba0;
+  border-radius: 9px; background-color: #fffaf4; color: var(--catalog-ink); font: inherit; font-size: 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6' stroke='%23731e31' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center; background-size: 16px 16px;
 }
 [data-catalogo-general] .sd-catalog-search-controls select:focus-visible { outline: 2px solid var(--catalog-deep); outline-offset: 3px; }
 @media(max-width: 1000px) {
@@ -394,7 +397,13 @@
   [data-catalogo-general] [aria-label="Buscar productos"] > div.sd-catalog-search-controls:first-child { width: 100%; flex-basis: 100%; }
 }
 @media(max-width: 639px) {
-  [data-catalogo-general] [aria-label="Buscar productos"] > div.sd-catalog-search-controls:first-child { grid-template-columns: minmax(0, 1fr) minmax(0, 145px); gap: 8px; flex-basis: auto; }
+  [data-catalogo-general] [aria-label="Buscar productos"] > div.sd-catalog-search-controls:first-child { grid-template-columns: minmax(0, 1fr) minmax(0, 158px); gap: 8px; flex-basis: auto; }
   [data-catalogo-general] .sd-catalog-search-controls label { display: block; }
   [data-catalogo-general] .sd-catalog-search-controls :is(input,select) { margin-top: 7px; }
+}
+
+@media (forced-colors: active) {
+  [data-catalogo-general] .sd-catalog-search-controls select {
+    -webkit-appearance: auto; appearance: auto; background-image: none; padding: 9px;
+  }
 }

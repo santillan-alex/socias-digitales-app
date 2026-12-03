@@ -296,3 +296,22 @@
  .journeySwipe{display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:10px;color:var(--reto-muted);font-size:10px;line-height:1.3}
  .journeySwipe>span:last-child{font-size:16px;color:var(--reto-wine);line-height:1}
 }
+
+/* A private support entry stays in the top bar, outside all four steps. */
+.topNavLinks{display:flex;align-items:center;gap:16px;min-width:0}
+.helpLink{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 13px;border:1px solid var(--reto-line);border-radius:99px;background:#fffdfa;color:var(--reto-wine);font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;text-decoration:none}
+.dashboard .helpLink svg{width:17px;height:17px}
+@media(max-width:639px){.topNavLinks{gap:9px}.helpLink{font-size:11px;padding-inline:10px}.dashboard .helpLink svg{width:15px;height:15px}.topNav:has(.helpLink){gap:5px}.topNav:has(.helpLink) .edition{max-width:145px}}
+@media(max-width:359px){.topNav:has(.helpLink) .edition{max-width:110px}.topNavLinks{gap:6px}.helpLink{padding-inline:8px}}
+
+/* Mobile welcome: editorial, festive and calm, with no extra course modules. */
+.welcomeGreeting{display:none}
+@media(max-width:639px){
+ .welcomeGreeting{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;min-height:clamp(178px,27dvh,232px);margin-top:14px;padding:25px 12px;border:1px solid #e7bac7;border-radius:22px;overflow:hidden;text-align:center;color:var(--reto-wine);background:radial-gradient(ellipse at 50% 15%,#fff5ec 0%,#f7dce4 57%,#f1c4d2 100%)}
+ .welcomeGreeting::before,.welcomeGreeting::after{content:'';position:absolute;z-index:-1;width:220px;height:220px;border:1px solid #d99bab7a;border-radius:50%;pointer-events:none}
+ .welcomeGreeting::before{left:-145px;bottom:-106px;box-shadow:0 0 0 13px #f8dce552,0 0 0 14px #d99bab49}
+ .welcomeGreeting::after{right:-142px;top:-111px;box-shadow:0 0 0 13px #f8dce552,0 0 0 14px #d99bab49}
+ .welcomeGreetingStar{font-size:28px;line-height:1;color:#9f4760}
+ .dashboard .welcomeGreeting p{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(35px,10vw,49px);font-weight:500;line-height:1.15;letter-spacing:-.04em;color:var(--reto-wine)}
+ .welcomeGreetingLabel{font-size:10px;font-weight:600;letter-spacing:.19em;text-transform:uppercase;color:#825064}
+}

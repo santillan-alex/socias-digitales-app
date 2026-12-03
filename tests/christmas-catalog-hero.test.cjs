@@ -349,3 +349,21 @@ test('purchase links and checkout buttons are solid, full-width, accessible and 
   assert.match(css, /\.sd-catalog-grid :is\(article, \.sd-catalog-item\) > a::after,\s*\[data-catalogo-general\] \.sd-catalog-grid article > div\[aria-busy\] > button:first-child::after\s*\{[^}]*content: ''[^}]*width: 18px; height: 18px[^}]*stroke-width='1\.8'[^}]*stroke-linecap='round'/s)
   assert.match(css, /button:first-child::after \{ width: 16px; height: 16px; \}/)
 })
+
+test('both public catalogues use a larger wine chevron while preserving the native select and accessible touch target',()=>{
+ const rule=css.match(/\[data-catalogo-general\] \.sd-catalog-search-controls select\s*\{([^}]+)\}/)?.[1]
+ assert.ok(rule)
+ assert.match(rule,/appearance:\s*none/)
+ assert.match(rule,/padding:\s*9px 35px 9px 10px/)
+ assert.match(rule,/min-height:\s*46px/)
+ assert.match(rule,/stroke='%23731e31'/)
+ assert.match(rule,/background-size:\s*16px 16px/)
+ assert.match(css,/\.sd-catalog-search-controls select:focus-visible/)
+ assert.match(css,/\(forced-colors: active\)[\s\S]*?appearance:\s*auto; background-image:\s*none/)
+ assert.match(css,/@media\(max-width: 639px\)[\s\S]*?minmax\(0, 158px\)/)
+ const personal=fs.readFileSync(path.join(root,'src/app/catalogo/[alias]/page.tsx'),'utf8')
+ assert.match(personal,/catalogo-general\.css/)
+ assert.match(personal,/data-catalogo-general="true"/)
+ const html=render({estado:'lista',productos:[manual]},emptyMirror)
+ assert.match(html,/<select>[\s\S]*?Recomendados[\s\S]*?Mayor precio[\s\S]*?Menor precio[\s\S]*?A–Z<\/option><\/select>/)
+})

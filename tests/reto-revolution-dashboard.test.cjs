@@ -199,3 +199,18 @@ test('mobile route swipe uses a horizontal native carousel with larger cards and
  assert.match(css,/\.journeySteps li\{scroll-snap-align:start/)
  assert.match(html({}),/Deslizá para ver los cuatro pasos/)
 })
+
+test('private help is an optional top navigation entry, never a fifth tab or commercial content',()=>{
+ for(let step=0;step<4;step++){
+  const disabled=html({},step),enabled=html({ayudaHabilitada:true},step)
+  assert.doesNotMatch(disabled,/href="\/reto-diciembre\/ayuda"/)
+  assert.match(enabled,/href="\/reto-diciembre\/ayuda"/); assert.equal((enabled.match(/role="tab"/g)||[]).length,4);
+  assert.equal((enabled.match(/href="\/reto-diciembre\/ayuda"/g)||[]).length,1);
+ }
+})
+
+test('the mobile welcome adds only a decorative editorial greeting, never content from other tabs',()=>{
+ const css=fs.readFileSync(path.join(__dirname,'../src/app/reto-diciembre/RetoClassroom.module.css'),'utf8')
+ assert.match(css,/\.welcomeGreeting\{display:none\}/);assert.match(css,/@media\(max-width:639px\)[\s\S]*?\.welcomeGreeting\{position:relative;isolation:isolate;display:flex/)
+ assert.match(html({}),/¡Bienvenidas!/);for(let step=1;step<4;step++)assert.doesNotMatch(html({},step),/welcomeGreeting/)
+})

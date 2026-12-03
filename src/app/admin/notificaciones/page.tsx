@@ -3,12 +3,13 @@ import { createClient } from '@/lib/supabase/server'
 import { perteneceAudiencia, AUDIENCIAS } from '@/lib/notifications'
 import NotificacionesAdmin from './NotificacionesAdmin'
 import { emailAvisosConfigurado } from '@/lib/notice-email'
+import { soporteRetoVisible } from '@/lib/reto-soporte-ui'
 
 export default async function NotificacionesPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
-  const { data: perfil } = await supabase.from('perfiles').select('rol').eq('id', user.id).maybeSingle()
+  const { data: perfil } = await supabase.from('perfiles').select('id,rol,estado').eq('id', user.id).maybeSingle()
   if (perfil?.rol !== 'admin') redirect('/inicio')
   const [{ data: avisos, error }, { data: perfiles, error: errorPerfiles }] = await Promise.all([
     supabase.from('avisos').select('id,titulo,mensaje,destino,audiencias,publicado,archivado,created_at,email_solicitado').order('created_at', { ascending: false }).limit(100),
@@ -21,5 +22,6 @@ export default async function NotificacionesPage() {
     const estados = emailEstados[envio.aviso_id] ??= {}
     estados[envio.estado] = (estados[envio.estado] ?? 0) + 1
   }
-  return <NotificacionesAdmin historial={avisos ?? []} cantidades={cantidades} emailEstados={emailEstados} emailListo={emailAvisosConfigurado()} errorCarga={Boolean(error || errorPerfiles || errorEnvios || envios?.length === 10000)} />
+  const consultasHabilitadas=soporteRetoVisible()&&!user.is_anonymous&&Boolean(user.email_confirmed_at)&&perfil?.id===user.id&&perfil.estado==='activa'
+  return <NotificacionesAdmin consultasHabilitadas={consultasHabilitadas} historial={avisos ?? []} cantidades={cantidades} emailEstados={emailEstados} emailListo={emailAvisosConfigurado()} errorCarga={Boolean(error || errorPerfiles || errorEnvios || envios?.length === 10000)} />
 }
