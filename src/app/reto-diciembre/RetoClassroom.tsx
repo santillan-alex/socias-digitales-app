@@ -4,6 +4,8 @@ import Image from 'next/image'
 import RetoVideo from './RetoVideo'
 import RetoClassroomTabs,{RetoTabButton} from './RetoClassroomTabs'
 import RetoRedes from '@/components/reto/RetoRedesDeferred'
+import RetoNegocioDashboard,{RetoCopiarCatalogo} from '@/components/reto/RetoNegocioDashboard'
+import type {AgendaNegocioReto} from '@/components/reto/RetoCalendarioNegocio'
 import {clasesDesbloqueadasReto} from '@/lib/reto-class-sequence'
 import {aliasCatalogoPersonal} from '@/lib/catalogo-personal'
 import {grupoWhatsAppRetoValido} from '@/lib/reto-whatsapp-group-server'
@@ -14,7 +16,7 @@ export type OnboardingReto={estado:'sin_conectar'|'pendiente'|'verificando'|'act
 export type NegocioReto={facturacionUSD:number|null;comisionUSD:number|null;puntos:number|null}
 export type FotoComunidadReto={src:string;alt:string}
 export type RetoClassroomProps={
- clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode
+ clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode;agendaNegocio?:AgendaNegocioReto;nombre?:string
  onboarding?:OnboardingReto;bienvenida?:ClaseRetoPublica|null;videoBienvenida?:ReactNode;negocio?:NegocioReto;ranking?:ReactNode;ventas?:ReactNode;premios?:ReactNode;pedidos?:ReactNode
  comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean;secuencia?:boolean;ayudaHabilitada?:boolean;grupoWhatsAppUrl?:string|null
 }
@@ -43,8 +45,9 @@ const fotosReales:FotoComunidadReto[]=[
  {src:'/reto-diciembre/flor-viaje-india.webp',alt:'Flor visitando el Taj Mahal durante un viaje'},
 ]
 
-export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false,grupoWhatsAppUrl=null}:RetoClassroomProps){
+export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,agendaNegocio,nombre,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false,grupoWhatsAppUrl=null}:RetoClassroomProps){
  const grupo=grupoWhatsAppRetoValido(grupoWhatsAppUrl)
+ const nombrePropio=typeof nombre==='string'&&nombre.trim()&&!/[\u0000-\u001f\u007f-\u009f]/.test(nombre)?nombre.trim().split(/\s+/)[0].slice(0,48):'Socia'
  const conectada=onboarding.estado==='activa',puntos=conectada?numero(negocio?.puntos):null
  const portada=activos?.portadaSrc,flor=activos?.florSrc??'/reto-diciembre/bienvenida-video.webp'
  const fotos=(comunidad?.fotos??fotosReales).slice(0,7)
@@ -104,21 +107,21 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
    </section>
  const negocioPanel=!conectada?bloqueado('negocio'):<>
    <section id="mi-negocio-reto" aria-labelledby="negocio-titulo" className={styles.business}>
-    <div className={styles.sectionHeading}><h2 id="negocio-titulo">Mi negocio.</h2></div>
-    <div className={styles.businessTools}><a href={catalogo} {...catalogoDestino} className={styles.toolCard}><IconoReto tipo="bolso"/><span><strong>Tu catálogo personal</strong><small>{catalogoPublico?'Compartí tu enlace con tus clientas':'Gestioná tu catálogo'}</small></span><IconoReto tipo="flecha"/></a><a href="https://www.andreani.com/?tab=cotizar-envio" target="_blank" rel="noopener noreferrer" className={styles.toolCard}><IconoReto tipo="envio"/><span><strong>Cotizar envío</strong><small>Calculá el costo en Andreani</small></span><IconoReto tipo="flecha"/></a><a href="#para-redes-reto" className={styles.toolCard}><IconoReto tipo="grafico"/><span><strong>Para redes</strong><small>Creá tu historia y etiquetá a Flor</small></span><IconoReto tipo="flecha"/></a></div>
+    <header className={styles.businessGreeting}><div><p className={styles.eyebrow}>Mi negocio · Reto Diciembre</p><h2 id="negocio-titulo">¡Hola, {nombrePropio}!</h2><p>Tu espacio para vender, seguir tus avances y crecer.</p></div><span className={styles.businessEdition}><span aria-hidden="true">✳</span> Diciembre 2026</span></header>
+    <div className={styles.businessTools}><div className={styles.catalogTool}><a href={catalogo} {...catalogoDestino} className={styles.toolCard}><IconoReto tipo="bolso"/><span><strong>Tu catálogo personal</strong><small>{catalogoPublico?'Abrir y compartir con tus clientas':'Gestioná tu catálogo'}</small></span><IconoReto tipo="flecha"/></a>{catalogoPublico&&<RetoCopiarCatalogo ruta={catalogo}/>}</div><a href="https://www.andreani.com/?tab=cotizar-envio" target="_blank" rel="noopener noreferrer" className={styles.toolCard}><IconoReto tipo="envio"/><span><strong>Cotizar envío</strong><small>Calculá el costo en Andreani</small></span><IconoReto tipo="flecha"/></a><a href="#para-redes-reto" className={styles.toolCard}><IconoReto tipo="grafico"/><span><strong>Para redes</strong><small>Creá tu historia y etiquetá a Flor</small></span><IconoReto tipo="flecha"/></a></div>
     <div className={styles.businessOverview}>
-     <div className={styles.salesTotal}><span className={styles.metricLabel}>Mi facturación</span><p>{moneda(negocio?.facturacionUSD)} <small>USD</small></p><IconoReto tipo="grafico"/></div>
-     <div className={styles.commissionTotal}><span className={styles.metricLabel}>Mi comisión</span><p>{moneda(negocio?.comisionUSD)} <small>USD</small></p></div>
-     <div className={styles.pointsTotal}><span className={styles.metricLabel}>Mis puntos</span><p>{puntosTexto(puntos)} <small>pts</small></p><span>1 USD facturado = 1 punto</span></div>
+     <div className={styles.salesTotal}><span className={styles.metricLabel}>Mi facturación</span><p>{moneda(negocio?.facturacionUSD)} <small>USD</small></p><span className={styles.metricFoot}>Ventas verificadas · Reto</span><IconoReto tipo="grafico"/></div>
+     <div className={styles.commissionTotal}><span className={styles.metricLabel}>Mi comisión</span><p>{moneda(negocio?.comisionUSD)} <small>USD</small></p><span className={styles.metricFoot}>{numero(negocio?.comisionUSD)===null?'Comisiones por verificar':'Comisiones verificadas'}</span><IconoReto tipo="estrella"/></div>
+     <div className={styles.pointsTotal}><span className={styles.metricLabel}>Mis puntos</span><p>{puntosTexto(puntos)} <small>pts</small></p><span className={styles.metricFoot}>1 USD facturado = 1 punto</span><IconoReto tipo="meta"/></div>
     </div>
     {numero(negocio?.facturacionUSD)===null&&<p className={styles.dataNote}>Tus importes aparecerán cuando haya ventas verificadas disponibles.</p>}
-    <div className={styles.goalsHeading}><IconoReto tipo="meta"/><h3>Vamos por tu próxima meta.</h3><span>USD 1 = ARS 1.700</span></div>
+    <RetoNegocioDashboard agenda={agendaNegocio} calendario={calendario}/>
+    <div className={styles.goalsHeading}><IconoReto tipo="meta"/><h3>Tus premios del Reto.</h3><span>USD 1 = ARS 1.700</span></div>
     <div className={styles.goals}>{[{puntos:300,premio:'Kit de cocina',pesos:'510.000'},{puntos:1000,premio:'Zapatillas GirlBlack',pesos:'1.700.000'},{puntos:1500,premio:'$50.000 ARS',pesos:'2.550.000'}].map((meta,index)=>{const alcanzada=puntos!==null&&puntos>=meta.puntos;return <article key={meta.puntos} className={`${styles.goal} ${alcanzada?styles.goalReached:''}`}>
      <div className={styles.goalTop}><span>Meta {String(index+1).padStart(2,'0')}</span><IconoReto tipo={alcanzada?'check':'estrella'}/></div><p className={styles.goalNumber}>{puntosTexto(meta.puntos)} <span>puntos</span></p><h4>{meta.premio}</h4><p className={styles.goalEquivalent}>ARS {meta.pesos} de facturación</p>{puntos===null?<div aria-label="Avance todavía no disponible" className={styles.progressUnavailable}/>:<progress aria-label={'Avance hacia '+meta.puntos+' puntos'} max={meta.puntos} value={Math.min(puntos,meta.puntos)}/>}<p className={styles.goalProgress}>{alcanzada?'¡Meta alcanzada!':puntos===null?'Tu avance se actualizará con tus ventas.':puntosTexto(puntos)+' de '+puntosTexto(meta.puntos)+' puntos'}</p>
     </article>})}</div>
     {pedidos}
     {ventas}
-    {calendario&&<div className={styles.calendar}>{calendario}</div>}
    </section>
     <div id="ranking-reto" className={styles.persistentRanking}>
      {premios}

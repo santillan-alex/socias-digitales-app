@@ -21,11 +21,11 @@ export function puedeEvaluarAgendaGratis(user:Usuaria,perfil:PerfilClases) {
 
 // Called only with a verified own Auth user and protected profile. No caller-
 // supplied segment or request flag grants an event. All projections use this.
-export async function leerAgendaParaPerfil(supabase:Sesion,user:Usuaria,perfil:PerfilClases,soloGratis=false):Promise<{habilitada:boolean;hitos:HitoAgenda[]}>{
+export async function leerAgendaParaPerfil(supabase:Sesion,user:Usuaria,perfil:PerfilClases,soloGratis=false,soloReto=false):Promise<{habilitada:boolean;hitos:HitoAgenda[]}>{
   if(!user.id||perfil.rol==='admin'||perfil.estado!=='activa')return {habilitada:false,hitos:[]}
   const v2=agendaV2Enabled(), matriz=modulosAccesoHabilitado(), retoActivo=process.env.RETO_DICIEMBRE_ENABLED==='true',afiliadasActivo=agendaAfiliadasHabilitada()
   const posibleGratis=perfilPosibleGratis(perfil)
-  if(soloGratis&&!puedeEvaluarAgendaGratis(user,perfil))return {habilitada:false,hitos:[]}
+  if(soloReto&&soloGratis||soloGratis&&!puedeEvaluarAgendaGratis(user,perfil))return {habilitada:false,hitos:[]}
   const hayAnterior=perfil.tipo_usuario==='socia'||perfil.desafio_socias_habilitada===true||(v2&&perfil.socias_farmaci_habilitada===true)
   const hayNuevo=matriz&&v2&&!user.is_anonymous&&Boolean(user.email_confirmed_at)&&(retoActivo||posibleGratis||afiliadasActivo)
   if(!hayAnterior&&!hayNuevo)return {habilitada:false,hitos:[]}
@@ -33,15 +33,15 @@ export async function leerAgendaParaPerfil(supabase:Sesion,user:Usuaria,perfil:P
   // admin editing/new audiences are subsequently gated off. Never cache this read.
   const permisos=calendarioEfectivo(await leerConfiguracionModulos(),matriz,v2,retoActivo,afiliadasActivo)
   const audiencias:AudienciaAgenda[]=[]
-  if(permisos.academy&&perfil.tipo_usuario==='socia')audiencias.push('socia')
-  if(permisos.desafio&&perfil.desafio_socias_habilitada===true)audiencias.push('desafio')
-  if(permisos.farmasi&&perfil.socias_farmaci_habilitada===true)audiencias.push('farmasi')
-  if(hayNuevo&&!soloGratis&&permisos.afiliadas){
+  if(!soloReto&&permisos.academy&&perfil.tipo_usuario==='socia')audiencias.push('socia')
+  if(!soloReto&&permisos.desafio&&perfil.desafio_socias_habilitada===true)audiencias.push('desafio')
+  if(!soloReto&&permisos.farmasi&&perfil.socias_farmaci_habilitada===true)audiencias.push('farmasi')
+  if(hayNuevo&&!soloReto&&!soloGratis&&permisos.afiliadas){
     const {data,error}=await supabase.from('accesos_afiliadas').select('usuaria_id,habilitada').eq('usuaria_id',user.id).maybeSingle()
     if(error||(data&&data.usuaria_id!==user.id))throw new Error('No pudimos comprobar la audiencia del encuentro.')
     if(data?.habilitada===true)audiencias.push('afiliadas')
   }
-  if(hayNuevo&&(permisos.reto_diciembre||(permisos.gratuito&&posibleGratis))){
+  if(hayNuevo&&(permisos.reto_diciembre||(!soloReto&&permisos.gratuito&&posibleGratis))){
     const {data:miembro,error}=await supabase.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',user.id).maybeSingle()
     if(error||(miembro&&miembro.usuaria_id!==user.id))throw new Error('No pudimos comprobar la audiencia del encuentro.')
     if(!soloGratis&&permisos.reto_diciembre&&miembro?.estado==='aprobada'){
@@ -55,7 +55,7 @@ export async function leerAgendaParaPerfil(supabase:Sesion,user:Usuaria,perfil:P
       if(bienvenida?.completado_at)audiencias.push('reto_diciembre')
       }
     }
-    if(permisos.gratuito&&posibleGratis&&!miembro){
+    if(!soloReto&&permisos.gratuito&&posibleGratis&&!miembro){
       const {data:afiliada,error:fallo}=await supabase.from('accesos_afiliadas').select('usuaria_id,habilitada').eq('usuaria_id',user.id).maybeSingle()
       if(fallo||(afiliada&&afiliada.usuaria_id!==user.id))throw new Error('No pudimos comprobar la audiencia del encuentro.')
       if(afiliada?.habilitada!==true){

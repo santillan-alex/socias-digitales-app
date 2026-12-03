@@ -1,0 +1,100 @@
+.analyticsGrid{display:grid;grid-template-columns:minmax(220px,.89fr) minmax(0,1.45fr) minmax(236px,.95fr);align-items:stretch;gap:14px;margin-top:18px;min-width:0}
+.goalCard,.chartCard,.agendaCard{min-width:0;display:flex;flex-direction:column;align-items:stretch;border:1px solid #e6dcd3;border-radius:23px;padding:19px;background:#fffdfa;box-shadow:0 9px 22px #54382b06}
+.goalCard{background:#fdf5e3;border-color:#eadfc6}
+.chartCard{background:#fffdfa}
+.agendaCard{background:#ecf1f4;border-color:#dbe5ea}
+.cardHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;min-width:0}
+.cardHeading>div{min-width:0}
+.overline{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;line-height:1.4;color:#746a64}
+.cardHeading h3{font-size:19px;line-height:1.2;letter-spacing:-.035em;font-weight:700;color:#211c19;margin-top:5px!important;overflow-wrap:anywhere}
+.roundIcon{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:#f1dfc4;color:#794d37}
+.chartCard .roundIcon{background:#f6e2e9;color:#a44b6a}
+.roundIcon svg,.copyButton svg,.chartPlaceholderIcon svg{width:18px!important;height:18px!important}
+.cardHint{margin-top:9px!important;font-size:11px;color:#746a64;line-height:1.5;overflow-wrap:anywhere;text-transform:capitalize}
+.ringFrame{position:relative;width:min(132px,100%);aspect-ratio:1;margin:15px auto 12px;display:grid;place-items:center}
+.goalRing{display:block;width:100%!important;height:auto!important}
+.ringCenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ringCenter strong,.goalNumbers strong,.missingMeta strong,.chartTotal strong,.chartFooter strong,.saleCount,.calendarDay,.dailyRow strong{font-family:var(--font-poppins),Arial,sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.ringCenter strong{font-size:30px;letter-spacing:-.07em;line-height:1.05;color:#782d48}
+.ringCenter span{font-size:9px;color:#655b56}
+.goalNumbers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.goalNumbers p{min-width:0}
+.goalNumbers p>span,.missingMeta>span,.chartFooter span{display:block;color:#746a64;font-size:10px;line-height:1.45}
+.goalNumbers strong,.chartFooter strong{display:block;font-size:14px;line-height:1.35;margin-top:2px;letter-spacing:-.035em;color:#294a38;overflow-wrap:anywhere}
+.goalNumbers strong small,.chartFooter small{font-family:var(--font-dm-sans),Arial,sans-serif;font-size:9px;font-weight:500}
+.goalPrompt{text-align:center;font-size:12px;color:#655b56;line-height:1.5}
+.missingMeta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;border-radius:12px;background:#f2e7d6;padding:9px 10px;margin-bottom:12px}
+.missingMeta strong{font-size:12px;color:#794d37;overflow-wrap:anywhere}
+.goalCard .goalEdit{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-top:auto;min-height:44px;padding:9px 12px;border-radius:13px;border:1px solid #e2d3be;background:#fffaf0;color:#794d37;font-size:12px;font-weight:700;text-align:left;cursor:pointer}
+.goalEdit:disabled,.smallButton:disabled,.primaryButton:disabled,.periodos button:disabled{opacity:.55;cursor:wait}
+.goalEditor{display:grid;gap:6px;min-width:0;margin-top:8px}
+.goalEditor label,.copyManual{font-size:11px;font-weight:600;color:#655b56}
+.goalEditor input,.copyManual input{padding:8px 9px;border:1px solid #e0d7d1;border-radius:10px;background:#fffdfa;color:#211c19;font-size:16px;min-width:0;width:100%;min-height:44px}
+.goalChips,.goalActions{display:flex;flex-wrap:wrap;gap:5px}
+.goalChips button{min-height:36px;border:1px solid #e2d3be;background:#fffaf0;padding:4px 8px;border-radius:10px;font-size:11px;font-weight:600;color:#794d37;cursor:pointer}
+.primaryButton,.smallButton{display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:6px 12px;border-radius:12px;font-size:11px;font-weight:700;line-height:1.4;cursor:pointer}
+.primaryButton{background:#294a38;color:#fffdfa}
+.smallButton{border:1px solid #d5dfdf;background:#fffdfa;color:#294a38}
+.cardHeading .smallButton{flex-shrink:0;padding-inline:10px;min-height:42px}
+.periodos{display:flex;align-items:center;gap:3px;background:#f2ede7;border-radius:12px;padding:3px;margin-top:12px}
+.periodos button{min-height:39px;flex:1;min-width:0;white-space:normal;padding:6px 5px;border-radius:9px;background:transparent;color:#655b56;font-size:11px;font-weight:600;cursor:pointer}
+.periodos button[aria-pressed=true]{background:#fffdfa;color:#782d48;box-shadow:0 1px 4px #51362f0c}
+.chartTotal{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap;margin-top:15px}
+.chartTotal>div{min-width:0}
+.chartTotal>div>span{display:block;color:#746a64;font-size:10px;line-height:1.4}
+.chartTotal strong{display:block;color:#211c19;font-size:clamp(24px,3vw,33px);letter-spacing:-.055em;line-height:1.15;margin-top:2px;overflow-wrap:anywhere}
+.saleCount{display:inline-flex;padding:7px 9px;border-radius:99px;background:#e7eee4;color:#294a38;font-size:11px}
+.chartRange{color:#746a64;font-size:10px;margin-top:5px!important}
+.chartGraph{display:block;width:100%!important;height:auto!important;max-height:190px;margin-top:8px}
+.chartEmpty{font-size:11px;color:#746a64;text-align:center;margin-top:-10px!important;padding-bottom:5px}
+.chartDetails{font-size:10px;color:#655b56;margin:5px 0;min-width:0}
+.chartDetails summary{display:flex;align-items:center;min-height:44px;padding:0 4px;font-weight:600;text-decoration:underline;cursor:pointer}
+.dailyTable{max-height:180px;overflow-y:auto;padding:4px 3px;background:#f7f3ee;border-radius:10px}
+.dailyRow{display:grid;grid-template-columns:minmax(42px,.7fr) minmax(72px,1fr) minmax(40px,.6fr);gap:6px;align-items:center;padding:6px;overflow-wrap:anywhere}
+.dailyRow+.dailyRow{border-top:1px solid #e7ddd5}
+.dailyRow strong{font-size:10px;color:#294a38}
+.dailyRow small{font-size:9px;text-align:right}
+.chartFooter{display:flex;align-items:center;justify-content:space-between;gap:4px;border-top:1px solid #e7ddd5;padding-top:10px;margin-top:auto;min-width:0}
+.chartFooter>small{font-size:10px;color:#746a64}
+.chartPlaceholder{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:200px;text-align:center;font-size:12px;color:#746a64}
+.chartPlaceholderIcon{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#f5e3e9;color:#a44b6a}
+.calendarMonth{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px;color:#294a38}
+.calendarMonth strong{font-size:12px;text-transform:capitalize;text-align:center;overflow-wrap:anywhere}
+.calendarMonth button{min-height:44px;min-width:36px;border-radius:9px;font-size:21px;color:#294a38;line-height:1;background:#fffdfa;cursor:pointer}
+.calendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-top:8px;text-align:center}
+.weekday{padding-bottom:5px;font-size:10px;font-weight:600;color:#746a64}
+.calendarDay{min-width:0;position:relative;min-height:31px;padding:3px 0 7px;border-radius:8px;color:#344f45;text-align:center;line-height:1;font-size:11px;background:transparent;cursor:pointer}
+.calendarDay:hover{background:#dce6e7}
+.calendarDay.calendarToday{border:1px solid #587c7c}
+.calendarDay.calendarSelected{background:#294a38;color:#fffdfa}
+.eventDot{position:absolute;bottom:3px;left:50%;width:5px;height:5px;border-radius:99px;transform:translateX(-50%);background:#b45d7c}
+.calendarSelected .eventDot{background:#f4cad8}
+.calendarLegend{display:flex;justify-content:space-between;gap:5px;align-items:center;flex-wrap:wrap;font-size:9px;color:#655b56;margin-top:8px}
+.calendarLegend>span{display:inline-flex;gap:4px;align-items:center}
+.calendarLegend i{display:inline-block;width:6px;height:6px;background:#b45d7c;border-radius:99px}
+.calendarEvents{border-top:1px solid #dbe5e6;padding-top:12px;margin-top:12px}
+.calendarEvents h4{font-size:12px;font-weight:700;color:#294a38}
+.calendarEvents ul{display:grid;gap:9px;list-style:none;margin:9px 0 0;padding:0}
+.calendarEvents li{min-width:0;padding-left:8px;border-left:2px solid #b45d7c}
+.eventDate{font-size:9px;font-weight:600;color:#7c2945;text-transform:uppercase;display:block}
+.calendarEvents li strong{display:block;min-width:0;margin-top:4px;color:#211c19;font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+.calendarEvents li a{display:inline-flex;align-items:center;min-height:44px;color:#294a38;font-size:11px;font-weight:600;text-decoration:underline;overflow-wrap:anywhere}
+.emptyText{font-size:12px;line-height:1.55;color:#746a64;margin-top:9px!important}
+.legacyAgenda{min-width:0}
+.legacyAgenda :global(section){margin-top:0}
+.accountPreview,.feedbackSuccess,.feedbackError{margin-top:10px!important;padding:10px 12px;border-radius:12px;font-size:12px;line-height:1.5}
+.accountPreview,.feedbackSuccess{background:#e9efe7;color:#294a38}
+.feedbackError{background:#f9e7ec;color:#7c2945}
+.copyWrap{display:grid;gap:4px;min-width:0;padding:0 12px 10px}
+.copyButton{display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:6px;padding:8px 9px;border-radius:12px;background:#294a38;color:#fffdfa;font-size:11px;font-weight:700;cursor:pointer;text-align:center}
+.copyButton svg{width:14px!important;height:14px!important}
+.copyManual{display:grid;gap:4px;min-width:0}
+.srOnly{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+@media(max-width:1000px){.analyticsGrid{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr)}.agendaCard,.legacyAgenda{grid-column:1/-1}.agendaCard{max-width:none}.agendaCard .calendarDay{min-height:44px}.calendarGrid{gap:3px}.calendarEvents ul{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+@media(max-width:680px){.analyticsGrid{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:16px}.goalCard,.chartCard,.agendaCard{padding:19px 17px;border-radius:20px}.agendaCard,.legacyAgenda{grid-column:auto}.goalNumbers{grid-template-columns:repeat(2,minmax(0,1fr))}.goalRing{width:100%!important}.ringFrame{width:140px}.chartGraph{max-height:none}.calendarGrid{gap:4px}.calendarDay{min-height:44px}.periodos button{min-height:44px}.chartTotal strong{font-size:32px}}
+@media(max-width:360px){.goalCard,.chartCard,.agendaCard{padding:15px}.calendarGrid{gap:1px}.calendarDay{min-height:39px}.chartTotal strong{font-size:28px}}
+@media(prefers-reduced-motion:no-preference){.goalRing circle:last-child{transition:stroke-dashoffset .35s ease}.copyButton,.periodos button,.calendarDay{transition:background .16s ease,color .16s ease}}
+
+.closedGoal{display:inline-flex;align-items:center;justify-content:center;margin-top:auto;padding:9px 10px;background:#f2e7d6;border-radius:12px;color:#655b56;font-size:11px;font-weight:600}
+
+.goalEquivalent{margin-bottom:8px!important;font-size:10px;color:#746a64;overflow-wrap:anywhere}

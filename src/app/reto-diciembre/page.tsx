@@ -76,7 +76,7 @@ export default async function RetoPage(){
  if(!retoExperienciaNuevaPara(usuariaId))return aulaAnterior(usuariaId)
  if(estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <RetoPendingDashboard verificarIngreso/>
  const supabase=await createClient()
- const perfil=await supabase.from('perfiles').select('id,rol,tipo_usuario,estado,desafio_socias_habilitada,socias_farmaci_habilitada').eq('id',usuariaId).maybeSingle()
+ const perfil=await supabase.from('perfiles').select('id,nombre,rol,tipo_usuario,estado,desafio_socias_habilitada,socias_farmaci_habilitada').eq('id',usuariaId).maybeSingle()
  if(perfil.error||perfil.data?.id!==usuariaId||perfil.data.rol!=='alumna'||perfil.data.estado!=='activa')return <main className="p-6"><h1>Reto Diciembre</h1><p role="alert">No pudimos comprobar tu acceso. Volvé a intentar.</p></main>
  const perfilVerificado=perfil.data
  const aprendizaje=retoAprendizajeHabilitado()
@@ -100,7 +100,7 @@ export default async function RetoPage(){
  const leerAgenda=async()=>{
   let agenda:Awaited<ReturnType<typeof leerAgendaParaPerfil>>|null=null,agendaError=false
   if(process.env.SOCIAS_MODULE_ACCESS_ENABLED==='true'){
-   try{const {data:{user}}=await supabase.auth.getUser();if(user?.id===usuariaId)agenda=await leerAgendaParaPerfil(supabase,user,perfilVerificado)}
+   try{const {data:{user}}=await supabase.auth.getUser();if(user?.id===usuariaId)agenda=await leerAgendaParaPerfil(supabase,user,perfilVerificado,false,true)}
    catch(e){unstable_rethrow(e);agendaError=true}
   }
   return {agenda,agendaError}
@@ -112,10 +112,10 @@ export default async function RetoPage(){
  const bienvenida=clases?.find(c=>c.tipo==='bienvenida')??null
  const mostrarUpgrade=!perfil.error && Boolean(perfil.data) && perfil.data?.tipo_usuario!=='socia'
  const exclusivo = !perfil.error && esPerfilBaseReto(perfil.data) && !afiliadas.habilitada && !afiliadas.error
- const calendario=agendaError?<p role="alert" className="mt-5 text-sm">No pudimos comprobar tu calendario. Volvé a intentar.</p>:agenda?.habilitada?<AgendaSegmento hitos={agenda.hitos} error={false} desde={fechaAgendaServidor()}/>:null
+ const agendaNegocio=agendaError?{hitos:[],error:true,desde:fechaAgendaServidor()}:agenda?.habilitada?{hitos:agenda.hitos,error:false,desde:fechaAgendaServidor()}:undefined
  const [actual,afiliacionActual]=await Promise.all([estadoRetoDiciembre(),leerMiAfiliacionReto()])
  if((actual.estado!=='aprobada'&&actual.estado!=='pendiente')||actual.usuariaId!==usuariaId||!retoExperienciaNuevaPara(usuariaId)||actual.estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <SolicitarReto inicial={actual.estado==='pendiente'?'error':actual.estado}/>
  const activa=actual.estado==='aprobada'&&afiliacionActual.estado==='verificada'
  const onboarding:OnboardingReto={estado:activa?'activa':afiliacionActual.estado==='sin_conectar'?'sin_conectar':afiliacionActual.estado==='pendiente'?'pendiente':'error',enlaceUrl:'/afiliadas/catalogo-personal',...(activa&&muestra.elegible&&muestra.muestra?.publica&&aliasCatalogoPersonal(muestra.muestra.alias)?{catalogoUrl:'/catalogo/'+muestra.muestra.alias}:{})}
- return <RetoClassroom ayudaHabilitada={soporteRetoHabilitado()} grupoWhatsAppUrl={leerGrupoWhatsAppReto()} clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} calendario={calendario} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} premios={activa&&negocio.estado==='listo'?<RetoPremios/>:undefined} ventas={activa?<RetoVentasCliente mostrarResumen={false} demoEnvios={esCuentaDemoEnviosFlor(usuariaId)} seguimientoHabilitado={process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'}/>:undefined} ranking={activa?<RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
+ return <RetoClassroom ayudaHabilitada={soporteRetoHabilitado()} grupoWhatsAppUrl={leerGrupoWhatsAppReto()} clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} agendaNegocio={activa?agendaNegocio:undefined} nombre={activa&&typeof perfilVerificado.nombre==='string'?perfilVerificado.nombre:undefined} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} premios={activa&&negocio.estado==='listo'?<RetoPremios/>:undefined} ventas={activa?<RetoVentasCliente mostrarResumen={false} demoEnvios={esCuentaDemoEnviosFlor(usuariaId)} seguimientoHabilitado={process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'}/>:undefined} ranking={activa?<RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
 }

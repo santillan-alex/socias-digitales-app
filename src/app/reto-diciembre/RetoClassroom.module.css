@@ -333,3 +333,47 @@
 .groupPending{font-size:12px;font-weight:600;color:var(--reto-green)}
 @media(max-width:850px){.whatsappGroup{align-items:flex-start;flex-direction:column;gap:15px}.whatsappGroup>.darkButton{margin-left:64px}}
 @media(max-width:639px){.whatsappGroup{padding:20px 16px;border-radius:18px}.whatsappGroupIntro{gap:12px}.whatsappGroupIcon{width:40px;height:40px}.whatsappGroup>.darkButton{width:100%;margin:0}.groupPending{margin-left:52px}}
+
+/* Mi negocio — distinct editorial finance bento, restricted to panel 05. */
+.businessGreeting{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0;padding:4px 2px 0}
+.businessGreeting>div{min-width:0}
+.dashboard .businessGreeting h2{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(36px,4.5vw,54px);font-weight:600;letter-spacing:-.048em;line-height:1.12;margin-top:7px;color:#211c19;overflow-wrap:anywhere}
+.businessGreeting>div>p:last-child{font-size:12px;line-height:1.55;color:#655b56;margin-top:8px}
+.businessEdition{display:inline-flex;align-items:center;gap:8px;border:1px solid #e4d7ce;border-radius:999px;padding:9px 14px;background:#fffdfa;white-space:nowrap;font-size:11px;font-weight:600;color:#7c2945}
+.businessEdition>span{font-size:17px;color:#a44b6a}
+.business .businessTools{align-items:stretch;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:20px}
+.catalogTool{min-width:0;border:1px solid #e7c3d1;border-radius:19px;background:#fff3f6;display:flex;flex-direction:column;justify-content:center}
+.catalogTool .toolCard{flex:1;border:0;background:transparent;border-radius:19px;padding:14px 13px}
+.business .toolCard{border-radius:19px;gap:10px;min-height:78px;padding:15px 14px}
+.business .toolCard:nth-child(2){background:#f4ead6;border-color:#e6d7b9}
+.business .toolCard:nth-child(3){background:#e3ece4;border-color:#d2e0d4}
+.business .toolCard>svg:first-child{width:28px;height:28px}
+.business .toolCard strong{font-weight:700}
+.business .businessOverview{gap:14px;border-radius:0;overflow:visible;margin-top:18px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.business .salesTotal,.business .commissionTotal,.business .pointsTotal{min-width:0;padding:20px 18px;border-radius:22px;border:1px solid #e5c6d2;min-height:134px;background:#f5d5e0;color:#6d2944}
+.business .commissionTotal{background:#e2ebe4;border-color:#d1dfd3;color:#294a38}
+.business .pointsTotal{background:#e2ebf1;border-color:#d1dfeb;color:#365d65}
+.business .metricLabel{display:block;padding-right:24px;text-transform:uppercase;letter-spacing:.10em;font-size:10px;color:inherit}
+.dashboard .business .businessOverview p{font-size:clamp(29px,3.1vw,41px);line-height:1.2;margin-top:15px;font-weight:700;letter-spacing:-.055em;color:#211c19}
+.business .businessOverview .metricFoot{font-size:10px;color:#655b56;margin-top:8px;line-height:1.5}
+.business .businessOverview small{font-size:10px}
+.business .businessOverview :is(.salesTotal,.commissionTotal,.pointsTotal)>svg{position:absolute;top:19px;right:16px;width:23px;height:23px;color:inherit}
+.business .goalsHeading{margin-top:27px}
+.business .goals{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.business .goal{padding:18px;border-radius:19px;background:#fffdfa;border-color:#e7ddd5}
+.business .goal:nth-child(2){background:#fbf0f3;border-color:#ead4da}
+.business .goal:nth-child(3){background:#f9f1df;border-color:#e9dbbf}
+.business .goal .goalNumber{font-size:clamp(29px,3vw,40px);margin-top:15px!important}
+.business .goal progress,.business .goal .progressUnavailable{margin-top:15px}
+.business .goal h4{margin-top:10px}
+@media(max-width:680px){
+ .businessGreeting{align-items:flex-start;flex-wrap:wrap;gap:8px}
+ .dashboard .businessGreeting h2{font-size:38px}
+ .businessEdition{padding:7px 10px;font-size:10px}
+ .business .businessTools,.business .businessOverview,.business .goals{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px}
+ .business .toolCard{min-height:72px}
+ .business .businessOverview :is(.salesTotal,.commissionTotal,.pointsTotal){min-height:110px;padding:18px}
+ .dashboard .business .businessOverview p{font-size:clamp(31px,8vw,38px);margin-top:10px}
+ .business .goalsHeading{margin-top:25px}
+ .business .goal .goalNumber>span{display:inline;margin-left:5px;font-size:12px}
+}
