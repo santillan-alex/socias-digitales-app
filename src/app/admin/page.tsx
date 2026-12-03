@@ -9,10 +9,11 @@ import { identidadesDeCuentas, type IdentidadCuenta } from '@/lib/admin-team'
 import { leerSolicitudesFarmasi } from '@/lib/admin-student-directory-server'
 import { leerSolicitudesUnificadas } from '@/lib/admin-solicitudes-server'
 import { totalSolicitudes } from '@/lib/admin-solicitudes'
+import { leerFacturacionSociasVerificada } from '@/lib/admin-facturacion-server'
 
 export default async function AdminPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user }, error: errorAuth } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
   const { data: perfil, error: errorPerfil } = await Promise.resolve(supabase
@@ -25,7 +26,7 @@ export default async function AdminPage() {
   if (perfil?.rol !== 'admin') redirect('/perfil')
   // Same verified active administration gate as the private catalogue page.
   // This only controls the shortcut; the destination authorizes again.
-  const catalogoInternoHabilitado = Boolean(!user.is_anonymous && user.email_confirmed_at && perfil.id === user.id && perfil.estado === 'activa')
+  const catalogoInternoHabilitado = Boolean(!errorAuth && !user.is_anonymous && user.email_confirmed_at && perfil.id === user.id && perfil.estado === 'activa')
 
 
   const hoy = new Date()
@@ -53,8 +54,10 @@ export default async function AdminPage() {
   // A failure is unknown, never proof that a particular student has no request.
   const solicitudesFarmasi = await leerSolicitudesFarmasi({ supabase, userId: user.id, admin: true }, alumnas.map(alumna => alumna.id))
   const bandeja = await leerSolicitudesUnificadas({ supabase, user }, 'todas', 1, true)
+  const facturacionSocias = await leerFacturacionSociasVerificada(catalogoInternoHabilitado)
   const stats = {
     fechaReferencia: hoy.getTime(),
+    facturacionSocias,
     totalAlumnas: alumnas?.length ?? 0,
     activas: alumnas?.filter(a => a.estado === 'activa').length ?? 0,
     nuevasHoy: alumnas?.filter(a => a.created_at >= inicioHoy).length ?? 0,

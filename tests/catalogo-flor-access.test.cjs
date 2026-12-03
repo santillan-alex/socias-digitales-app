@@ -58,7 +58,7 @@ test('existing verified administration shortcut remains; no forced redirection f
  assert.match(panel,/href&&cta&&<Link/)
  assert.match(panel,/Alias personales|Muestra personal/)
  const dashboard=read('src/app/admin/AdminDashboard.tsx'), adminPage=read('src/app/admin/page.tsx')
- assert.match(adminPage,/catalogoInternoHabilitado = Boolean\(!user\.is_anonymous && user\.email_confirmed_at && perfil\.id === user\.id && perfil\.estado === 'activa'\)/)
+ assert.match(adminPage,/catalogoInternoHabilitado = Boolean\(!errorAuth && !user\.is_anonymous && user\.email_confirmed_at && perfil\.id === user\.id && perfil\.estado === 'activa'\)/)
  assert.match(adminPage,/catalogoInternoHabilitado=\{catalogoInternoHabilitado\}/)
  assert.match(dashboard,/catalogoInternoHabilitado && <a href="\/catalogo-flor" target="_blank" rel="noopener noreferrer"/)
 

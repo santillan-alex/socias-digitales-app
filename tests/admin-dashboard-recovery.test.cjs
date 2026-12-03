@@ -5,9 +5,9 @@ function load(file, deps = {}) { const mod = { exports: {} }; new Function('requ
 const Recovery = load('src/app/admin/AdminRecovery.tsx').default
 const solicitudRules = load('src/lib/admin-solicitudes.ts'), accounts=load('src/lib/test-accounts.ts')
 function Dashboard() { return null }
-function fixture({ user = { id: 'actor' }, role = 'admin', profileId = 'actor', profileState = 'activa', roleError = null, roleThrows = false, failure = null, throws = false, nullData = false, empty = false, farmasiPendiente = false, farmasiError = false, retoPendientes = 0, retoError = false, includeQA = false } = {}) {
-  const calls = [], requestCalls = [], filters=[]
-  const supabase = { auth: { getUser: async () => ({ data: { user } }) }, from: table => {
+function fixture({ user = { id: 'actor' }, authError = null, role = 'admin', profileId = 'actor', profileState = 'activa', roleError = null, roleThrows = false, failure = null, throws = false, nullData = false, empty = false, farmasiPendiente = false, farmasiError = false, retoPendientes = 0, retoError = false, includeQA = false } = {}) {
+  const calls = [], requestCalls = [], filters=[], facturacionCalls=[]
+  const supabase = { auth: { getUser: async () => ({ data: { user }, error: authError }) }, from: table => {
     let monthly = false
     const q = { select: () => q, eq: () => q, not: (...args) => {filters.push([table,'not',...args]);return q}, order: () => q, or: (...args) => {filters.push([table,'or',...args]);return q}, gte: () => { monthly = true; return q },
       single: async () => { if (roleThrows) throw new TypeError('network'); return { data: { id: profileId, rol: role, estado: profileState }, error: roleError } },
@@ -26,6 +26,7 @@ function fixture({ user = { id: 'actor' }, role = 'admin', profileId = 'actor', 
   } }
   const Page = load('src/app/admin/page.tsx', {
     '@/lib/admin-solicitudes': solicitudRules,
+    '@/lib/admin-facturacion-server': { leerFacturacionSociasVerificada: async admin => { facturacionCalls.push(admin); return admin ? { estado:'lista', ars:'1.000', usd:'25,50' } : { estado:'sin_comprobar' } } },
     '@/lib/admin-solicitudes-server': { leerSolicitudesUnificadas: async (auth, filtro, pagina, soloContadores) => {
       requestCalls.push({ auth, filtro, pagina, soloContadores })
       assert.equal(auth.supabase, supabase); assert.equal(auth.user, user)
@@ -33,7 +34,7 @@ function fixture({ user = { id: 'actor' }, role = 'admin', profileId = 'actor', 
       const group = (count, error=false) => ({ estado:error?'error':'lista', total:error?null:count, filas:[] })
       return { farmasi: group(farmasiPendiente?1:0, farmasiError), 'reto-diciembre':group(retoPendientes,retoError), desafio:group(0) }
     } }, '@/lib/supabase/server': { createClient: async () => supabase }, '@/lib/supabase/admin': { createAdminClient: () => ({}), isAdminSupabaseConfigured: () => true }, '@/lib/admin-team': { identidadesDeCuentas: async () => new Map() }, '@/lib/admin-student-directory-server': { leerSolicitudesFarmasi: async (_auth, ids) => farmasiError ? null : new Set(farmasiPendiente ? ids : []) }, 'next/navigation': { redirect: location => { throw new Error('redirect:' + location) } }, '@/components/RankingGeneral': { RankingGeneralFlor: () => null }, './AdminDashboard': { default: Dashboard }, './AdminRecovery': { default: Recovery }, '@/lib/test-accounts': accounts }).default
-  return { Page, calls, requestCalls, filters }
+  return { Page, calls, requestCalls, filters, facturacionCalls }
 }
 test('un error de alumnas o cifras nunca aparece como vacío o cero; usa recuperación explícita', async () => {
   for (const failure of ['perfiles', 'pagosMes', 'pagosHistoricos', 'ventas_afiliadas']) {
@@ -93,4 +94,14 @@ test('the internal catalogue shortcut is only offered to the matching confirmed 
   for (const options of [{ user: { id:'actor' } }, { user: { ...verified, is_anonymous:true } }, { user: verified, profileId:'otra' }, { user: verified, profileState:'pausada' }]) {
     assert.equal((await fixture(options).Page()).props.catalogoInternoHabilitado, false)
   }
+})
+
+test('facturación verificada solo se solicita con identidad admin activa confirmada y no suma los pagos ni comisiones',async()=>{
+ const user={id:'actor',email_confirmed_at:'2026-12-03T00:00:00Z'}
+ const autorizado=fixture({user,includeQA:true}), ok=await autorizado.Page()
+ assert.deepEqual(autorizado.facturacionCalls,[true]);assert.deepEqual(ok.props.stats.facturacionSocias,{estado:'lista',ars:'1.000',usd:'25,50'})
+ for(const options of [{user:{id:'actor'}},{user:{...user,is_anonymous:true}},{user,profileState:'pausada'},{user,profileId:'otra'},{user,authError:{code:'auth_error'}}]){
+  const f=fixture(options),out=await f.Page();assert.deepEqual(f.facturacionCalls,[false]);assert.deepEqual(out.props.stats.facturacionSocias,{estado:'sin_comprobar'})
+ }
+ const fallo=fixture({user,failure:'pagosMes'});await fallo.Page();assert.deepEqual(fallo.facturacionCalls,[])
 })

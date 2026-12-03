@@ -53,14 +53,39 @@ test('marco único: encabezado, sidebar sticky y diálogo cerrado sin repetir na
   const h = frame(), html = renderToStaticMarkup(h.render())
   assert.equal((html.match(/<header/g) ?? []).length, 1); assert.equal((html.match(/<main/g) ?? []).length, 1); assert.equal((html.match(/<aside/g) ?? []).length, 1); assert.equal((html.match(/href="\/admin\/programas"/g) ?? []).length, 1)
   assert.ok(html.includes('Contenido operativo')); assert.ok(html.includes('data-platform-role="admin"')); assert.ok(html.includes('aria-expanded="false"')); assert.ok(!html.includes('<dialog open'))
-  assert.ok(html.includes('lg:sticky lg:top-[100px]')); assert.ok(html.includes('lg:max-h-[calc(100dvh-124px)]')); assert.ok(html.includes('lg:overflow-y-auto')); assert.ok(html.includes('safe-area-inset-bottom')); assert.ok(html.includes('safe-area-inset-top'))
+  assert.ok(html.includes('lg:sticky lg:top-[100px]')); assert.ok(html.includes('lg:max-h-[calc(100dvh-184px)]')); assert.ok(html.includes('lg:overflow-y-auto')); assert.ok(html.includes('safe-area-inset-bottom')); assert.ok(html.includes('safe-area-inset-top'))
   assert.ok(html.includes('Ir al contenido')); assert.ok(html.includes('Menú de administración')); assert.ok(html.includes('data-admin-desktop="true"'))
+})
+test('desktop collapse keeps all grouped destinations, accessible titles and active section marker',()=>{
+ for(const route of ['/admin/programas','/admin/afiliadas/productos/whop','/admin/reto-diciembre/premios']){
+  const Sidebar=sidebar(route),html=renderToStaticMarkup(React.createElement(Sidebar,{datos,compacta:true}))
+  for(const href of sidebarPaths)assert.ok(html.includes('href="'+href+'"'),href)
+  assert.equal((html.match(/href=/g)??[]).length,sidebarPaths.length)
+  for(const item of sections.ADMIN_SECTIONS.filter(item=>sidebarPaths.includes(item.href)))assert.ok(html.includes('title="'+item.label+'"'),item.label)
+  const active=navigation.seccionAdminVisible(route),link=html.match(new RegExp('<a[^>]+href="'+active+'"[^>]+>'))?.[0]
+  assert.ok(link);assert.match(link,/aria-current="(?:page|location)"/);assert.match(link,/bg-\[#F4CAD8\]/);assert.match(link,/aria-label=/)
+  assert.match(html,/sr-only/);assert.match(html,/6 solicitudes pendientes de Desafío y Farmasi/)
+  const group=navigation.ADMIN_NAVIGATION_GROUPS.find(g=>g.rutas.includes(active))
+  if(group){assert.match(html,/<details open=""/);assert.ok(html.includes('title="'+group.nombre+'"'))}
+ }
+})
+test('desktop toggle retains state through navigation, expands back, and never compacts the mobile dialog',()=>{
+ const h=frame(),toggle=tree=>by(tree,n=>n.type==='button'&&n.props['aria-controls']==='sd-admin-desktop-navigation')
+ let tree=h.render();assert.equal(toggle(tree).props['aria-expanded'],true);assert.equal(toggle(tree).props.title,'Plegar menú')
+ assert.match(renderToStaticMarkup(tree),/lg:grid-cols-\[264px_minmax\(0,1fr\)\]/);assert.match(renderToStaticMarkup(tree),/Plegar menú/)
+ toggle(tree).props.onClick();tree=h.render();assert.equal(toggle(tree).props['aria-expanded'],false);assert.equal(toggle(tree).props.title,'Desplegar menú');assert.match(renderToStaticMarkup(tree),/lg:grid-cols-\[96px_minmax\(0,1fr\)\]/)
+ assert.equal(by(tree,n=>n.props.id==='sd-admin-desktop-navigation').props.children.props.compacta,true)
+ h.route('/admin/programas');tree=h.render();assert.equal(toggle(tree).props['aria-expanded'],false)
+ by(tree,n=>n.type==='button'&&n.props['aria-controls']==='sd-admin-menu-dialog').props.onClick()
+ tree=h.render();const mobile=by(tree,n=>typeof n.type==='function'&&typeof n.props.onNavigate==='function');assert.notEqual(mobile.props.compacta,true);assert.equal(h.open(),1)
+ toggle(tree).props.onClick();tree=h.render();assert.equal(toggle(tree).props['aria-expanded'],true);assert.equal(toggle(tree).props.title,'Plegar menú')
+ assert.match(renderToStaticMarkup(tree),/lg:grid-cols-\[264px_minmax\(0,1fr\)\]/)
 })
 test('menú móvil abre una vez, incluye las rutas operativas y cierra por enlace, ruta y escritorio', () => {
   const h = frame(); let tree = h.render(), open = by(tree, n => n.type === 'button' && n.props['aria-controls'] === 'sd-admin-menu-dialog').props.onClick
-  open(); open(); assert.equal(h.open(), 1); tree = h.render(); assert.equal(by(tree, n => n.type === 'button' && n.props['aria-controls']).props['aria-expanded'], true)
+  open(); open(); assert.equal(h.open(), 1); tree = h.render(); assert.equal(by(tree, n => n.type === 'button' && n.props['aria-controls'] === 'sd-admin-menu-dialog').props['aria-expanded'], true)
   const mobile = by(tree, n => typeof n.type === 'function' && typeof n.props.onNavigate === 'function'); const html = renderToStaticMarkup(React.createElement(mobile.type, mobile.props)); for (const href of sidebarPaths) assert.ok(html.includes(`href="${href}"`))
-  mobile.props.onNavigate(); assert.equal(h.close(), 1); assert.equal(by(h.render(), n => n.type === 'button' && n.props['aria-controls']).props['aria-expanded'], false)
+  mobile.props.onNavigate(); assert.equal(h.close(), 1); assert.equal(by(h.render(), n => n.type === 'button' && n.props['aria-controls'] === 'sd-admin-menu-dialog').props['aria-expanded'], false)
   open(); h.route('/admin/socias'); h.render(); h.effects[0](); assert.equal(h.close(), 2)
   open(); h.render(); const cleanup = h.effects[1](); assert.equal(typeof cleanup, 'function'); h.events[0].fn(); assert.equal(h.close(), 2); h.media.matches = true; h.events[0].fn(); assert.equal(h.close(), 3); cleanup(); assert.equal(h.events[1].removed, 'change')
   const dialog = by(h.render(), n => n.type === 'dialog'); assert.equal(dialog.props.onCancel, undefined); assert.ok(by(dialog, n => n.type === 'button' && label(n) === 'Cerrar').props.autoFocus)

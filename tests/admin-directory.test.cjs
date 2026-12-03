@@ -73,6 +73,7 @@ function pageFixture({ user = { id: 'actor' }, role = 'admin', configured = true
   const solicitudCalls = []
   const Page = load('src/app/admin/page.tsx', {
     '@/lib/admin-solicitudes': load('src/lib/admin-solicitudes.ts'),
+    '@/lib/admin-facturacion-server': {leerFacturacionSociasVerificada: async () => ({estado:'sin_comprobar'})},
     '@/lib/admin-solicitudes-server': { leerSolicitudesUnificadas: async (auth, filtro, pagina, soloContadores) => {
       solicitudCalls.push([filtro,pagina,soloContadores]); assert.equal(auth.supabase,db); assert.equal(auth.user,user)
       const group = total => ({estado:'lista',total,filas:[]})

@@ -8,6 +8,7 @@ import AdminWorkflowOverview from './AdminWorkflowOverview'
 import { RetoPremiosBadge } from '@/components/reto/RetoPremios'
 import {esCuentaPrueba} from '@/lib/test-accounts'
 import { versionFicha } from '@/lib/admin-profile-update'
+import type { FacturacionTotalSocias } from '@/lib/admin-facturacion'
 
 interface Alumna {
   id: string
@@ -42,6 +43,7 @@ interface Stats {
   pausadas: number
   mrr: number
   facturacionHistorica: number
+  facturacionSocias?: FacturacionTotalSocias
   afiliadasActivas: number
   ventasMes: number
   comisionesMes: number
@@ -225,12 +227,22 @@ export default function AdminDashboard({ alumnas: cuentas, stats, errorDirectori
               { label: 'Usuarias', value: totalReal, note: `+${stats.nuevasMes} este mes`, tone: 'bg-[#F4CAD8] border-transparent' },
               { label: 'Alumnas activas', value: activasReal, note: `${activasPct}% del total`, tone: 'bg-[#EC9BB6] border-transparent' },
               { label: 'Solicitudes de acceso', value: stats.solicitudesTotal, note: stats.solicitudesTotal == null ? 'Sin comprobar' : 'Todas las inscripciones pendientes', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/solicitudes' },
-              { label: 'Ventas internas de afiliadas', value: stats.ventasMes, note: 'Este mes · no incluye el Reto ni ventas Whop', tone: 'bg-[#294A38] text-white border-transparent' },
             ].map(kpi => {
               const contenido = <><p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-65">{kpi.label}</p><p className="mt-3 font-impact text-4xl font-semibold tracking-[-0.04em]">{kpi.value ?? '—'}</p><p className="mt-2 text-xs font-medium opacity-65">{kpi.note}</p></>
               const clase = `rounded-[22px] border p-5 ${kpi.tone}`
               return kpi.href ? <a key={kpi.label} href={kpi.href} className={`${clase} block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]`}>{contenido}</a> : <article key={kpi.label} className={clase}>{contenido}</article>
             })}
+            <article className="min-w-0 rounded-[22px] border border-transparent bg-[#294A38] p-5 text-white" aria-label="Total ventas socias">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/80">TOTAL VENTAS SOCIAS</p>
+              <p className="mt-1 text-xs font-medium leading-5 text-white/90">Facturación verificada · Reto Diciembre</p>
+              {stats.facturacionSocias?.estado === 'lista' ? (
+                <dl className="mt-3 space-y-2">
+                  <div><dt className="text-[11px] font-medium text-white/75">ARS</dt><dd className="font-impact text-2xl font-bold tabular-nums leading-tight [overflow-wrap:anywhere]">$ {stats.facturacionSocias.ars}</dd></div>
+                  <div><dt className="text-[11px] font-medium text-white/75">USD</dt><dd className="font-impact text-2xl font-bold tabular-nums leading-tight [overflow-wrap:anywhere]">US$ {stats.facturacionSocias.usd}</dd></div>
+                </dl>
+              ) : <p className="mt-3 font-impact text-2xl font-semibold">Sin comprobar</p>}
+              <p className="mt-3 text-[11px] font-medium leading-5 text-white/75">Acumulada de la edición · otras ventas fuera del Reto aún no incluidas.</p>
+            </article>
           </section>
 
           {rankingGeneral}

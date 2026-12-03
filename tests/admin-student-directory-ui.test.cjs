@@ -159,7 +159,7 @@ test('directorio muestra Socias Reto Diciembre en ambas vistas, distingue pendie
     {...roster[2],reto_diciembre_estado:'pendiente'},
   ]))
   const out=html(h)
-  assert.ok(out.includes('Reto Diciembre pendiente'));assert.ok(out.includes('Socias Reto Diciembre'));assert.ok(out.includes('Reto Diciembre retirado'))
+  assert.ok(out.includes('Reto Diciembre · Vinculación en curso'));assert.ok(out.includes('Socias Reto Diciembre'));assert.ok(out.includes('Reto Diciembre retirado'))
   const mobile=renderToStaticMarkup(cards(h));assert.ok(mobile.includes('Socias Farmasi'));assert.ok(mobile.includes('Socias Digitales'));assert.ok(mobile.includes('Afiliada'));assert.ok(!mobile.includes('>Gratuito<'))
   assert.equal(tile(h,'Gratuitas').props['aria-label'],'Ver Gratuitas: 0')
   select(h,4).props.onChange({target:{value:'pendiente'}})
