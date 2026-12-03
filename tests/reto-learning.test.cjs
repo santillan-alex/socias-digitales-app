@@ -47,10 +47,10 @@ test('progress API accepts only one class ID from same origin; no owner, totals 
  for(const [body,headers,query] of [[JSON.stringify({claseId:id,owner:other}),{},''],[JSON.stringify({claseId:id,puntos:999}),{},''],['{}',{},''],[JSON.stringify({claseId:id}),{origin:'https://evil.invalid'},''],[JSON.stringify({claseId:id}),{},'?owner=other'],[JSON.stringify({claseId:id}),{'content-type':'text/plain'},''],['x'.repeat(129),{},'']])assert.ok([400,403,413].includes((await route.POST(request(body,headers,query))).status))
  assert.deepEqual(calls,[]);const ok=await route.POST(request(JSON.stringify({claseId:id})));assert.equal(ok.status,200);assert.deepEqual(await ok.json(),{claseId:id,completada:true});assert.deepEqual(calls,[id]);assert.equal(route.GET,undefined)
 })
-function player(props,responses=[true]){
+function player(props,responses=[true],videoResponses=[true]){
  const slots=[],calls=[],refreshes=[];let cursor=0
- const hooks={useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],value=>{slots[i]=value}]},useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i]}}
- const Comp=load('src/app/reto-diciembre/RetoVideo.tsx',{'react':hooks,'./RetoClassroom.module.css':{default:new Proxy({},{get:(_,k)=>String(k)})},'next/navigation':{useRouter:()=>({refresh:()=>refreshes.push(true)})}},{fetch:async(url,options)=>{calls.push({url,options});if(url.endsWith('/video'))return {ok:true,json:async()=>({url:'https://example.invalid/private.mp4'})};const ok=responses.shift()??true;return {ok,json:async()=>ok?{claseId:id,completada:true}:{error:'unavailable'}}}}).default
+ const hooks={useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value}]},useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i]}}
+ const Comp=load('src/app/reto-diciembre/RetoVideo.tsx',{'react':hooks,'./RetoClassroom.module.css':{default:new Proxy({},{get:(_,k)=>String(k)})},'next/navigation':{useRouter:()=>({refresh:()=>refreshes.push(true)})}},{fetch:async(url,options)=>{calls.push({url,options});if(url.endsWith('/video')){const ok=videoResponses.shift()??true;return {ok,json:async()=>ok?{url:'https://example.invalid/private.mp4'}:{error:'Tu acceso cambió. Volvé a ingresar.'}}};const ok=responses.shift()??true;return {ok,json:async()=>ok?{claseId:id,completada:true}:{error:'unavailable'}}}}).default
  const render=()=>{cursor=0;return Comp({id,...props})}
  function find(tree,type,label){if(!tree||typeof tree!=='object')return null;if(tree.type===type&&(label===undefined||tree.props.children===label))return tree;for(const child of React.Children.toArray(tree.props?.children)){const got=find(child,type,label);if(got)return got}return null}
  const settle=()=>new Promise(r=>setImmediate(r))
@@ -69,6 +69,32 @@ test('welcome player has distinct accessible wording and advances through the sa
  assert.match(html(tree),/BIENVENIDA/);assert.match(html(tree),/RETO DICIEMBRE/);assert.match(play.props.style.backgroundImage,/bienvenida-video\.webp/);assert.equal(f.find(tree,'video'),null);assert.equal(f.calls.length,0)
  await play.props.onClick();tree=f.render();const video=f.find(tree,'video');assert.equal(video.props['aria-label'],'Video de bienvenida');assert.equal(video.props.poster,'/reto-diciembre/bienvenida-video.webp');assert.equal(video.props.controls,true);assert.equal(video.props.playsInline,true);assert.equal(video.props.preload,'metadata');assert.equal(video.props.autoPlay,true);assert.equal(f.calls.length,1);assert.equal(f.refreshes.length,0)
  video.props.onEnded();await f.settle();assert.equal(f.refreshes.length,1);assert.deepEqual(JSON.parse(f.calls[1].options.body),{claseId:id});assert.match(html(f.render()),/¡Bienvenida completada!/)
+})
+test('one authenticated automatic media retry keeps the playback position after an expired range, never reports completion early',async()=>{
+ const f=player({registro:true,bienvenida:true});await f.find(f.render(),'button').props.onClick();let video=f.find(f.render(),'video')
+ const firstKey=video.key;assert.equal(video.props.autoPlay,true)
+ const active={currentTime:306.5,paused:false,error:null,duration:321.85};video.props.onPlay();video.props.onTimeUpdate({currentTarget:active})
+ // A reset on the failing browser exposes currentTime 0; the saved position remains exact.
+ active.currentTime=0;active.error={code:2};active.paused=true;video.props.onPause({currentTarget:active})
+ video.props.onError({currentTarget:active});video.props.onError({currentTarget:active});await f.settle()
+ const restored=f.find(f.render(),'video');assert.notEqual(restored.key,firstKey);assert.equal(restored.props.autoPlay,undefined);assert.equal(restored.props.playsInline,true);assert.equal(restored.props.controls,true)
+ assert.equal(f.calls.length,2);assert.ok(f.calls.every(c=>c.url==='/api/reto-diciembre/'+id+'/video'&&c.options.credentials==='same-origin'&&c.options.cache==='no-store'))
+ let plays=0;const resumed={currentTime:0,paused:true,error:null,duration:321.85,play(){plays++;return Promise.resolve()}}
+ restored.props.onLoadedMetadata({currentTarget:resumed});assert.equal(resumed.currentTime,306.5);assert.equal(plays,1);assert.equal(f.calls.length,2)
+ restored.props.onEnded();await f.settle();assert.equal(f.calls.length,3);assert.match(html(f.render()),/Bienvenida completada/)
+})
+test('paused video stays paused and repeated failures stop at one automatic renewal; explicit retry preserves position',async()=>{
+ const f=player({registro:true});await f.find(f.render(),'button','Ver clase').props.onClick();let video=f.find(f.render(),'video');const paused={currentTime:125,paused:true,error:null,duration:180}
+ video.props.onPause({currentTarget:paused});paused.error={code:2};video.props.onError({currentTarget:paused});await f.settle()
+ video=f.find(f.render(),'video');let plays=0;const resumed={currentTime:0,paused:true,error:null,duration:180,play(){plays++;return Promise.resolve()}}
+ video.props.onLoadedMetadata({currentTarget:resumed});assert.equal(resumed.currentTime,125);assert.equal(plays,0);assert.equal(f.calls.length,2)
+ resumed.error={code:2};video.props.onError({currentTarget:resumed});await f.settle();assert.equal(f.calls.length,2);assert.match(html(f.render()),/Volvé a cargarlo/);assert.equal(f.find(f.render(),'video'),null)
+ await f.find(f.render(),'button','Ver clase').props.onClick();video=f.find(f.render(),'video');const third={currentTime:0,paused:true,error:null,duration:100,play(){plays++;return Promise.resolve()}};video.props.onLoadedMetadata({currentTarget:third});assert.equal(third.currentTime,99.75);assert.equal(plays,0);assert.equal(f.calls.length,3)
+})
+test('revoked playback recheck never reuses an expired URL, and a mobile autoplay refusal keeps native controls',async()=>{
+ const denied=player({registro:true},[true],[true,false]);await denied.find(denied.render(),'button','Ver clase').props.onClick();const before=denied.find(denied.render(),'video');before.props.onError({currentTarget:{currentTime:20,paused:false,error:{code:2}}});await denied.settle()
+ assert.equal(denied.calls.length,2);assert.equal(denied.find(denied.render(),'video'),null);assert.match(html(denied.render()),/Tu acceso cambió/);assert.doesNotMatch(html(denied.render()),/Clase completada/)
+ const mobile=player({registro:true,bienvenida:true});await mobile.find(mobile.render(),'button').props.onClick();let video=mobile.find(mobile.render(),'video');video.props.onError({currentTarget:{currentTime:3,paused:false,error:{code:2}}});await mobile.settle();video=mobile.find(mobile.render(),'video');const resumed={currentTime:0,paused:true,error:null,duration:320,play(){return Promise.reject(Error('Autoplay refused'))}};video.props.onLoadedMetadata({currentTarget:resumed});await mobile.settle();assert.equal(resumed.currentTime,3);assert.equal(video.props.controls,true);assert.equal(video.props.playsInline,true);assert.equal(mobile.calls.length,2)
 })
 test('Flor can select welcome and reuse the existing private upload; empty class list contains no invented class/video',()=>{
  const Comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'./RetoUpload':{default:({claseId})=>React.createElement('div',{'data-upload-class':claseId})},'./RetoRegistroLink':{default:()=>null},'@/components/reto/RetoPremios':{RetoPremiosBadge:()=>null},'./RetoWorkflowNav':load('src/app/admin/reto-diciembre/RetoWorkflowNav.tsx')}).default
