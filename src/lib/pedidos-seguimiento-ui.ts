@@ -1,3 +1,5 @@
+import {leerEnvioPedidoUI,type EnvioPedido} from './pedidos-datos-envio-ui'
+export {comprobanteEnvioValidoUI} from './pedidos-datos-envio-ui'
 /** UI contract only. The backend independently checks account, provider payment,
  * physical products, exact attribution and optimistic revision on every write. */
 export const ESTADOS_SEGUIMIENTO_PEDIDO = {
@@ -12,7 +14,7 @@ export const ESTADOS_SEGUIMIENTO_PEDIDO = {
   incidencia: 'Incidencia',
 } as const
 export type EstadoSeguimientoPedido = keyof typeof ESTADOS_SEGUIMIENTO_PEDIDO
-type BaseSeguimiento = { id: string; estado: EstadoSeguimientoPedido; revision: number; actualizadoAt: string | null; enlacePagoEnvio: string | null; comprobanteDisponible: boolean }
+type BaseSeguimiento = { id: string; estado: EstadoSeguimientoPedido; revision: number; actualizadoAt: string | null; enlacePagoEnvio: string | null; comprobanteDisponible: boolean; envio:EnvioPedido }
 export type SeguimientoAdminPedido = BaseSeguimiento & { editable: boolean; comprobanteRevisado: boolean; afiliada: { nombre: string; whatsapp: string | null } | null }
 export type PedidoGuardadoAdmin = SeguimientoAdminPedido & { fecha: string; producto: { titulo: string | null } }
 export type PedidoPropio = BaseSeguimiento & { fecha: string; producto: { titulo: string | null } }
@@ -44,9 +46,10 @@ function base(raw: unknown, admin: boolean): BaseSeguimiento | null {
   if (!x || !(admin ? idPago(x.id) : idVenta(x.id)) || !estadoSeguimientoPedido(x.estado) ||
     typeof x.revision !== 'number' || !Number.isSafeInteger(x.revision) || x.revision < 0 || x.revision > 1_000_000_000 ||
     (x.revision === 0 ? x.actualizadoAt !== null || x.estado !== 'recibido' || x.enlacePagoEnvio !== null : !timestamp(x.actualizadoAt))) return null
+  const envio=leerEnvioPedidoUI(x.envio);if(!envio||envio.revision>x.revision)return null
   const link = x.enlacePagoEnvio === null ? null : enlacePagoEnvioUI(x.enlacePagoEnvio)
   if (typeof x.comprobanteDisponible !== 'boolean' || (x.revision === 0 && x.comprobanteDisponible) || (x.enlacePagoEnvio !== null && !link) || (x.estado !== 'envio_pago_pendiente' && link !== null)) return null
-  return { id: x.id as string, estado: x.estado, revision: x.revision, actualizadoAt: x.actualizadoAt as string | null, enlacePagoEnvio: link, comprobanteDisponible: x.comprobanteDisponible }
+  return { id: x.id as string, estado: x.estado, revision: x.revision, actualizadoAt: x.actualizadoAt as string | null, enlacePagoEnvio: link, comprobanteDisponible: x.comprobanteDisponible, envio }
 }
 function afiliada(raw: unknown): SeguimientoAdminPedido['afiliada'] | undefined {
   if (raw === null) return null
@@ -66,9 +69,9 @@ export function leerSeguimientoAdminUI(raw: unknown, esperado?: string): Seguimi
 }
 /** Save response contains persisted status/revision. Attribution always comes
  * from the separately read admin projection, only replaced if new verified DTO. */
-export function confirmarSeguimientoAdminUI(raw: unknown, previo: SeguimientoAdminPedido, deseado: EstadoSeguimientoPedido, enlaceDeseado: string | null, confirmarComprobante = false): SeguimientoAdminPedido | null {
+export function confirmarSeguimientoAdminUI(raw: unknown, previo: SeguimientoAdminPedido, deseado: EstadoSeguimientoPedido, enlaceDeseado: string | null, confirmarComprobante = false,datosGuardados=false,nuevoComprobante=false,coberturaNueva?:boolean): SeguimientoAdminPedido | null {
   const x = obj(raw), b = base(raw, true)
-  if (!x || !b || b.id !== previo.id || b.estado !== deseado || b.revision !== previo.revision + 1 || !b.actualizadoAt || b.enlacePagoEnvio !== enlaceDeseado || b.comprobanteDisponible !== previo.comprobanteDisponible || typeof x.comprobanteRevisado !== 'boolean' || x.comprobanteRevisado !== (previo.comprobanteRevisado || confirmarComprobante)) return null
+  if (!x || !b || b.id !== previo.id || b.estado !== deseado || b.revision !== previo.revision + 1 || !b.actualizadoAt || b.enlacePagoEnvio !== enlaceDeseado || b.comprobanteDisponible !== (previo.comprobanteDisponible||nuevoComprobante) || typeof x.comprobanteRevisado !== 'boolean' || x.comprobanteRevisado !== (!nuevoComprobante&&!datosGuardados&&(previo.comprobanteRevisado || confirmarComprobante)) || (datosGuardados?(b.envio.estado!=='completo'||b.envio.revision!==b.revision):(b.envio.estado!==previo.envio.estado||b.envio.revision!==previo.envio.revision))||b.envio.cubiertoPorFlor!==(coberturaNueva??previo.envio.cubiertoPorFlor)) return null
   if (Object.hasOwn(x, 'editable') || Object.hasOwn(x,'afiliada')) return leerSeguimientoAdminUI(x, previo.id)
   return {...previo, ...b, comprobanteRevisado:x.comprobanteRevisado}
 }
@@ -78,34 +81,45 @@ export function leerSeguimientosGuardadosUI(raw: unknown): PedidoGuardadoAdmin[]
   const seen = new Set<string>(), rows: PedidoGuardadoAdmin[] = []
   for (const row of x.pedidos) {
     const y = obj(row), s = leerSeguimientoAdminUI(row), p = producto(y?.producto)
-    if (!y || !s || !p || !fechaPedido(y.fecha) || s.revision < 1 || seen.has(s.id)) return null
+    if (!y || !s || !p || !fechaPedido(y.fecha) || s.revision < 1 || s.envio.datos!==null || s.envio.referenciaWhop!==null || seen.has(s.id)) return null
     seen.add(s.id); rows.push({...s, fecha: y.fecha, producto: p})
   }
   return rows
 }
 /** Own endpoint must never contain buyer/merchant payment identifiers or PII.
  * Reject unknown fields rather than rendering a partially guessed payload. */
-export function leerPedidosPropiosUI(raw: unknown): PedidoPropio[] | null {
+function leerPedidosPropios(raw: unknown,detalle=false): PedidoPropio[] | null {
   const x = obj(raw)
   if (!x || !exactas(x, 'estado,pedidos') || x.estado !== 'lista' || !Array.isArray(x.pedidos) || x.pedidos.length > 1000) return null
   const seen = new Set<string>(), rows: PedidoPropio[] = []
   for (const row of x.pedidos) {
     const y = obj(row), b = base(row, false), p = producto(y?.producto)
-    if (!y || !exactas(y, 'actualizadoAt,comprobanteDisponible,enlacePagoEnvio,estado,fecha,id,producto,revision') || !b || !p || !fechaPedido(y.fecha) || seen.has(b.id)) return null
+    if (!y || !exactas(y, 'actualizadoAt,comprobanteDisponible,enlacePagoEnvio,envio,estado,fecha,id,producto,revision') || !b || !p || !fechaPedido(y.fecha) || (!detalle&&(b.envio.datos!==null||b.envio.referenciaWhop!==null)) || seen.has(b.id)) return null
     seen.add(b.id); rows.push({...b, fecha: y.fecha, producto: p})
   }
   return rows
 }
+export function leerPedidosPropiosUI(raw:unknown):PedidoPropio[]|null{return leerPedidosPropios(raw)}
+export function leerPedidoPropioDetalleUI(raw:unknown,id:string):PedidoPropio|null{
+ const x=obj(raw);if(!x||!exactas(x,'estado,pedido')||x.estado!=='lista')return null
+ const rows=leerPedidosPropios({estado:'lista',pedidos:[x.pedido]},true);const p=rows?.[0]
+ return p?.id===id&&(p.envio.estado!=='completo'||!!p.envio.datos)?p:null
+}
+export function leerPedidoAdminDetalleUI(raw:unknown,id:string):SeguimientoAdminPedido|null{
+ const x=obj(raw);if(!x||!exactas(x,'estado,pedido')||x.estado!=='lista')return null
+ const p=leerSeguimientoAdminUI(x.pedido,id);return p&&(p.envio.estado!=='completo'||!!p.envio.datos)?p:null
+}
+export const envioResumenUI=(envio:EnvioPedido):EnvioPedido=>({...envio,datos:null,referenciaWhop:null})
+export const requiereDatosDespachoUI=(p:SeguimientoAdminPedido,estado:EstadoSeguimientoPedido)=>estado!==p.estado&&['preparando','enviado','en_camino'].includes(estado)&&(p.envio.estado!=='completo'||!p.comprobanteDisponible&&!p.envio.cubiertoPorFlor)
+export const requiereEntregaPreviaUI=(p:SeguimientoAdminPedido,estado:EstadoSeguimientoPedido)=>estado==='entregado'&&!['listo_para_retirar','enviado','en_camino','entregado'].includes(p.estado)
 export function puedeInformarPagoEnvioUI(p: PedidoPropio): boolean { return p.estado === 'recibido' || p.estado === 'envio_pago_pendiente' }
-export const comprobanteEnvioValidoUI = (x: File | null): x is File => !!x && x.size > 0 && x.size <= 3 * 1024 * 1024 && ['image/jpeg','image/png','image/webp'].includes(x.type)
-const posterioresEnvio = new Set<EstadoSeguimientoPedido>(['preparando','listo_para_retirar','enviado','en_camino','entregado'])
-export const requiereRevisionComprobanteUI = (p: SeguimientoAdminPedido, estado: EstadoSeguimientoPedido) => posterioresEnvio.has(estado) && !p.comprobanteRevisado && (p.estado === 'envio_pago_informado' || p.comprobanteDisponible)
+export const requiereRevisionComprobanteUI = (p: SeguimientoAdminPedido, estado: EstadoSeguimientoPedido) => estado!==p.estado&&['preparando','enviado','en_camino'].includes(estado) && !p.envio.cubiertoPorFlor && !p.comprobanteRevisado && p.comprobanteDisponible
 /** A receipt is evidence for Flor's review, not verified payment. */
 export function confirmarPagoInformadoUI(raw: unknown, previo: PedidoPropio): PedidoPropio | null {
   const x = obj(raw), y = obj(x?.seguimiento), b = base(y,false)
-  if (!x || !exactas(x,'seguimiento') || !y || !exactas(y,'actualizadoAt,comprobanteDisponible,enlacePagoEnvio,estado,id,revision') || !b ||
-    !puedeInformarPagoEnvioUI(previo) || b.comprobanteDisponible !== true || b.id !== previo.id || b.estado !== 'envio_pago_informado' ||
-    b.revision !== previo.revision + 1 || b.enlacePagoEnvio !== null || !b.actualizadoAt) return null
+  if (!x || !exactas(x,'seguimiento') || !y || !exactas(y,'actualizadoAt,comprobanteDisponible,enlacePagoEnvio,envio,estado,id,revision') || !b ||
+    !puedeInformarPagoEnvioUI(previo) || !b.comprobanteDisponible&&!b.envio.cubiertoPorFlor || b.envio.cubiertoPorFlor!==previo.envio.cubiertoPorFlor || b.id !== previo.id || b.estado !== 'envio_pago_informado' ||
+    b.revision !== previo.revision + 1 || b.enlacePagoEnvio !== null || !b.actualizadoAt || b.envio.estado!=='completo' || b.envio.revision!==b.revision) return null
   return {...previo,...b}
 }
 export function fechaSeguimientoUI(value: string) {

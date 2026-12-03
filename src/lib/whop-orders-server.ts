@@ -101,7 +101,7 @@ export async function leerPedidoWhopPorId(paymentId:string,env:Env=process.env,t
   const testPayments=await leerPagosPrueba()
   if(!testPayments)return {estado:'error'}
   if(esPagoInternoWhop(raw,mapa,testPayments))return {estado:'no_comprobado'}
-  const p=proyectarPedidoWhop(raw,mapa)
+  const p=proyectarPedidoWhop(raw,mapa,true)
   return p?.paymentId===paymentId?{estado:'lista',pedido:p}:{estado:'no_comprobado'}
  }catch{return {estado:'error'}}
 }

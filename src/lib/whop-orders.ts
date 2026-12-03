@@ -8,7 +8,7 @@ export type MoneyOrder={amount:string;currency:string;decimals:number}
 export type OrderLine={id:string|null;productId:string;variantId:string;sku:string|null;title:string;quantity:number|null;subtotal:MoneyOrder|null;discount:MoneyOrder|null}
 export type ShippingAddress={name:string|null;line1:string|null;line2:string|null;city:string|null;state:string|null;postalCode:string|null;country:string|null}
 export type OrderReview='payment_review'|'refund_review'|'destination_missing'|'destination_unsupported'|'items_review'|'contact_missing'
-export type OrderDto={paymentId:string;paidAt:string;updatedAt:string;paymentStatus:'pagado'|'reembolsado'|'reembolso_parcial'|'revision';destination:ShippingAddress|null;phone:string|null;lines:OrderLine[];charged:MoneyOrder|null;refund:MoneyOrder|null;checkoutConfigurationId:string|null;shipmentId:string|null;blocks:OrderReview[];seguimiento?:SeguimientoPedidoAdmin}
+export type OrderDto={paymentId:string;paidAt:string;updatedAt:string;paymentStatus:'pagado'|'reembolsado'|'reembolso_parcial'|'revision';destination:ShippingAddress|null;phone:string|null;buyerEmail?:string|null;lines:OrderLine[];charged:MoneyOrder|null;refund:MoneyOrder|null;checkoutConfigurationId:string|null;shipmentId:string|null;blocks:OrderReview[];seguimiento?:SeguimientoPedidoAdmin}
 const obj=(x:unknown):Record<string,unknown>|null=>x!==null&&typeof x==='object'&&!Array.isArray(x)?x as Record<string,unknown>:null
 const isId=(x:unknown,prefix:string):x is string=>typeof x==='string'&&new RegExp('^'+prefix+'_[A-Za-z0-9]{1,80}$').test(x)
 const text=(x:unknown,max:number):string|null=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f-\u009f]/.test(x)&&x.trim()?x.trim():null
@@ -37,7 +37,7 @@ export function esPagoInternoWhop(raw:unknown,physical:readonly PhysicalProduct[
  return internas===products.length||internas===0&&testPayments.has(p.id as string)
 }
 /** Read model only. Input must originate in a server-authenticated GET from Whop for the fixed account. Never use client-posted payment objects. */
-export function proyectarPedidoWhop(raw:unknown,physical:readonly PhysicalProduct[]):OrderDto|null{
+export function proyectarPedidoWhop(raw:unknown,physical:readonly PhysicalProduct[],includeExactBuyerEmail=false):OrderDto|null{
  const p=obj(raw)
  if(!p||p.account_id!==WHOP_EXPECTED_BUSINESS||!isId(p.id,'pay')||p.status!=='paid'||!timestamp(p.paid_at)||!timestamp(p.updated_at))return null
  const known=new Map(physical.map(x=>[x.variantId,x]))
@@ -83,6 +83,6 @@ export function proyectarPedidoWhop(raw:unknown,physical:readonly PhysicalProduc
  const rawPhone=text(p.customer_phone,40),digits=rawPhone?.replace(/\D/g,'').length??0
  const phone=rawPhone&&/^\+?[0-9(][0-9 ().-]*$/.test(rawPhone)&&digits>=8&&digits<=15?rawPhone:null
  if(!phone)blocks.push('contact_missing')
- return {paymentId:p.id,paidAt:p.paid_at,updatedAt:p.updated_at,paymentStatus,destination,phone,lines,charged,refund,checkoutConfigurationId:isId(p.checkout_configuration_id,'ch')?p.checkout_configuration_id:null,shipmentId:isId(p.shipment_id,'ship')?p.shipment_id:null,blocks}
+ return {paymentId:p.id,paidAt:p.paid_at,updatedAt:p.updated_at,paymentStatus,destination,phone,...(includeExactBuyerEmail?{buyerEmail:text(p.customer_email,254)}:{}),lines,charged,refund,checkoutConfigurationId:isId(p.checkout_configuration_id,'ch')?p.checkout_configuration_id:null,shipmentId:isId(p.shipment_id,'ship')?p.shipment_id:null,blocks}
 }
 
