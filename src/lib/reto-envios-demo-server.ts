@@ -5,10 +5,10 @@ import { createAdminClient,isAdminSupabaseConfigured } from '@/lib/supabase/admi
 // Exact temporary teaching identities. This is deliberately unrelated to
 // commercial access, Whop affiliations, provider orders, or student payments.
 const FLOR_DEMO_OWNER='f92cf1e6-9c1e-4f8e-a8f4-a3f1161a5726'
-const FLOR_DEMO_ADMIN='37cde110-6dc0-457f-adf2-aca62746788f'
+const FLOR_DEMO_ADMINS=['37cde110-6dc0-457f-adf2-aca62746788f','4b07d2d8-c1e7-4663-8403-ff08c738fc55'] as const
 const FLOR_DEMO_EMAIL='herramientas@mujerblack.com'
 export const esCuentaDemoEnviosFlor=(id:unknown)=>id===FLOR_DEMO_OWNER
-export const esAdminDemoEnviosFlor=(id:unknown)=>id===FLOR_DEMO_ADMIN
+export const esAdminDemoEnviosFlor=(id:unknown)=>FLOR_DEMO_ADMINS.some(admin=>id===admin)
 type Role='alumna'|'admin'
 export type DemoEnviosEstado={role:Role;estado:'recibido'|'envio_pago_informado'|'preparando';revision:number}
 type Auth={status:200;actor:string;session:string;role:Role}|{status:401|403|503}
