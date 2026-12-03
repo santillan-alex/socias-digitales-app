@@ -1,6 +1,6 @@
 const items=[
  {href:'#inscripciones',title:'Inscripciones',description:'Empezá por las cuentas y sus pasos de ingreso.'},
- {href:'/admin/whop-single-code',title:'Vinculaciones Whop',description:'Revisá las solicitudes de afiliación.'},
+ {href:'/admin/whop-single-code',title:'Solicitudes de afiliación',description:'Revisá las solicitudes de afiliación.'},
  {href:'#clases',title:'Clases del Reto',description:'Bienvenida, carga de videos y publicación.'},
  {href:'/admin/reto-diciembre/encuesta',title:'Encuesta',description:'Respuestas de esta edición.'},
  {href:'/admin/reto-diciembre/ventas',title:'Ventas verificadas',description:'Comprobantes, operaciones y comisiones.'},

@@ -135,6 +135,20 @@ export async function guardarMiCodigoWhop(raw:unknown){
  return e.action==='submit'&&await soyInscriptaRetoDiciembreValida(a.id)?await autoVerificarCodigoReto(a,saved):result(200,saved)
  }catch{return result(503)}
 }
+// Only called after admin() and queue filtering. Names enrich the already
+// authorized rows; they never determine eligibility or change an approval.
+async function conNombresDeAlumnas<T extends {ownerId:string}>(db:DB,rows:T[]):Promise<Array<T&{nombre:string|null}>>{
+ const ids=[...new Set(rows.map(row=>row.ownerId))],names=new Map<string,string>()
+ for(let i=0;i<ids.length;i+=100){
+  const part=ids.slice(i,i+100)
+  try{
+   const r=await db.from('perfiles').select('id,nombre').in('id',part)
+   if(r.error||!Array.isArray(r.data))continue
+   for(const p of r.data)if(part.includes(p.id)&&typeof p.nombre==='string'&&p.nombre.trim())names.set(p.id,p.nombre.trim().slice(0,120))
+  }catch{/* An unavailable name cannot hide a valid request. */}
+ }
+ return rows.map(row=>({...row,nombre:names.get(row.ownerId)??null}))
+}
 export async function leerCodigosWhopAdmin(){
  const owner=singleCodePilotOwner(),general=singleCodeGeneralEnabled()
  if(!singleCodeEnabled()||(!general&&!owner))return {status:403,rows:[]}
@@ -152,9 +166,9 @@ export async function leerCodigosWhopAdmin(){
   // Only list reviewed product proofs when the merchant-context RPC confirms
   // the exact original consent, current identity and availability of one claim.
   // Legacy verified, prior attempts and product-only QA are never actionable.
-  if(!general)return {status:200,rows,limited:r.data.length>100}
+  if(!general)return {status:200,rows:await conNombresDeAlumnas(db,rows),limited:r.data.length>100}
   const other=await db.from(table).select(fields).eq('state','revisada').eq('proof_kind','product_affiliate').order('submitted_at').limit(101)
-  if(other.error||!Array.isArray(other.data))return {status:200,rows,limited:true}
+  if(other.error||!Array.isArray(other.data))return {status:200,rows:await conNombresDeAlumnas(db,rows),limited:true}
   const candidates=other.data.slice(0,100).flatMap(x=>{
    const d=singleCodeDto(x,x.owner_id)
    return d?.state==='revisada'&&d.binding?.proofKind==='product_affiliate'&&!esCuentaPrueba(d.ownerId)&&singleCodeOwnerEnabled(d.ownerId)?[d]:[]
@@ -164,7 +178,7 @@ export async function leerCodigosWhopAdmin(){
    const a=await ownerAlias(db,d.ownerId),merchantApproval=upgradeStates.get(d.ownerId)
    return a&&a.revision===d.showcaseRevision&&(merchantApproval==='ready'||merchantApproval==='proof_pending')?{...d,alias:a.alias,merchantApproval}:null
   }))
-  return {status:200,rows:[...rows,...upgrades.filter(row=>row!==null)],limited:r.data.length>100||other.data.length>100}
+  return {status:200,rows:await conNombresDeAlumnas(db,[...rows,...upgrades.filter(row=>row!==null)]),limited:r.data.length>100||other.data.length>100}
  }catch{return {status:503,rows:[]}}
 }
 export async function revisarCodigoWhop(raw:unknown){const e=singleCodeReviewInput(raw);if(!e)return result(400);if(!singleCodeOwnerEnabled(e.ownerId))return result(403);try{const actor=await admin();if(!actor)return result(403);const db=createAdminClient(),actual=await record(db,e.ownerId);if(!actual)return result(404,undefined,'not_found');if(actual.state!=='pendiente'||!actual.reference||actual.revision!==e.expected||actual.revision>=999999998)return result(409,undefined,'stale')

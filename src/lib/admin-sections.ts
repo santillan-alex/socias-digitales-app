@@ -9,7 +9,7 @@ export const ADMIN_SECTIONS = [
   { href: '/admin/afiliadas', label: 'Afiliadas', icon: 'productos' },
   { href: '/admin/desafio', label: 'Gestión de Desafío', icon: 'solicitudes' },
   { href: '/admin/reto-diciembre', label: 'Reto Diciembre', icon: 'solicitudes' },
-  { href: '/admin/whop-single-code', label: 'Vinculaciones Whop', icon: 'solicitudes' },
+  { href: '/admin/whop-single-code', label: 'Solicitudes de afiliación', icon: 'solicitudes' },
   { href: '/admin/reto-diciembre/encuesta', label: 'Encuesta del Reto', icon: 'encuesta' },
   { href: '/admin/reto-diciembre/premios', label: 'Premios del ranking', icon: 'logros' },
   { href: '/admin/reto-diciembre/ventas', label: 'Ventas del Reto', icon: 'resultados' },
