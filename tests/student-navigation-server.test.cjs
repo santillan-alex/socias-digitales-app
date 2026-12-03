@@ -119,7 +119,7 @@ test('Afiliada gratuita explícita recibe menú propio y avisos sin consultar ag
   assert.deepEqual(result.hitos, []); assert.equal(result.errorAgenda, false)
   assert.deepEqual(result.avisos, notices)
   assert.deepEqual(view.calls, ['cliente', 'auth', 'perfil', 'afiliadas', 'avisos'])
-  assert.deepEqual(navigation.seccionesPrincipalesEstudiante(result).map(item => item.href), ['/inicio', '/afiliadas', '/perfil', '/notificaciones', '/socias'])
+  assert.deepEqual(navigation.seccionesPrincipalesEstudiante(result).map(item => item.href), ['/inicio', '/afiliadas', '/afiliadas/ventas', '/perfil', '/notificaciones', '/socias'])
   assert.deepEqual(navigation.herramientasEstudiante(result), [])
   const afiliadas = navigation.seccionesPrincipalesEstudiante(result).find(item => item.id === 'afiliadas')
   assert.equal(navigation.activoSeccionEstudiante('/afiliadas?campana=proxima', afiliadas), true)

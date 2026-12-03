@@ -1,5 +1,5 @@
 import { esProductoPublicoReto, RETO_MAX_PRODUCTOS, idReto, urlCompartirCatalogoReto, versionReto, type ProductoPublicoReto } from './reto-catalogo'
-import { esCuentaPrueba } from './test-accounts'
+import { esCuentaPrueba,esCuentaPruebaComercial } from './test-accounts'
 
 export const RUTA_MI_CATALOGO='/afiliadas/catalogo-personal'
 const RESERVADOS=new Set(['admin','api','app','catalogo','catalogos','checkout','comprar','contacto','desafio','farmasi','flor','inicio','login','logout','mujerblack','perfil','registro','reto','socias','soporte','ventas','whop','www'])
@@ -42,7 +42,7 @@ export function proyectarCatalogoPersonal(alias:string,ownerId:string,productos:
 // Commercial opt-in eligibility is deliberately independent from ranking.
 // Farmasi by itself grants training and general ranking, not the MujerBlack storefront.
 export function elegibleCatalogoPersonal(perfil:{id:string;estado?:string|null;rol?:string|null;tipo_usuario?:string|null;desafio_socias_habilitada?:boolean|null;desafio_socias_estado?:string|null;socias_farmaci_habilitada?:boolean|null},afiliada:boolean,retoAprobado:boolean,opciones:{permitirCuentaPrueba?:boolean}={}){
- return idReto(perfil.id)&&(!esCuentaPrueba(perfil.id)||opciones.permitirCuentaPrueba===true)&&perfil.estado==='activa'&&typeof perfil.rol==='string'&&perfil.rol!=='admin'&&(perfil.tipo_usuario==='socia'||perfil.desafio_socias_habilitada===true&&perfil.desafio_socias_estado==='habilitada'||afiliada||retoAprobado)
+ return idReto(perfil.id)&&(!esCuentaPrueba(perfil.id)||opciones.permitirCuentaPrueba===true&&esCuentaPruebaComercial(perfil.id))&&perfil.estado==='activa'&&typeof perfil.rol==='string'&&perfil.rol!=='admin'&&(perfil.tipo_usuario==='socia'||perfil.desafio_socias_habilitada===true&&perfil.desafio_socias_estado==='habilitada'||afiliada||retoAprobado)
 }
 
 /** Display-only consent is independent of deferred commercial consent. */

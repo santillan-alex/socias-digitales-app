@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
@@ -44,4 +45,17 @@ test('datos propios de la prueba siguen editables; no se borran respuestas, acce
   }
   assert.ok(!/\.email\b|\.nombre\b/.test(read('src/lib/test-accounts.ts')))
   assert.ok(!/\.(update|delete|insert|upsert)\(/.test(read('src/lib/test-accounts.ts')))
+})
+
+test('registration QA is excluded from real SQL business eligibility without modifying the two pilot IDs or any data',()=>{
+ const sql=read('supabase/migrations/20261203023410_reto_business_exclude_registration_qa.sql')
+ const third='e9dc8f9e-f5c4-47cd-9f15-50185a4bd743'
+ assert.ok(read('src/lib/test-accounts.ts').includes(third))
+ assert.match(sql,/where owner_id='e9dc8f9e-f5c4-47cd-9f15-50185a4bd743'::uuid/)
+ assert.match(sql,/select p_owner not in \([^)]*e9dc8f9e-f5c4-47cd-9f15-50185a4bd743/)
+ assert.match(sql,/reto_business_test_eligible\('e9dc8f9e-f5c4-47cd-9f15-50185a4bd743'::uuid\)/)
+ assert.doesNotMatch(sql,/create or replace function public\.reto_business_test_eligible|(?:insert into|update|delete from|alter table) public\./i)
+ const queue=read('src/lib/admin-solicitudes-server.ts')
+ assert.match(queue,/from\('solicitudes_socias_farmasi'\)[^;]+?\.not\('usuaria_id', 'in', FILTRO_CUENTAS_PRUEBA\)/)
+ assert.match(read('src/lib/admin-sections.ts'),/href: '\/admin\/reto-catalogo', label: 'Catálogo del Reto'/)
 })

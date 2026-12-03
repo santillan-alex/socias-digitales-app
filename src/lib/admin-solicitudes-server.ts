@@ -48,7 +48,7 @@ export async function leerSolicitudesUnificadas(auth: Admin, filtro: FiltroSolic
     try {
       if (tipo === 'farmasi') {
         const q = auth.supabase.from('solicitudes_socias_farmasi').select('usuaria_id,solicitada_at,perfil:perfiles!inner(nombre,estado,rol)', options)
-          .order('solicitada_at').order('usuaria_id')
+          .not('usuaria_id', 'in', FILTRO_CUENTAS_PRUEBA).order('solicitada_at').order('usuaria_id')
         return normalizar(await (soloContador ? q : q.range(desde, desde + TAMANO_SOLICITUDES - 1)), desde, soloContador, tipo)
       }
       if (tipo === 'reto-diciembre') {

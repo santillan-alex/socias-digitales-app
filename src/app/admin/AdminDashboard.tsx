@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { TIPOS_ACCESO_PANEL, tipoAcceso, estadoFarmasiPanel, contarTiposPanel, filtrarUsuariasPanel, type TipoFiltroAcceso } from '@/lib/admin-usuarias'
 import FarmaciAccessControl from './alumnas/FarmaciAccessControl'
 import AdminWorkflowOverview from './AdminWorkflowOverview'
+import {esCuentaPrueba} from '@/lib/test-accounts'
 import { versionFicha } from '@/lib/admin-profile-update'
 
 interface Alumna {
@@ -98,7 +99,8 @@ function EmailCuenta({ alumna, errorDirectorio }: { alumna: Alumna; errorDirecto
   </div>
 }
 
-export default function AdminDashboard({ alumnas, stats, errorDirectorio = false, rankingGeneral }: Props) {
+export default function AdminDashboard({ alumnas: cuentas, stats, errorDirectorio = false, rankingGeneral }: Props) {
+  const alumnas = cuentas.filter(cuenta => cuenta.rol !== 'admin' && !esCuentaPrueba(cuenta.id))
   const router = useRouter()
   const [busqueda, setBusqueda] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('todas')
@@ -125,7 +127,8 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
     return stats.fechaReferencia - new Date(a.ultimo_acceso).getTime() > 30 * 24 * 60 * 60 * 1000
   }).length
   const perfilesIncompletos = alumnas.filter(a => !a.nombre?.trim() || !a.pais).length
-  const activasPct = stats.totalAlumnas ? Math.round((stats.activas / stats.totalAlumnas) * 100) : 0
+  const totalReal = alumnas.length, activasReal = alumnas.filter(a => a.estado === 'activa').length
+  const activasPct = totalReal ? Math.round((activasReal / totalReal) * 100) : 0
 
   function abrirFicha(alumna: Alumna) {
     if (operacionEnCurso.current) return
@@ -199,8 +202,8 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
 
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              { label: 'Usuarias', value: stats.totalAlumnas, note: `+${stats.nuevasMes} este mes`, tone: 'bg-[#F4CAD8] border-transparent' },
-              { label: 'Alumnas activas', value: stats.activas, note: `${activasPct}% del total`, tone: 'bg-[#EC9BB6] border-transparent' },
+              { label: 'Usuarias', value: totalReal, note: `+${stats.nuevasMes} este mes`, tone: 'bg-[#F4CAD8] border-transparent' },
+              { label: 'Alumnas activas', value: activasReal, note: `${activasPct}% del total`, tone: 'bg-[#EC9BB6] border-transparent' },
               { label: 'Solicitudes de acceso', value: stats.solicitudesTotal, note: stats.solicitudesTotal == null ? 'Sin comprobar' : 'Todas las inscripciones pendientes', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/solicitudes' },
               { label: 'Ventas internas de afiliadas', value: stats.ventasMes, note: 'Este mes · no incluye el Reto ni ventas Whop', tone: 'bg-[#294A38] text-white border-transparent' },
             ].map(kpi => {
@@ -213,9 +216,9 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
           {rankingGeneral}
           <section className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
             <article className="rounded-[24px] border border-[#EC9BB6]/55 bg-[#F4EFEA] p-5 sm:p-6">
-              <div className="flex items-center justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#746a64]">Estado de la comunidad</p><h2 className="mt-1.5 font-serif text-2xl font-semibold">Actividad de alumnas</h2></div><span className="font-impact text-sm font-semibold text-[#294A38]">{stats.totalAlumnas}</span></div>
+              <div className="flex items-center justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#746a64]">Estado de la comunidad</p><h2 className="mt-1.5 font-serif text-2xl font-semibold">Actividad de alumnas</h2></div><span className="font-impact text-sm font-semibold text-[#294A38]">{totalReal}</span></div>
               <div className="mt-6 flex h-5 overflow-hidden rounded-full bg-white"><div className="bg-[#294A38] transition-all" style={{ width: `${activasPct}%` }} /><div className="bg-[#EC9BB6] transition-all" style={{ width: `${100 - activasPct}%` }} /></div>
-              <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#294A38]"/><span className="text-xs font-semibold">Activas</span></div><p className="mt-2 font-impact text-2xl font-semibold">{stats.activas}</p></div><div className="rounded-xl bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#EC9BB6]"/><span className="text-xs font-semibold">Otras</span></div><p className="mt-2 font-impact text-2xl font-semibold">{Math.max(stats.totalAlumnas - stats.activas, 0)}</p></div></div>
+              <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#294A38]"/><span className="text-xs font-semibold">Activas</span></div><p className="mt-2 font-impact text-2xl font-semibold">{activasReal}</p></div><div className="rounded-xl bg-white px-4 py-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[#EC9BB6]"/><span className="text-xs font-semibold">Otras</span></div><p className="mt-2 font-impact text-2xl font-semibold">{Math.max(totalReal - activasReal, 0)}</p></div></div>
             </article>
             <article className="rounded-[24px] bg-[#F4CAD8] p-5 sm:p-6">
               <div className="flex items-start justify-between"><div><h2 className="mt-2 font-serif text-2xl font-semibold">Tareas pendientes</h2></div><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FAF7F3] text-[#294A38]" aria-hidden="true">!</span></div>
@@ -262,7 +265,7 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
             <div role="group" aria-label="Filtrar por tipo de acceso" className="mt-3 flex flex-wrap items-center gap-2">
               <span className="mr-1 text-[11px] font-medium text-[#746a64]">Tipo de acceso</span>
               {[{ id: 'todas' as const, etiqueta: 'Todos', cantidad: baseTipos.length }, ...TIPOS_ACCESO_PANEL.map(tipo => ({ ...tipo, cantidad: cantidadesFiltroTipo[tipo.id] }))].map(tipo => <button key={tipo.id} type="button" aria-pressed={filtroTipo === tipo.id} onClick={() => setFiltroTipo(tipo.id)} className={`min-h-11 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${filtroTipo === tipo.id ? 'border-[#294A38] bg-[#294A38] text-white' : 'border-[#EC9BB6]/55 bg-[#FAF7F3] text-[#655B56] hover:bg-[#F4CAD8]/40'}`}>{tipo.id === 'gratuito' ? 'Plan base gratuito sin Farmasi' : tipo.etiqueta} <span className="ml-1 tabular-nums opacity-75">({tipo.cantidad ?? '—'})</span></button>)}
-              <span role="status" aria-live="polite" className="ml-auto text-xs text-[#746a64]">{alumnasFiltradas.length} de {stats.totalAlumnas} alumnas</span>
+              <span role="status" aria-live="polite" className="ml-auto text-xs text-[#746a64]">{alumnasFiltradas.length} de {totalReal} alumnas</span>
             </div>
 
             <div className="mt-4 space-y-3 md:hidden" aria-label="Alumnas en vista móvil">

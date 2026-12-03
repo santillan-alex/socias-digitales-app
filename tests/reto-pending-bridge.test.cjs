@@ -10,30 +10,36 @@ function learning(options={}){
  const db={from(table){calls.push(table);const q={select(){return q},eq(){return q},in(){return q},limit:async()=>table==='reto_diciembre_clases'?{data:[clase],count:1,error:null}:{data:[{usuaria_id:uid,clase_id:id,completada_at:stamp}],count:1,error:null},maybeSingle:async()=>({data:clase,error:null})};return q},rpc:async(name,args)=>{calls.push([name,args]);return{data:{clase_id:id,completada_at:stamp},error:null}}}
  const gate={leerMiAfiliacionReto:async()=>({estado:state.affiliation??'sin_conectar'}),soyInscriptaRetoDiciembreValida:async()=>state.valid}
  const domain={estadoRetoDiciembre:auth,retoAprendizajeHabilitado:()=>state.learning!==false,claveVideoReto:(value,k)=>value===id&&k===key}
- const base={'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/admin':{createAdminClient:()=>db},'./reto-diciembre-server':domain,'./reto-affiliate-gate-server':gate,'./class-management':{esUuid},'./reto-experience':{retoExperienciaNuevaPara:()=>state.pilot}}
+ // Load the real new gate and sequence checker, not a permissive mock.
+ // Pending welcome and legacy playback must remain unchanged with either flag.
+ const sequence=load('src/lib/reto-class-sequence.ts',{}, {SOCIAS_RETO_LESSON_SEQUENCE_ENABLED:state.sequence?'true':'false'})
+ const sequenceServer=load('src/lib/reto-class-sequence-server.ts',{'server-only':{},'./class-management':{esUuid},'./reto-class-sequence':sequence})
+ const base={'server-only':{},'next/navigation':{unstable_rethrow(){}},'./supabase/admin':{createAdminClient:()=>db},'./reto-diciembre-server':domain,'./reto-affiliate-gate-server':gate,'./class-management':{esUuid},'./reto-experience':{retoExperienciaNuevaPara:()=>state.pilot},'./reto-class-sequence':sequence,'./reto-class-sequence-server':sequenceServer}
  const server=load('src/lib/reto-learning-server.ts',base)
- const video=load('src/app/api/reto-diciembre/[id]/video/route.ts',{'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':domain,'@/lib/supabase/admin':{createAdminClient:()=>db},'@/lib/class-management':{esUuid},'@/lib/r2-upload':{firmarVideoReto:()=>{calls.push('signed');return'https://fixture.invalid/private'},r2Configurado:()=>true},'@/lib/reto-affiliate-gate-server':gate,'@/lib/reto-experience':{retoExperienciaNuevaPara:()=>state.pilot}})
+ const video=load('src/app/api/reto-diciembre/[id]/video/route.ts',{'next/server':{NextResponse:Response},'@/lib/reto-diciembre-server':domain,'@/lib/supabase/admin':{createAdminClient:()=>db},'@/lib/class-management':{esUuid},'@/lib/r2-upload':{firmarVideoReto:()=>{calls.push('signed');return'https://fixture.invalid/private'},r2Configurado:()=>true},'@/lib/reto-affiliate-gate-server':gate,'@/lib/reto-experience':{retoExperienciaNuevaPara:()=>state.pilot},'@/lib/reto-class-sequence':sequence,'@/lib/reto-class-sequence-server':sequenceServer})
  return{calls,state,server,video}
 }
 test('pending valid pilot can watch and complete only the explicitly published welcome',async()=>{
- const video=learning();assert.equal((await video.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,200);assert.ok(video.calls.includes('signed'))
- const progress=learning();assert.equal((await progress.server.registrarProgresoReto(id)).status,200);assert.equal(progress.calls.find(Array.isArray)[0],'registrar_progreso_reto_diciembre_inscripta')
- const reader=learning();assert.deepEqual(await reader.server.leerProgresoReto([id]),{estado:'lista',completadas:[id]})
+ for(const sequence of [false,true]){
+  const video=learning({sequence});assert.equal((await video.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,200);assert.ok(video.calls.includes('signed'))
+  const progress=learning({sequence});assert.equal((await progress.server.registrarProgresoReto(id)).status,200);assert.equal(progress.calls.find(Array.isArray)[0],'registrar_progreso_reto_diciembre_inscripta')
+  const reader=learning({sequence});assert.deepEqual(await reader.server.leerProgresoReto([id]),{estado:'lista',completadas:[id]})
+ }
 })
 test('pending normal lessons, nonpilot, missing own survey, revoked and unpublished welcome stay closed',async()=>{
  for(const config of [{tipo:'clase'},{pilot:false},{valid:false},{status:'revocada'},{status:'admin'},{active:false},{learning:false}]){
-  const v=learning(config),response=await v.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})});assert.notEqual(response.status,200,JSON.stringify(config));assert.ok(!v.calls.includes('signed'))
-  const p=learning(config);assert.notEqual((await p.server.registrarProgresoReto(id)).status,200);assert.ok(!p.calls.some(Array.isArray))
+  const v=learning({...config,sequence:true}),response=await v.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})});assert.notEqual(response.status,200,JSON.stringify(config));assert.ok(!v.calls.includes('signed'))
+  const p=learning({...config,sequence:true});assert.notEqual((await p.server.registrarProgresoReto(id)).status,200);assert.ok(!p.calls.some(Array.isArray))
  }
 })
 test('pending progress reader never returns normal lesson completion and revocation prevents signatures/writes',async()=>{
- assert.equal((await learning({tipo:'clase'}).server.leerProgresoReto([id])).estado,'sin_acceso')
- const v=learning({revoke:true});assert.equal((await v.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,403);assert.ok(!v.calls.includes('signed'))
- const p=learning({revoke:true});assert.equal((await p.server.registrarProgresoReto(id)).status,403);assert.ok(!p.calls.some(Array.isArray))
+ assert.equal((await learning({tipo:'clase',sequence:true}).server.leerProgresoReto([id])).estado,'sin_acceso')
+ const v=learning({revoke:true,sequence:true});assert.equal((await v.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,403);assert.ok(!v.calls.includes('signed'))
+ const p=learning({revoke:true,sequence:true});assert.equal((await p.server.registrarProgresoReto(id)).status,403);assert.ok(!p.calls.some(Array.isArray))
 })
 test('legacy approved welcome playback and normal class affiliation gate remain unchanged',async()=>{
- const legacy=learning({status:'aprobada',pilot:false,tipo:'clase'});assert.equal((await legacy.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,200)
- const normal=learning({status:'aprobada',tipo:'clase',affiliation:'sin_conectar'});assert.equal((await normal.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,403)
+ const legacy=learning({status:'aprobada',pilot:false,tipo:'clase',sequence:true});assert.equal((await legacy.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,200)
+ const normal=learning({status:'aprobada',tipo:'clase',affiliation:'sin_conectar',sequence:true});assert.equal((await normal.video.GET(new Request('https://fixture.invalid'),{params:Promise.resolve({id})})).status,403)
 })
 const rules=load('src/lib/reto-catalogo.ts'),personal=load('src/lib/catalogo-personal.ts',{'./reto-catalogo':rules,'./test-accounts':load('src/lib/test-accounts.ts')})
 function catalog(options={}){

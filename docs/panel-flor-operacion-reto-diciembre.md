@@ -18,7 +18,7 @@ Los enlaces se encuentran en **Panel de Flor → Invitaciones y Farmasi**. Reto 
 
 ## Reto Diciembre: dónde gestionar cada paso
 
-1. **Inscripciones** — https://app.sociasdigitales.com/admin/reto-diciembre#inscripciones. Buscar por nombre o correo, filtrar el estado y ver si la alumna confirmó el correo y la encuesta. Los usuarios de prueba se ocultan de forma predeterminada.
+1. **Inscripciones** — https://app.sociasdigitales.com/admin/reto-diciembre#inscripciones. Buscar por nombre o correo, filtrar el estado y ver si la alumna confirmó el correo y la encuesta. Los usuarios de prueba no forman parte de las métricas ni del listado general; para revisar sus inscripciones, activar «Mostrar cuentas de prueba» en esta misma sección. No se borran datos ni se habilitan permisos comerciales adicionales por esa vista.
 2. **Vinculaciones Whop** — https://app.sociasdigitales.com/admin/whop-single-code. En el recorrido nuevo, la alumna verifica su Whop y autoriza la solicitud; si hace falta afiliación oficial, Flor revisa/autoriza una sola vez en esta pantalla. La alumna comprueba el resultado desde su plataforma; una vez verificada la afiliación, se completa su ingreso. No se aprueba el acceso al Reto por separado. Las cuentas anteriores fuera del recorrido nuevo conservan su procedimiento.
 3. **Clases** — https://app.sociasdigitales.com/admin/reto-diciembre#clases. Crear ficha, cargar video privado y publicar. La bienvenida es independiente del orden de las clases habilitadas; no mezclar contenidos con Farmasi o la formación general.
 4. **Encuesta** — https://app.sociasdigitales.com/admin/reto-diciembre/encuesta. Respuestas y versiones de la edición Reto Diciembre.

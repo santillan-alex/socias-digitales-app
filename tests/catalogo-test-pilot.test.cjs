@@ -52,6 +52,19 @@ test('the second explicit QA can join alongside the original without admitting o
   }
 })
 
+test('registration-only QA stays in analytics exclusion and cannot obtain commercial privileges even if configured', () => {
+  const registrationQA=accounts.CUENTAS_PRUEBA_IDS[2]
+  assert.equal(accounts.CUENTAS_PRUEBA_IDS.length,3)
+  assert.deepEqual(accounts.CUENTAS_PRUEBA_COMERCIALES_IDS,[qa,qaNew])
+  assert.equal(accounts.esCuentaPrueba(registrationQA),true);assert.equal(accounts.esCuentaPruebaComercial(registrationQA),false)
+  const pilot=pilotFor({})
+  assert.equal(pilot.permitePilotoComercialPrueba(registrationQA,{SOCIAS_WHOP_TEST_ACCOUNT_ENABLED:'true',SOCIAS_WHOP_TEST_ACCOUNT_ID:registrationQA}),false)
+  for(const id of [qa,qaNew,registrationQA])assert.equal(pilot.permitePilotoComercialPrueba(id,{...allowed,SOCIAS_WHOP_TEST_ACCOUNT_IDS:[qa,qaNew,registrationQA].join(',')}),false)
+  const profile={id:registrationQA,rol:'alumna',estado:'activa',tipo_usuario:'socia'}
+  assert.equal(rules.elegibleCatalogoPersonal(profile,true,true,{permitirCuentaPrueba:true}),false)
+  const ranking=load('src/lib/ranking-general.ts',{'./results':load('src/lib/results.ts'),'./test-accounts':accounts})
+  assert.deepEqual(ranking.filasRankingGeneral([profile],[{usuaria_id:registrationQA,habilitada:true}],[{usuaria_id:registrationQA,estado:'aprobada'}],[{owner_id:registrationQA,points:'999999'}]),[])
+})
 test('QA eligibility remains separate from access grants, test classification and ranking', () => {
   const profile = { id: qa, rol: 'alumna', estado: 'activa', tipo_usuario: 'socia' }
   assert.equal(rules.elegibleCatalogoPersonal(profile, false, false), false)

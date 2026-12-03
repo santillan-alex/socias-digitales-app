@@ -33,11 +33,12 @@ test('real pending selectors preserve cohort scope, bounded and independent; dup
  assert.deepEqual(r.calls.find(x=>x.table==='perfiles').filters.slice(0,5),[['not','id','in',cuentas.FILTRO_CUENTAS_PRUEBA],['neq','rol','admin'],['eq','tipo_usuario','desafio'],['eq','desafio_socias_estado','pendiente'],['eq','desafio_socias_habilitada',false]])
  assert.ok(r.calls.every(x=>x.options.count==='exact')); assert.ok(r.calls.every(x=>!x.fields.includes('email')))
 })
-test('both explicit QA accounts are excluded from the Reto request roster and exact head count',async()=>{
- const fixtures=[...cuentas.CUENTAS_PRUEBA_IDS.map(usuaria_id=>({usuaria_id,solicitada_at:fecha,perfil:{nombre:'QA'}})),...rows.reto_diciembre_membresias]
- const r=reader({rows:{reto_diciembre_membresias:fixtures}}),g=await r.read('reto-diciembre')
+test('all explicit QA accounts are excluded from Reto, Farmasi and Desafío exact head counts',async()=>{
+ const qa=cuentas.CUENTAS_PRUEBA_IDS.map(usuaria_id=>({usuaria_id,solicitada_at:fecha,perfil:{nombre:'QA'}}))
+ const fixtures=[...qa,...rows.reto_diciembre_membresias]
+ const r=reader({rows:{reto_diciembre_membresias:fixtures,solicitudes_socias_farmasi:[...qa,...rows.solicitudes_socias_farmasi],perfiles:[...cuentas.CUENTAS_PRUEBA_IDS.map(id=>({id,created_at:fecha,nombre:'QA'})),...rows.perfiles]}}),g=await r.read('reto-diciembre')
  assert.equal(g['reto-diciembre'].total,1);assert.deepEqual(g['reto-diciembre'].filas.map(row=>row.id),[id(1)])
- const heads=await r.read('todas',1,true);assert.equal(heads['reto-diciembre'].total,1)
+ const heads=await r.read('todas',1,true);assert.equal(heads['reto-diciembre'].total,1);assert.equal(heads.farmasi.total,1);assert.equal(heads.desafio.total,1);assert.equal(reglas.totalSolicitudes(heads),3)
  assert.ok(r.calls.filter(c=>c.table==='reto_diciembre_membresias').every(c=>c.filters.some(f=>f[0]==='not'&&f[1]==='usuaria_id'&&f[3]===cuentas.FILTRO_CUENTAS_PRUEBA)))
 })
 test('failed or unchecked count is unknown; Reto disabled is omitted from total and never queried',async()=>{

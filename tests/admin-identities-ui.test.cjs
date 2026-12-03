@@ -10,7 +10,7 @@ const base = { id, nombre: 'Prueba local', rol: 'alumna', tipo_usuario: 'gratuit
 function ui({ alumnas = [base], errorDirectorio = false, solicitudesFarmasiPendientes = 0 } = {}) {
   const cells = []; let cursor = 0
   const hooks = { useState: initial => { const i = cursor++; if (!(i in cells)) cells[i] = initial; return [cells[i], value => { cells[i] = typeof value === 'function' ? value(cells[i]) : value }] }, useRef: initial => { const i = cursor++; if (!(i in cells)) cells[i] = { current: initial }; return cells[i] } }
-  const Dashboard = load('src/app/admin/AdminDashboard.tsx', { react: hooks, './AdminWorkflowOverview': { default: () => null }, './alumnas/FarmaciAccessControl': { default: ({ esSolicitud }) => require('react').createElement('div', null, esSolicitud ? 'Aceptar solicitud Farmasi' : 'Gestionar Farmasi') }, 'next/navigation': { useRouter: () => ({ refresh() {} }) }, '@/lib/supabase/client': { createClient: () => ({}) }, '@/lib/admin-profile-update': profileLogic, '@/lib/admin-usuarias': filters, '@/components/NavigationIcon': { default: () => null }, '@/components/AdminSectionMenu': { default: () => null }, '@/lib/admin-sections': { ADMIN_SECTIONS: [] } }).default
+  const Dashboard = load('src/app/admin/AdminDashboard.tsx', { react: hooks, '@/lib/test-accounts': accounts, './AdminWorkflowOverview': { default: () => null }, './alumnas/FarmaciAccessControl': { default: ({ esSolicitud }) => require('react').createElement('div', null, esSolicitud ? 'Aceptar solicitud Farmasi' : 'Gestionar Farmasi') }, 'next/navigation': { useRouter: () => ({ refresh() {} }) }, '@/lib/supabase/client': { createClient: () => ({}) }, '@/lib/admin-profile-update': profileLogic, '@/lib/admin-usuarias': filters, '@/components/NavigationIcon': { default: () => null }, '@/components/AdminSectionMenu': { default: () => null }, '@/lib/admin-sections': { ADMIN_SECTIONS: [] } }).default
   const render = () => { cursor = 0; return Dashboard({ alumnas, errorDirectorio, stats: { totalAlumnas: alumnas.length, activas: alumnas.length, solicitudesDesafioPendientes: 0, solicitudesFarmasiPendientes, solicitudesRetoPendientes: 0, solicitudesRetoHabilitada: true, solicitudesTotal: solicitudesFarmasiPendientes, fechaReferencia: Date.now() } }) }
   function find(tree, predicate) { if (!tree || typeof tree !== 'object') return null; if (predicate(tree)) return tree; for (const child of [tree.props?.children].flat(Infinity)) { const r = find(child, predicate); if (r) return r } return null }
   const button = text => find(render(), n => n.type === 'button' && n.props.children === text)
@@ -91,4 +91,12 @@ test('dashboard Farmasi habilitada mantiene sus otros planes, advertencia explí
   assert.match(mixta, />Socias Farmasi</); assert.match(mixta, />Socia</)
   const desconocida = ui({ alumnas: [{ ...base, socias_farmasi_pendiente: null }], solicitudesFarmasiPendientes: null }).html()
   assert.match(desconocida, /Farmasi sin comprobar/); assert.match(desconocida, /Plan base gratuito sin Farmasi <span[^>]*>\(—\)<\/span>/); assert.doesNotMatch(desconocida, />Gratuito</)
+})
+
+test('quick dashboard defends its visible list and profile totals from all known test IDs; same real names are preserved',()=>{
+ const real={...base,nombre:'Mismo nombre'}
+ const qa=accounts.CUENTAS_PRUEBA_IDS.map((id,i)=>({...base,id,nombre:'Mismo nombre',email:'qa'+i+'@example.test'}))
+ const h=ui({alumnas:[real,...qa,{...base,id:'admin',rol:'admin',nombre:'No alumna'}]}).html()
+ assert.match(h,/1 de 1 alumnas/)
+ assert.match(h,/Mismo nombre/);assert.doesNotMatch(h,/qa[0-9]@example.test|No alumna/)
 })

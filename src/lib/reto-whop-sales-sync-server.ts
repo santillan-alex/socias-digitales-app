@@ -2,7 +2,7 @@ import 'server-only'
 import {createHash} from 'node:crypto'
 import {createAdminClient,isAdminSupabaseConfigured} from './supabase/admin'
 import {permitePilotoComercialPrueba} from './catalogo-test-pilot'
-import {CUENTAS_PRUEBA_IDS} from './test-accounts'
+import {CUENTAS_PRUEBA_COMERCIALES_IDS} from './test-accounts'
 import {encuestaRetoHabilitada} from './reto-encuesta-access'
 import {retoExperienciaNuevaPara} from './reto-experience'
 import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
@@ -46,7 +46,7 @@ function habilitado(m:Mode){
  &&e.SOCIAS_RETO_BUSINESS_ENABLED==='true'&&e.SOCIAS_RETO_BUSINESS_SCHEMA_READY==='true'&&e.SOCIAS_WHOP_SINGLE_CODE_PROVIDER_READ_ENABLED==='true'
  &&e.SOCIAS_WHOP_OAUTH_ENABLED==='true'&&id(e.WHOP_OAUTH_CLIENT_ID,'app')&&encuestaRetoHabilitada()&&isAdminSupabaseConfigured()
  &&(m==='live'?e.SOCIAS_RETO_DECEMBER_GENERAL_ROLLOUT_ENABLED==='true'&&e.SOCIAS_RETO_REVOLUTION_ENABLED==='true':
- !!pilotPaymentIds()&&CUENTAS_PRUEBA_IDS.every(owner=>permitePilotoComercialPrueba(owner)&&retoExperienciaNuevaPara(owner)))
+ !!pilotPaymentIds()&&CUENTAS_PRUEBA_COMERCIALES_IDS.every(owner=>permitePilotoComercialPrueba(owner)&&retoExperienciaNuevaPara(owner)))
 }
 function validCounts(raw:unknown):raw is SyncCounts{
  return obj(raw)&&Object.keys(raw).sort().join(',')==='alreadyImported,dryRun,imported,manualCollision,mode,reviewRequired,seen,skipped,status,wouldImport'

@@ -250,10 +250,10 @@ test('Reto-only resolves protected membership before opening any legacy catalogu
   assert.equal(view.calls.catalogo, 0);
   assert.equal(view.calls.progreso, 0);
 });
-test('Farmasi direct classroom receives private compact ranking shortcut; ordinary library unaffected',async()=>{
+test('Farmasi direct classroom remains focused on its own classes, without an embedded ranking; ordinary library unaffected',async()=>{
  const authorized=servidor({profile:{...perfil,tipo_usuario:'gratuito',socias_farmaci_habilitada:true}})
  const farmasi=await authorized.page({searchParams:Promise.resolve({espacio:'farmasi'})})
- assert.equal(farmasi.props.rankingGeneral.props.compacto,true)
+ assert.equal(farmasi.props.rankingGeneral,undefined)
  const ordinary=await authorized.page({searchParams:Promise.resolve({})})
  assert.equal(ordinary.props.rankingGeneral,undefined)
 })

@@ -3,19 +3,23 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
 function load(file, deps = {}) { const mod = { exports: {} }; new Function('require', 'module', 'exports', ts.transpileModule(read(file), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(name => name in deps ? deps[name] : require(name), mod, mod.exports); return mod.exports }
 const Recovery = load('src/app/admin/AdminRecovery.tsx').default
-const solicitudRules = load('src/lib/admin-solicitudes.ts')
+const solicitudRules = load('src/lib/admin-solicitudes.ts'), accounts=load('src/lib/test-accounts.ts')
 function Dashboard() { return null }
-function fixture({ user = { id: 'actor' }, role = 'admin', roleError = null, roleThrows = false, failure = null, throws = false, nullData = false, empty = false, farmasiPendiente = false, farmasiError = false, retoPendientes = 0, retoError = false } = {}) {
-  const calls = [], requestCalls = []
+function fixture({ user = { id: 'actor' }, role = 'admin', roleError = null, roleThrows = false, failure = null, throws = false, nullData = false, empty = false, farmasiPendiente = false, farmasiError = false, retoPendientes = 0, retoError = false, includeQA = false } = {}) {
+  const calls = [], requestCalls = [], filters=[]
   const supabase = { auth: { getUser: async () => ({ data: { user } }) }, from: table => {
     let monthly = false
-    const q = { select: () => q, eq: () => q, not: () => q, order: () => q, or: () => q, gte: () => { monthly = true; return q },
+    const q = { select: () => q, eq: () => q, not: (...args) => {filters.push([table,'not',...args]);return q}, order: () => q, or: (...args) => {filters.push([table,'or',...args]);return q}, gte: () => { monthly = true; return q },
       single: async () => { if (roleThrows) throw new TypeError('network'); return { data: { rol: role }, error: roleError } },
       then: (resolve, reject) => {
         const key = table === 'pagos' ? monthly ? 'pagosMes' : 'pagosHistoricos' : table
         calls.push(key)
         if (throws && failure === key) return Promise.reject(new TypeError('network')).then(resolve, reject)
-        const data = empty ? [] : table === 'perfiles' ? [{ id: 'alumna', rol: 'alumna', nombre: 'Alumna ficticia local', estado: 'activa', tipo_usuario: 'gratuito', socias_farmaci_habilitada: false, created_at: '2026-10-01' }] : table === 'pagos' ? [{ monto: 20 }] : [{ comision: 5 }]
+        let data = empty ? [] : table === 'perfiles' ? [{ id: 'alumna', rol: 'alumna', nombre: 'Alumna ficticia local', estado: 'activa', tipo_usuario: 'gratuito', socias_farmaci_habilitada: false, created_at: '2026-10-01' }] : table === 'pagos' ? [{ monto: 20 }] : [{ comision: 5 }]
+        if(includeQA&&!empty){
+          const qa=accounts.CUENTAS_PRUEBA_IDS.map(id=>table==='perfiles'?{...data[0],id,nombre:'Registro QA',estado:'activa'}:table==='pagos'?{alumna_id:id,monto:10000}:{afiliada_id:id,comision:10000})
+          data=[...data,...qa]
+        }
         return Promise.resolve({ data: failure === key && nullData ? null : data, error: failure === key && !nullData ? { code: 'fixture_error' } : null }).then(resolve, reject)
       },
     }; return q
@@ -28,8 +32,8 @@ function fixture({ user = { id: 'actor' }, role = 'admin', roleError = null, rol
       assert.deepEqual([filtro, pagina, soloContadores], ['todas', 1, true])
       const group = (count, error=false) => ({ estado:error?'error':'lista', total:error?null:count, filas:[] })
       return { farmasi: group(farmasiPendiente?1:0, farmasiError), 'reto-diciembre':group(retoPendientes,retoError), desafio:group(0) }
-    } }, '@/lib/supabase/server': { createClient: async () => supabase }, '@/lib/supabase/admin': { createAdminClient: () => ({}), isAdminSupabaseConfigured: () => true }, '@/lib/admin-team': { identidadesDeCuentas: async () => new Map() }, '@/lib/admin-student-directory-server': { leerSolicitudesFarmasi: async (_auth, ids) => farmasiError ? null : new Set(farmasiPendiente ? ids : []) }, 'next/navigation': { redirect: location => { throw new Error('redirect:' + location) } }, '@/components/RankingGeneral': { RankingGeneralFlor: () => null }, './AdminDashboard': { default: Dashboard }, './AdminRecovery': { default: Recovery }, '@/lib/test-accounts': { FILTRO_CUENTAS_PRUEBA: '(test)', esCuentaPrueba: () => false } }).default
-  return { Page, calls, requestCalls }
+    } }, '@/lib/supabase/server': { createClient: async () => supabase }, '@/lib/supabase/admin': { createAdminClient: () => ({}), isAdminSupabaseConfigured: () => true }, '@/lib/admin-team': { identidadesDeCuentas: async () => new Map() }, '@/lib/admin-student-directory-server': { leerSolicitudesFarmasi: async (_auth, ids) => farmasiError ? null : new Set(farmasiPendiente ? ids : []) }, 'next/navigation': { redirect: location => { throw new Error('redirect:' + location) } }, '@/components/RankingGeneral': { RankingGeneralFlor: () => null }, './AdminDashboard': { default: Dashboard }, './AdminRecovery': { default: Recovery }, '@/lib/test-accounts': accounts }).default
+  return { Page, calls, requestCalls, filters }
 }
 test('un error de alumnas o cifras nunca aparece como vacío o cero; usa recuperación explícita', async () => {
   for (const failure of ['perfiles', 'pagosMes', 'pagosHistoricos', 'ventas_afiliadas']) {
@@ -71,4 +75,14 @@ test('panel raíz vincula solicitudes Farmasi al listado autorizado y no confund
   assert.equal(falloReto.props.stats.solicitudesRetoPendientes, null)
   assert.equal(falloReto.props.stats.solicitudesTotal, null)
   assert.equal(falloReto.props.stats.solicitudesFarmasiPendientes, 0)
+})
+
+test('dashboard real profile, payment and affiliate counts exclude all three exact known QA IDs without name guesses',async()=>{
+ const f=fixture({includeQA:true,retoPendientes:2,farmasiPendiente:true}),out=await f.Page()
+ assert.equal(out.type,Dashboard);assert.deepEqual(out.props.alumnas.map(x=>x.id),['alumna'])
+ assert.equal(out.props.stats.totalAlumnas,1);assert.equal(out.props.stats.activas,1);assert.equal(out.props.stats.mrr,20);assert.equal(out.props.stats.facturacionHistorica,20)
+ assert.equal(out.props.stats.ventasMes,1);assert.equal(out.props.stats.comisionesMes,5)
+ assert.equal(out.props.stats.solicitudesRetoPendientes,2);assert.equal(out.props.stats.solicitudesFarmasiPendientes,1);assert.equal(out.props.stats.solicitudesTotal,3)
+ assert.ok(f.filters.some(x=>x[0]==='perfiles'&&x[1]==='not'&&x[4]===accounts.FILTRO_CUENTAS_PRUEBA))
+ assert.ok(f.filters.some(x=>x[0]==='pagos'&&x[1]==='or'&&x[2].includes(accounts.CUENTAS_PRUEBA_IDS[2])))
 })
