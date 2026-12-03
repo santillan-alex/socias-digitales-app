@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
-const id='4541eef5-eb04-42b6-b95a-b2e77501e98c',other='00000000-0000-4000-8000-000000000002'
+const id='f92cf1e6-9c1e-4f8e-a8f4-a3f1161a5726',other='00000000-0000-4000-8000-000000000002'
 function fixture(opts={}){
  let profileReads=0
  const user={id,email:'training@example.invalid',email_confirmed_at:'confirmed',is_anonymous:false,...opts.user}

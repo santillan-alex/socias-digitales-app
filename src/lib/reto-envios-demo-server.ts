@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 
 // Temporary, exact training-account entitlement. Not a commercial permission,
 // and deliberately never resolved from client-provided IDs or account names.
-const FLOR_DEMO_OWNER = '4541eef5-eb04-42b6-b95a-b2e77501e98c'
+const FLOR_DEMO_OWNER = 'f92cf1e6-9c1e-4f8e-a8f4-a3f1161a5726'
 
 export function esCuentaDemoEnviosFlor(id: unknown): boolean { return id === FLOR_DEMO_OWNER }
 
