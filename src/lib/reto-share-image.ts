@@ -1,13 +1,13 @@
 import {STORY_HEIGHT,STORY_WIDTH,type StoryVisible} from './reto-share-story'
 export type FotoHistoriaReto={source:CanvasImageSource;width:number;height:number}
-export type FuentesHistoriaReto={sans:string;editorial:string}
+export type FuentesHistoriaReto={sans:string;editorial:string;impact?:string}
 const c={paper:'#F4EFEA',cream:'#FFFDFA',ink:'#211C19',wine:'#701F32',green:'#294A38',pink:'#F4CAD8',rose:'#EC9BB6',line:'#E7DDD5',muted:'#746A64',sand:'#F0E4D4'}
 const colors=['#701F32','#294A38','#C46A88','#B88A65']
 
 /** Draws the public-safe (already privacy-filtered) data only. The source photo
  * is a locally decoded file, never a URL. Output is a true 9:16 story. */
 export function dibujarHistoriaReto(ctx:CanvasRenderingContext2D,visible:StoryVisible,fonts:FuentesHistoriaReto,photo?:FotoHistoriaReto|null){
- const {sans,editorial}=fonts
+ const {sans,editorial}=fonts,impact=fonts.impact||sans
  const text=(value:string,x:number,y:number,size:number,color=c.ink,weight=500,width=936,family=sans,align:CanvasTextAlign='left')=>{
   ctx.font=`${weight} ${size}px ${family}`;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='alphabetic'
   while(ctx.measureText(value).width>width&&size>14){size-=2;ctx.font=`${weight} ${size}px ${family}`}
@@ -53,14 +53,14 @@ export function dibujarHistoriaReto(ctx:CanvasRenderingContext2D,visible:StoryVi
   // Primary fact: actual revenue or an amount-free approved-sale total.
   rect(70,491,940,250,34,c.wine)
   text(visible.principal.label,108,550,26,c.pink,700,864)
-  text(visible.principal.valor,108,659,88,c.cream,700,864)
+  text(visible.principal.valor,108,659,88,c.cream,700,864,impact)
   text('RESULTADOS VERIFICADOS',108,707,20,c.pink,600,864)
   const metrics=visible.secundarios.slice(0,3),gap=14,w=(940-gap*(metrics.length-1))/Math.max(1,metrics.length)
   metrics.forEach((metric,i)=>{
    const x=70+i*(w+gap),y=761,palette=[c.pink,c.cream,c.sand]
    rect(x,y,w,154,26,palette[i],i===1?c.line:undefined)
    text(metric.label,x+22,y+42,22,c.green,700,w-44)
-   text(metric.valor,x+22,y+104,metrics.length===3?47:58,c.ink,700,w-44)
+   text(metric.valor,x+22,y+104,metrics.length===3?47:58,c.ink,700,w-44,impact)
   })
   // Platform mix with exact verified proportions, without decorative fake bars.
   text('Dónde vendí',74,984,52,c.ink,500,930,editorial)
@@ -75,7 +75,7 @@ export function dibujarHistoriaReto(ctx:CanvasRenderingContext2D,visible:StoryVi
     const y=1094+i*65
     dot(105,y-8,6,colors[i])
     text(source.label,125,y,25,c.ink,600,480)
-    text(source.valor,975,y,26,c.ink,700,350,sans,'right')
+    text(source.valor,975,y,26,c.ink,700,350,impact,'right')
     rect(105,y+17,870,12,6,c.line)
     const bar=Math.max(0,Math.min(1,source.peso))*870
     rect(105,y+17,bar,12,6,colors[i])

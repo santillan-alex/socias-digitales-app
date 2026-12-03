@@ -50,8 +50,10 @@ export default function RetoRedes(){
     element.width=STORY_WIDTH;element.height=STORY_HEIGHT
     const context=element.getContext('2d')
     if(!context)throw Error()
-    const root=getComputedStyle(document.documentElement),sans=root.getPropertyValue('--font-dm-sans').trim()||'Arial, sans-serif',editorial=root.getPropertyValue('--font-playfair').trim()||'Georgia, serif'
-    dibujarHistoriaReto(context,visible!,{sans,editorial},photo?.local)
+    const root=getComputedStyle(document.documentElement),sans=root.getPropertyValue('--font-dm-sans').trim()||'Arial, sans-serif',editorial=root.getPropertyValue('--font-playfair').trim()||'Georgia, serif',impact=root.getPropertyValue('--font-poppins').trim()||sans
+    if(document.fonts&&impact!==sans)await document.fonts.load(`700 32px ${impact}`)
+    if(canceled)return
+    dibujarHistoriaReto(context,visible!,{sans,editorial,impact},photo?.local)
     element.toBlob(blob=>{
      if(canceled)return
      if(!blob||blob.type!=='image/png'||blob.size<=0||blob.size>16*1024*1024){setRenderError('No pudimos generar la historia. Probá desde otro navegador.');return}

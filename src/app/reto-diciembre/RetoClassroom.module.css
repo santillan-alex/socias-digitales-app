@@ -24,7 +24,7 @@
 .sectionNav a{display:inline-flex;align-items:center;min-height:48px;color:var(--reto-muted);font-size:12px}
 .sectionNav a:first-child{font-weight:600;color:var(--reto-wine)}
 .welcome{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:28px;padding:40px 0;scroll-margin-top:28px}
-.step{display:flex;align-items:center;gap:12px;font-size:28px;font-family:var(--font-playfair),Georgia,serif;color:var(--reto-wine)}
+.step{display:flex;align-items:center;gap:12px;font-size:28px;font-family:var(--font-poppins),Arial,sans-serif;font-weight:700;font-variant-numeric:tabular-nums;color:var(--reto-wine)}
 .step span{font-family:var(--font-dm-sans),Arial,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:.16em;font-weight:600}
 .dashboard .welcome h2{margin-top:16px;font-family:var(--font-playfair),Georgia,serif;font-size:clamp(30px,3.5vw,42px);line-height:1.12;font-weight:500;letter-spacing:-.035em}
 .welcome h2 em{display:block;font-weight:500;color:var(--reto-wine)}
@@ -45,7 +45,7 @@
 .videoUnavailable span{max-width:230px;color:#e4e9e2;font-size:12px;line-height:1.8}
 .affiliation{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:26px;border-radius:22px;background:var(--reto-wine);color:#fffdfa}
 .affiliationIntro{display:flex;align-items:flex-start;gap:18px;min-width:0}
-.stepCircle{display:grid;place-items:center;flex-shrink:0;width:48px;height:48px;border:1px solid #a36370;border-radius:50%;font-size:14px}
+.stepCircle{display:grid;place-items:center;flex-shrink:0;width:48px;height:48px;border:1px solid #a36370;border-radius:50%;font-family:var(--font-poppins),Arial,sans-serif;font-weight:700;font-size:14px}
 .affiliation .eyebrow{color:var(--reto-pink)}
 .dashboard .affiliation h2{margin-top:6px;font-size:clamp(20px,2.5vw,26px);line-height:1.25;color:#fffdfa;letter-spacing:-.025em}
 .affiliationIntro>div>p:last-child{max-width:540px;margin-top:9px;color:#f2dee3;font-size:12px;line-height:1.7}
@@ -63,7 +63,7 @@
 .lessonGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:24px}
 .lesson{display:flex;min-width:0;flex-direction:column;border:1px solid var(--reto-line);border-radius:20px;padding:22px;background:#fffdfa}
 .lessonTop{display:flex;align-items:center;justify-content:space-between;min-height:100px;margin-bottom:20px;border-bottom:1px solid var(--reto-line);padding-bottom:18px;color:var(--reto-wine)}
-.lessonNumber{font-family:var(--font-playfair),Georgia,serif;font-size:66px;line-height:1;font-style:italic;letter-spacing:-.08em}
+.lessonNumber{font-family:var(--font-poppins),Arial,sans-serif;font-weight:700;font-size:66px;line-height:1;font-style:normal;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 .lessonTop>svg{width:34px;height:34px}
 .lessonLabel{font-size:10px;line-height:1.6;text-transform:uppercase;letter-spacing:.08em;color:var(--reto-wine)}
 .dashboard .lesson h3{margin-top:10px;font-size:18px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
@@ -83,7 +83,7 @@
 .commissionTotal{background:var(--reto-pink);color:var(--reto-green)}
 .pointsTotal{background:#e8dbc4;color:var(--reto-green)}
 .metricLabel{font-size:10px;text-transform:uppercase;font-weight:600;letter-spacing:.14em}
-.businessOverview p{margin-top:20px;font-family:var(--font-playfair),Georgia,serif;font-size:clamp(30px,3.4vw,46px);line-height:1.1;letter-spacing:-.04em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.businessOverview p{margin-top:20px;font-family:var(--font-poppins),Arial,sans-serif;font-weight:700;font-size:clamp(30px,3.4vw,46px);line-height:1.1;letter-spacing:-.04em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .businessOverview small{font-family:var(--font-dm-sans),Arial,sans-serif;font-size:11px;font-weight:500;letter-spacing:0;white-space:nowrap}
 .businessOverview p+span{display:block;max-width:220px;margin-top:10px;font-size:11px;line-height:1.7}
 .salesTotal>svg{position:absolute;top:23px;right:22px;width:22px;height:22px;color:var(--reto-pink)}
@@ -100,7 +100,7 @@
 .goal{min-width:0;padding:24px;border:1px solid #d9c3ca;border-radius:20px;background:#fbf1f4}
 .goal:nth-child(2){background:#fffdfa;border-color:var(--reto-line)}
 .goalTop{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--reto-wine);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.12em}
-.goalNumber{margin-top:24px!important;color:var(--reto-wine);font-family:var(--font-playfair),Georgia,serif;font-size:52px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
+.goalNumber{margin-top:24px!important;color:var(--reto-wine);font-family:var(--font-poppins),Arial,sans-serif;font-weight:700;font-size:52px;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.05em}
 .goalNumber>span{font-family:var(--font-dm-sans),Arial,sans-serif;font-size:12px;letter-spacing:0}
 .dashboard .goal h4{margin-top:14px;font-size:14px;line-height:1.7;font-weight:600}
 .goalEquivalent{margin-top:4px!important;font-size:11px;line-height:1.7;color:var(--reto-muted)}
@@ -154,7 +154,7 @@
 .journeySteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0;margin:0;list-style:none}
 .journeySteps li{min-width:0}
 .journeyStep{display:flex;min-height:90px;align-items:center;gap:11px;padding:14px 12px;border-radius:14px;border:1px solid #e7ddd5;color:var(--reto-muted);background:#f6f2ee;text-decoration:none}
-.journeyNumber{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:#fffdfa;border:1px solid #ded6cf;color:var(--reto-muted);font-size:11px;font-weight:700}
+.journeyNumber{display:grid;place-items:center;flex-shrink:0;width:34px;height:34px;border-radius:50%;background:#fffdfa;border:1px solid #ded6cf;color:var(--reto-muted);font-family:var(--font-poppins),Arial,sans-serif;font-size:11px;font-weight:700}
 .journeyNumber svg{width:16px;height:16px}
 .journeyStep strong{display:block;color:var(--reto-ink);font-size:13px;line-height:1.25}
 .journeyStep small{display:block;font-size:10px;line-height:1.5;margin-top:4px}
