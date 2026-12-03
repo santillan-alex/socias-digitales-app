@@ -8,8 +8,8 @@ import {permitePilotoComercialPrueba} from './catalogo-test-pilot'
 import {idReto,versionReto} from './reto-catalogo'
 import {retoExperienciaNuevaPara} from './reto-experience'
 import {normalizarPruebaUsd} from './ranking-usd-server' // image validation only, no legacy financial data
-import {hashReferenciaNegocioReto} from './reto-business-server'
-import {clavePruebaNegocioReto,monedaReto,resumirNegocioReto,RETO_BUSINESS_MAX_MINOR,RETO_BUSINESS_MAX_PROOF,NOMBRES_PLATAFORMA_RETO,type VentaReto,type NegocioReto} from './reto-business'
+import {hashReferenciaNegocioReto,comprobarLecturaFinancieraWhopReto} from './reto-business-server'
+import {clavePruebaNegocioReto,monedaReto,resumirNegocioReto,RETO_BUSINESS_MAX_MINOR,RETO_BUSINESS_MAX_PROOF,NOMBRES_PLATAFORMA_RETO,RETO_MOTIVOS_REVISION_PROVEEDOR,type RetoMotivoRevisionProveedor,type VentaReto,type NegocioReto} from './reto-business'
 
 const bucket='resultados',table='reto_business_sales'
 const fields='id,owner_id,origin,is_test,provider,reference_digest,sale_date,gross_currency,claimed_gross_minor,commission_currency,claimed_commission_minor,receipt_digest,proof_key,state,revision,submitted_at'
@@ -40,17 +40,17 @@ export async function leerVentaReto(auth:AuthVentasReto,id:string){
  return r.data as Record<string,unknown>|null
 }
 const minor=(x:unknown,zero=false)=>{const n=Number(x);return (typeof x==='number'||typeof x==='string'&&/^\d{1,12}$/.test(x))&&Number.isSafeInteger(n)&&n>=(zero?0:1)&&n<=RETO_BUSINESS_MAX_MINOR?n:null}
-function dto(row:Record<string,unknown>,credit:Record<string,unknown>|undefined,nombre?:string):VentaReto{
+function dto(row:Record<string,unknown>,credit:Record<string,unknown>|undefined,nombre?:string,review?:RetoMotivoRevisionProveedor):VentaReto{
  const gross=minor(row.claimed_gross_minor),commission=row.claimed_commission_minor===null?null:minor(row.claimed_commission_minor,true)
  if(!idReto(row.id)||!idReto(row.owner_id)||!['manual','whop'].includes(String(row.origin))||typeof row.is_test!=='boolean'||row.is_test!==esCuentaPrueba(row.owner_id)||!Object.hasOwn(NOMBRES_PLATAFORMA_RETO,String(row.provider))||!monedaReto(row.gross_currency)||gross===null||!versionReto(row.revision)||!['pending','approved','rejected','reversed'].includes(String(row.state))||typeof row.sale_date!=='string'||!/^2026-12-\d{2}$/.test(row.sale_date)||typeof row.submitted_at!=='string'||!Number.isFinite(Date.parse(row.submitted_at))||(row.commission_currency===null)!==(row.claimed_commission_minor===null)||row.commission_currency!==null&&(!monedaReto(row.commission_currency)||commission===null))throw Error('Invalid sale')
  let verifiedGross:number|null=null,verifiedCommission:number|null=null,verifiedCurrency:VentaReto['verifiedCommissionCurrency']=null
- if(row.state==='approved'||row.state==='reversed'){
+ if(!review&&(row.state==='approved'||row.state==='reversed')){
   if(!credit||credit.sale_id!==row.id||credit.owner_id!==row.owner_id||credit.kind!=='credit'||typeof credit.commission_known!=='boolean')throw Error('Missing credit')
   verifiedGross=minor(row.gross_currency==='ARS'?credit.gross_ars_minor:credit.gross_usd_minor)
   if(verifiedGross===null)throw Error('Invalid credit')
   if(credit.commission_known){if(!monedaReto(credit.commission_currency))throw Error('Invalid commission currency');verifiedCurrency=credit.commission_currency;verifiedCommission=minor(verifiedCurrency==='ARS'?credit.commission_ars_minor:credit.commission_usd_minor,true);if(verifiedCommission===null)throw Error('Invalid commission')}
  }
- return {id:row.id,provider:row.provider as VentaReto['provider'],origin:row.origin as VentaReto['origin'],saleDate:row.sale_date,currency:row.gross_currency,grossMinor:gross,commissionCurrency:row.commission_currency as VentaReto['commissionCurrency'],commissionMinor:commission,state:row.state as VentaReto['state'],revision:row.revision,isTest:row.is_test,submittedAt:row.submitted_at,verifiedGrossMinor:verifiedGross,verifiedCommissionCurrency:verifiedCurrency,verifiedCommissionMinor:verifiedCommission,...(nombre?{nombre}: {})}
+ return {id:row.id,provider:row.provider as VentaReto['provider'],origin:row.origin as VentaReto['origin'],saleDate:row.sale_date,currency:row.gross_currency,grossMinor:gross,commissionCurrency:row.commission_currency as VentaReto['commissionCurrency'],commissionMinor:commission,state:row.state as VentaReto['state'],revision:row.revision,isTest:row.is_test,submittedAt:row.submitted_at,verifiedGrossMinor:verifiedGross,verifiedCommissionCurrency:verifiedCurrency,verifiedCommissionMinor:verifiedCommission,...(nombre?{nombre}: {}),...(review?{providerReview:true as const,...(nombre?{providerReviewReason:review}:{})}:{})}
 }
 export async function proyectarVentasReto(auth:AuthVentasReto,rows:Record<string,unknown>[]):Promise<VentaReto[]>{
  const ids=rows.map(r=>r.id)
@@ -62,7 +62,24 @@ export async function proyectarVentasReto(auth:AuthVentasReto,rows:Record<string
   for(const row of r.data){if(!part.includes(row.sale_id)||credits.has(row.sale_id))throw Error('Invalid ledger');credits.set(row.sale_id,row)}
  }
  if(auth.admin){const owners=[...new Set(rows.map(r=>String(r.owner_id)))];for(let i=0;i<owners.length;i+=100){const part=owners.slice(i,i+100),r=await auth.db.from('perfiles').select('id,nombre').in('id',part);if(r.error||!Array.isArray(r.data)||r.data.length!==part.length)throw Error('Incomplete accounts');for(const p of r.data){if(!part.includes(p.id)||names.has(p.id))throw Error('Invalid account');names.set(p.id,typeof p.nombre==='string'&&p.nombre.trim()?p.nombre.trim().slice(0,120):'Alumna')}}}
- return rows.map(row=>dto(row,credits.get(String(row.id)),auth.admin?names.get(String(row.owner_id)):undefined))
+ const reviews=new Map<string,RetoMotivoRevisionProveedor|'clear'>()
+ // Exact private RPC only for provider-origin sale IDs already authorized by
+ // the existing own/admin history. Unknown schema or incomplete read fails.
+ const whopIds=rows.filter(row=>row.origin==='whop').map(row=>String(row.id))
+ for(let i=0;i<whopIds.length;i+=100){
+  const part=whopIds.slice(i,i+100),r=await auth.db.rpc('reto_whop_sales_review_flags',{p_sale_ids:part,p_owner:auth.admin?null:auth.user.id})
+  if(r.error||!Array.isArray(r.data)||r.data.length!==part.length)throw Error('Incomplete provider review')
+  for(const x of r.data){
+   if(!part.includes(x?.sale_id)||reviews.has(x.sale_id)||!(x.reason==='clear'||(RETO_MOTIVOS_REVISION_PROVEEDOR as readonly unknown[]).includes(x.reason)))throw Error('Invalid provider review')
+   reviews.set(x.sale_id,x.reason)
+  }
+ }
+
+ return rows.map(row=>{
+  const status=reviews.get(String(row.id))
+  if(row.origin==='whop'&&!status)throw Error('Missing provider review')
+  return dto(row,credits.get(String(row.id)),auth.admin?names.get(String(row.owner_id)):undefined,status==='clear'?undefined:status)
+ })
 }
 export async function leerVentasReto(auth:AuthVentasReto){
  const q=auth.db.from(table).select(fields,{count:'exact'}).order('submitted_at',{ascending:false}).order('id').limit(1000),r=await (auth.admin?q:q.eq('owner_id',auth.user.id))
@@ -71,6 +88,7 @@ export async function leerVentasReto(auth:AuthVentasReto){
 }
 export async function leerDesgloseReto(auth:AuthVentasReto):Promise<{plataforma:string;negocio:NegocioReto}[]>{
  if(auth.admin)throw Error('Own summary only')
+ if(!await comprobarLecturaFinancieraWhopReto(auth.db))throw Error('Financial projection unavailable')
  const r=await auth.db.rpc('reto_business_platform_totals',{p_owner:auth.user.id,p_test:auth.test})
  if(r.error||!Array.isArray(r.data)||r.data.length>4)throw Error('Summary unavailable')
  const seen=new Set<string>()

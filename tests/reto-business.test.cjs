@@ -15,7 +15,7 @@ test('gross ARS and USD cents are summed before one conversion; points use gross
  for(const patch of [{gross_ars_minor:'-1'},{gross_usd_minor:1},{gross_usd_minor:'1.1'},{gross_usd_minor:'1e5'},{commission_usd_minor:'1'},{unknown_commissions:-1},{unknown_commissions:'0'},{gross_usd_minor:'9'.repeat(40)}])assert.equal(business.resumirNegocioReto({...zero,...patch}),null)
 })
 test('display currency rounding never awards a gross-revenue prize early',()=>{
- for(const points of [300,1000]){
+ for(const points of [300,1000,1500]){
   const exact=BigInt(points)*BigInt(1700)*BigInt(100)
   const before=business.resumirNegocioReto({...zero,gross_ars_minor:String(exact-BigInt(1))})
   assert.equal(before.facturacionUSD,points)

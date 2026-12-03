@@ -165,8 +165,9 @@ export async function leerEstadoSyncWhopReto(){
  try{
   const db=createAdminClient(),[last,review]=await Promise.all([
    db.from('reto_whop_sales_sync_state').select('last_counts,last_finished_at,started_at,expires_at').limit(1).maybeSingle(),
-   db.from('reto_whop_sales_imports').select('payment_id',{count:'exact',head:true}).eq('is_test',m==='pilot').not('review_reason','is',null)])
-  if(last.error||!last.data||last.data.last_counts!==null&&!validCounts(last.data.last_counts)||review.error||typeof review.count!=='number')return {status:'error' as const,mode:m}
-  return {status:'lista' as const,mode:m,ultimo:last.data.last_counts?.mode===m?last.data.last_counts:null,terminado:last.data.last_finished_at,requierenRevision:review.count,enCurso:typeof last.data.expires_at==='string'&&Date.parse(last.data.expires_at)>Date.now()}
+   db.rpc('reto_whop_sales_review_count',{p_test:m==='pilot'})])
+  const reviewCount=typeof review.data==='number'||typeof review.data==='string'&&/^\d{1,5}$/.test(review.data)?Number(review.data):NaN
+  if(last.error||!last.data||last.data.last_counts!==null&&!validCounts(last.data.last_counts)||review.error||!Number.isSafeInteger(reviewCount)||reviewCount<0||reviewCount>10000)return {status:'error' as const,mode:m}
+  return {status:'lista' as const,mode:m,ultimo:last.data.last_counts?.mode===m?last.data.last_counts:null,terminado:last.data.last_finished_at,requierenRevision:reviewCount,enCurso:typeof last.data.expires_at==='string'&&Date.parse(last.data.expires_at)>Date.now()}
  }catch{return {status:'error' as const,mode:m}}
 }

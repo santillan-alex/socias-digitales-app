@@ -313,3 +313,13 @@ test('first automatic activation reveals the already consented catalog only afte
  all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle()
  assert.match(text(ui.render()),/Vinculación verificada/);assert.equal(control(ui.render(),'Ver mi catálogo').props.href,'/catalogo/maria')
 })
+
+test('automatic Reto prioritizes connecting/account-level affiliation; pasting a product is optional legacy fallback',()=>{
+ const disconnected=owner({automatic:true,whopConnected:false,whopAvailable:true}).render()
+ assert.ok(control(disconnected,'Conectar Whop'));assert.doesNotMatch(text(disconnected),/Tu enlace de Whop|Activar mi catálogo/)
+ const connected=owner({automatic:true,whopConnected:true,merchantAvailable:true}).render()
+ assert.ok(control(connected,'Solicitar mi afiliación'));const fallback=all(connected).find(n=>n.type==='details'&&text(n).includes('Vinculación anterior con un enlace'))
+ assert.ok(fallback);assert.notEqual(fallback.props.open,true);assert.ok(all(fallback).some(n=>n.type==='input'&&n.props.id==='enlace-whop-personal'))
+ assert.match(text(connected),/No necesitás copiar los enlaces de los productos/)
+ const legacy=owner({automatic:false}).render();assert.ok(all(legacy).some(n=>n.type==='input'&&n.props.id==='enlace-whop-personal'))
+})

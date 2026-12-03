@@ -17,6 +17,14 @@ export const negocioRetoHabilitado=()=>process.env.SOCIAS_RETO_BUSINESS_ENABLED=
 const unknown=(estado:VistaNegocioReto['estado']):VistaNegocioReto=>({estado,negocio:negocioRetoDesconocido()})
 export function hashReferenciaNegocioReto(provider:string,reference:string){return createHash('sha256').update(provider+'\n'+reference).digest('hex')}
 
+/** If any Whop ingestion mode is configured, a missing quarantine read
+ * migration must not masquerade as current verified revenue. Manual-only
+ * deployments do not acquire an unrelated provider dependency. */
+export async function comprobarLecturaFinancieraWhopReto(db:ReturnType<typeof createAdminClient>,env=process.env):Promise<boolean>{
+ if(![env.SOCIAS_RETO_WHOP_SYNC_ENABLED,env.SOCIAS_RETO_WHOP_INBOX_ENABLED,env.SOCIAS_RETO_WHOP_AUTO_WORKER_ENABLED,env.SOCIAS_RETO_WHOP_AUTO_QUARANTINE_READY].includes('true'))return true
+ try{const r=await db.rpc('reto_whop_financial_reads_ready');return !r.error&&r.data===true}catch{return false}
+}
+
 /** A learner receives only her own verified totals, never another account's
  * receipt, payment IDs, name, identity evidence or ledger rows. */
 export async function leerMiNegocioReto():Promise<VistaNegocioReto>{
@@ -32,7 +40,8 @@ export async function leerMiNegocioReto():Promise<VistaNegocioReto>{
   const preview=esCuentaPrueba(user.id)
   if(preview&&!permitePilotoComercialPrueba(user.id)||(await leerMiAfiliacionReto()).estado!=='verificada')return unknown('denegado')
   if(!isAdminSupabaseConfigured())return unknown('error')
-  const result=await createAdminClient().rpc(preview?'reto_business_test_totals':'reto_business_totals',{p_owner:user.id})
+  const db=createAdminClient();if(!await comprobarLecturaFinancieraWhopReto(db))return unknown('error')
+  const result=await db.rpc(preview?'reto_business_test_totals':'reto_business_totals',{p_owner:user.id})
   if(result.error||!Array.isArray(result.data)||result.data.length!==1)return unknown('error')
   const row=result.data[0]
   if(row&&row.owner_id!==user.id)return unknown('error')
@@ -54,7 +63,8 @@ export async function leerRankingNegocioReto():Promise<VistaRankingNegocioReto>{
   if(auth.error||!user||user.is_anonymous||!user.email||!user.email_confirmed_at||!idReto(user.id)||!retoExperienciaNuevaPara(user.id)||esCuentaPrueba(user.id))return fail('denegado')
   if((await leerMiAfiliacionReto()).estado!=='verificada')return fail('denegado')
   if(!isAdminSupabaseConfigured())return fail('error')
-  const db=createAdminClient(),totals=await db.rpc('reto_business_totals',{}, {count:'exact'}).limit(1000)
+  const db=createAdminClient();if(!await comprobarLecturaFinancieraWhopReto(db))return fail('error')
+  const totals=await db.rpc('reto_business_totals',{}, {count:'exact'}).limit(1000)
   if(totals.error||!Array.isArray(totals.data)||totals.count!==totals.data.length||totals.data.length>1000)return fail('error')
   const included=totals.data.filter((r:Record<string,unknown>)=>retoExperienciaNuevaPara(r.owner_id))
   const ids=included.map((r:Record<string,unknown>)=>r.owner_id)

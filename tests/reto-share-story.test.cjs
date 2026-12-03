@@ -136,8 +136,8 @@ test('member creates the exact own PNG preview, explicit native share/download a
  assert.equal(ui.calls.length,1);assert.equal(ui.calls[0].url,'/api/reto-diciembre/ventas');assert.equal(ui.calls[0].opts.method,'GET');assert.equal(ui.calls[0].opts.credentials,'same-origin')
  const im=allNodes(tree).find(n=>n.type==='img');assert.equal(im.props.width,1080);assert.equal(im.props.height,1920);assert.match(im.props.alt,/USD 101,50/);assert.doesNotMatch(im.props.alt,/PRIVATE|COMISIÓN GANADA/)
  assert.equal(ui.downloads.length,0);assert.equal(ui.shares.length,0)
- button(tree,'Descargar PNG').props.onClick();assert.equal(ui.downloads.length,1);assert.equal(ui.downloads[0].name,'mi-reto-diciembre-diciembre.png')
- button(tree,'Compartir historia').props.onClick();await settle();assert.equal(ui.shares.length,1);assert.equal(ui.shares[0].files[0].type,'image/png')
+ button(tree,'Descargar PNG').props.onClick();await settle();assert.equal(ui.downloads.length,1);assert.equal(ui.downloads[0].name,'mi-reto-diciembre-diciembre.png')
+ button(tree,'Compartir historia').props.onClick();await settle();assert.equal(ui.shares.length,1);assert.equal(ui.shares[0].files[0].type,'image/png');assert.equal(ui.calls.length,3)
  button(tree,'Copiar etiqueta').props.onClick();await settle();assert.deepEqual(ui.copies,['@florschauman'])
  button(tree,'Copiar texto').props.onClick();await settle();assert.deepEqual(ui.copies,['@florschauman',story.RETO_STORY_CAPTION])
 })
@@ -148,7 +148,7 @@ test('privacy preference changes invalidate the previous PNG before any newer pr
  const changed=ui.render();assert.equal(button(changed,'Descargar PNG').props.disabled,true);assert.equal(allNodes(changed).some(n=>n.type==='img'),false)
  await settle();const refreshed=ui.render();const im=allNodes(refreshed).find(n=>n.type==='img');assert.doesNotMatch(im.props.alt,/USD|PUNTOS DEL RETO/);assert.match(im.props.alt,/3 ventas/)
  assert.equal(ui.draws.at(-1).v.chartLabel,'Ventas por día')
- button(refreshed,'Descargar PNG').props.onClick();assert.equal(ui.downloads.length,1)
+ button(refreshed,'Descargar PNG').props.onClick();await settle();assert.equal(ui.downloads.length,1)
 })
 test('QA gets visible watermark preview but no export, share or copy actions even if stale handlers invoked',async()=>{
  const raw=fixture();raw.vistaPrevia=true;raw.estadoNegocio='vista_previa';raw.ventas.forEach(v=>v.isTest=true)
@@ -166,4 +166,31 @@ test('photo customization is transient and re-renders local artwork without modi
  assert.match(content(next),/Tu foto está incluida/);assert.ok(ui.draws.at(-1).p.source);assert.equal(ui.calls.length,1)
  button(next,'Quitar foto').props.onClick();ui.render();await settle();next=ui.render()
  assert.equal(ui.draws.at(-1).p,undefined);assert.doesNotMatch(content(next),/Tu foto está incluida/);assert.equal(ui.calls.length,1)
+})
+
+function quarantineFixture(raw=fixture()){
+ raw.ventas[1]={...raw.ventas[1],providerReview:true,verifiedGrossMinor:null,verifiedCommissionMinor:null,verifiedCommissionCurrency:null}
+ raw.negocio=summary(1.5,null);raw.desglose[0]={plataforma:'Whop',negocio:summary(1,.3)}
+ return raw
+}
+test('held provider credit contributes no financial amounts, sale count, source or week in sharing',()=>{
+ const raw=quarantineFixture(),all=project(raw).diciembre
+ assert.deepEqual(all.negocio,summary(1.5,null));assert.equal(all.ventas,2);assert.deepEqual(all.fuentes.map(x=>[x.nombre,x.facturacionUSD]),[['Whop',1],['Hotmart',.5]])
+ const heldOnly=fixture();for(const i of [0,1])heldOnly.ventas[i]={...heldOnly.ventas[i],providerReview:true,verifiedGrossMinor:null,verifiedCommissionMinor:null,verifiedCommissionCurrency:null}
+ heldOnly.negocio=summary(.5,null);heldOnly.desglose=heldOnly.desglose.slice(1)
+ assert.ok(project(heldOnly));assert.ok(!project(heldOnly).diciembre.fuentes.some(x=>x.nombre==='Whop'))
+ const stale=quarantineFixture();stale.negocio=summary(101.5,null);assert.equal(project(stale),null)
+ const fabricated=quarantineFixture();fabricated.ventas[1].verifiedGrossMinor=10000;assert.equal(project(fabricated),null)
+ const wrongOrigin=quarantineFixture();wrongOrigin.ventas[1].origin='manual';assert.equal(project(wrongOrigin),null)
+})
+test('fresh server verification stops stale PNG/native share after a provider hold arrives',async()=>{
+ const raw=fixture(),ui=client(raw),tree=await ready(ui)
+ const old=button(tree,'Descargar PNG'),oldShare=button(tree,'Compartir historia')
+ quarantineFixture(raw);old.props.onClick();await settle()
+ assert.equal(ui.downloads.length,0);assert.equal(ui.shares.length,0);assert.equal(ui.calls.length,2)
+ oldShare.props.onClick();await settle();assert.equal(ui.shares.length,0)
+ ui.render();await settle();const fresh=ui.render()
+ assert.match(content(fresh),/resultados cambiaron/)
+ assert.match(allNodes(fresh).find(n=>n.type==='img').props.alt,/USD 1,50/)
+ button(fresh,'Descargar PNG').props.onClick();await settle();assert.equal(ui.downloads.length,1)
 })

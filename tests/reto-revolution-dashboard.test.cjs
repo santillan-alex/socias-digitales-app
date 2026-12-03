@@ -52,9 +52,9 @@ test('revenue and commission remain separate, and milestones use the supplied re
  assert.match(result,/Mi facturación/);assert.match(result,/Mi comisión/);assert.match(result,/\$\s*1\.000/);assert.match(result,/\$\s*75/)
  assert.match(result,/1 USD facturado = 1 punto/);assert.match(result,/USD 1 = ARS 1\.700/)
  assert.match(result,/ARS 510\.000 de facturación/);assert.match(result,/ARS 1\.700\.000 de facturación/)
- assert.match(result,/Premio por definir/);assert.match(result,/Zapatillas GirlBlack/)
+ assert.match(result,/Kit de cocina/);assert.match(result,/Zapatillas GirlBlack/);assert.match(result,/\$50\.000 ARS/);assert.match(result,/ARS 2\.550\.000 de facturación/)
  assert.equal((result.match(/¡Meta alcanzada!/g)||[]).length,1)
- assert.match(result,/max="300" value="300"/);assert.match(result,/max="1000" value="300"/)
+ assert.match(result,/max="300" value="300"/);assert.match(result,/max="1000" value="300"/);assert.match(result,/max="1500" value="300"/)
 })
 test('missing or invalid business data is not rendered as zero or as an achieved milestone',()=>{
  for(const value of [null,undefined,NaN,-1,Infinity]){

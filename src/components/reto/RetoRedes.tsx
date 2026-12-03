@@ -85,26 +85,43 @@ export default function RetoRedes(){
   photoController.current?.abort();photoController.current=null;photoVersion.current++;if(photo){exportKey.current=null;setArchivo(null);setPhoto(null)}photoBusyRef.current=false;setPhotoBusy(false);setPhotoError('');setRenderError('');setStatus('')
   if(fileInput.current)fileInput.current.value=''
  }
- function descargar(){
-  if(!canExport||!archivo||archivo.key!==key||exportKey.current!==key||photoBusyRef.current||shareLock.current)return
+ function descargarArchivo(file:Archivo){
   try{
-   const url=URL.createObjectURL(archivo.blob),link=document.createElement('a')
+   const url=URL.createObjectURL(file.blob),link=document.createElement('a')
    link.href=url;link.download=archivoNombre(periodo);document.body.appendChild(link)
    try{link.click()}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
    setStatus('Historia descargada. Podés subirla a Instagram y etiquetar a Flor.')
   }catch{setStatus('No pudimos iniciar la descarga. Probá de nuevo o compartí desde el celular.')}
  }
- async function compartir(){
+ async function exportar(native:boolean){
   if(!canExport||!archivo||archivo.key!==key||exportKey.current!==key||photoBusyRef.current||shareLock.current)return
-  // Triggering the native chooser is explicit; never posts or uploads on its own.
-  let file:File
-  try{file=new File([archivo.blob],archivoNombre(periodo),{type:'image/png'});if(!navigator.share||!navigator.canShare?.({files:[file]})){descargar();return}}
-  catch{descargar();return}
   shareLock.current=true;setShareBusy(true);setStatus('')
-  try{await navigator.share({files:[file],title:'Mis resultados · Reto Diciembre'});setStatus('Imagen enviada al menú de compartir de tu dispositivo.')}
-  catch(e){if(!aborted(e))setStatus('No pudimos abrir Compartir. Usá Descargar PNG.')}
-  finally{shareLock.current=false;setShareBusy(false)}
+  try{
+   // Never export a cached chart after a signed dispute/refund placed its
+   // contributing payment on hold. Revalidate the exact visible projection
+   // before the user's explicit download/share action.
+   const latest=await leerHistorias(AbortSignal.timeout(12000))
+   const actual=contenidoHistoriaReto(latest[periodo],{mostrarFacturacion:facturacion,mostrarComision:comision})
+   const currentKey=JSON.stringify([actual,photo?.revision??0])
+   if(exportKey.current!==key||photoBusyRef.current)return
+   if(latest[periodo].vistaPrevia||currentKey!==key){
+    exportKey.current=null;setArchivo(null);setData(latest);setRenderError('');setReadError('')
+    setStatus('Tus resultados cambiaron. Revisá la historia actualizada antes de compartirla.');return
+   }
+   if(!native){descargarArchivo(archivo);return}
+   let file:File
+   try{file=new File([archivo.blob],archivoNombre(periodo),{type:'image/png'});if(!navigator.share||!navigator.canShare?.({files:[file]})){descargarArchivo(archivo);return}}
+   catch{descargarArchivo(archivo);return}
+   // Some devices require a fresh gesture after the server recheck. If the
+   // chooser cannot open, no image is sent; the verified PNG can be downloaded.
+   try{await navigator.share({files:[file],title:'Mis resultados · Reto Diciembre'});setStatus('Imagen enviada al menú de compartir de tu dispositivo.')}
+   catch(e){if(!aborted(e))setStatus('No pudimos abrir Compartir. Usá Descargar PNG.')}
+  }catch{
+   if(exportKey.current===key){exportKey.current=null;setArchivo(null);setData(null);setReadError('No pudimos comprobar tus resultados actuales. Actualizá antes de compartir.')}
+  }finally{shareLock.current=false;setShareBusy(false)}
  }
+ function descargar(){void exportar(false)}
+ function compartir(){void exportar(true)}
  async function copiarEtiqueta(caption=false){
   if(preview)return
   try{await navigator.clipboard.writeText(caption?RETO_STORY_CAPTION:RETO_STORY_TAG);setStatus(caption?'Texto copiado.':'Etiqueta de Flor copiada.')}

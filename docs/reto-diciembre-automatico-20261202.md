@@ -27,7 +27,7 @@ La prueba `supabase/tests/reto_business_revenue_rollback.sql` pasó en Postgres 
 
 ## Puntos y límites
 
-USD 1 de facturación bruta = 1 punto. ARS 1.700 = USD 1. Se agregan centavos antes de convertir y redondear. Los puntos conservan centésimas completas, para que el redondeo monetario de pantalla nunca conceda un premio antes de alcanzar ARS 510.000 o ARS 1.700.000. La comisión se informa separada; si falta una comisión aprobada, el total se muestra desconocido. Los resultados históricos que guardan comisiones no se reinterpretan como ventas brutas.
+USD 1 de facturación bruta = 1 punto. ARS 1.700 = USD 1. Se agregan centavos antes de convertir y redondear. Los puntos conservan centésimas completas, para que el redondeo monetario de pantalla nunca conceda un premio antes de alcanzar ARS 510.000, ARS 1.700.000 o ARS 2.550.000. La comisión se informa separada; si falta una comisión aprobada, el total se muestra desconocido. Los resultados históricos que guardan comisiones no se reinterpretan como ventas brutas.
 
 Las ventas manuales requieren comprobante privado y aprobación de Flor. Las pruebas usan `is_test` derivado del UUID, deduplicación separada y nunca participan de clasificación o totales reales. La estructura contempla eventos de proveedor, pero no activa importación automática de pagos Whop sin un webhook verificado y una correlación exacta.
 

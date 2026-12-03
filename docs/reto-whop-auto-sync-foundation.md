@@ -1,0 +1,54 @@
+# Reto Diciembre · automatic Whop exact-ID inbox (not activated)
+
+## State
+
+The foundation is a proposed migration plus two server-only routes. It does not change current sales, payment providers, commissions, prizes, account permissions, ranking SQL or cron configuration. The migration has **not been applied**. The receive route and worker are default-off. Even if every environment switch were set mistakenly, the proposed private database control begins with `quarantine_ready=false` and there is deliberately no runtime setter.
+
+## Contract
+
+- Public delivery target, after explicit approval: `https://app.sociasdigitales.com/api/whop/reto-events`. Exact MujerBlack merchant only: `biz_wCQ2aqZn3wJXuV`; no subaccounts. Whop envelope `v1`, dated pin `2026-12-01`.
+- Events: `payment.succeeded`, `refund.created`, `refund.updated`, `dispute_alert.created`, `dispute.created`, `dispute.updated`, `resolution_center_case.created`, `resolution_center_case.updated`, `resolution_center_case.decided`.
+- Exact raw-body Standard Webhooks HMAC (complete Whop `ws_` signing secret, frozen headers, ±5-minute delivery timestamp). No payload is trusted before signature, envelope ID/pin and merchant checks. No body, customer name, phone, email, card data, signature or secret is recorded in application logs or the DB. The durable row has only event ID/type, merchant, payment ID if present, digest and timestamps.
+- One unique message ID; duplicates with the same digest are acknowledged after the durable RPC. A conflicting signed replay marks the original event and queues its original payment for a conservative hold, not a new credit.
+- An unmatched dispute alert is retained without a payment job; it must be investigated/reconciled through provider read permissions. Never associate by email, name or amount.
+- The worker claims at most 3 due exact payments per execution, shares the existing 3-minute global sync lease / 2-minute cooldown, and gets only exact payments, their memberships and actual collected affiliate fees through the current provider helper. No merchant-wide scan, no Whop changes. Its DB wrapper locks the job/generation and calls the existing validated import RPC atomically with queue completion. A new event arriving during a claim invalidates the old generation. Unconfirmed fees or transient responses retry with bounded backoff; 8 claims maximum per generation, after which the job is held. An adverse event is sticky even if a positive event arrives later; the worker cannot erase it or invent a reversal.
+- Private authenticated worker, when eventually authorized: `GET https://app.sociasdigitales.com/api/internal/reto-whop-inbox`, distinct protected `CRON_SECRET` Bearer, no query. No cron schedule is added by this proposal.
+
+## Proposed activation sequence (not executed)
+
+1. Finish an exact positive internal test: Whop payment belongs to MujerBlack, membership identifies the real affiliate (not buyer), actual collected `affiliate_fee` with exact ARS/USD money; verify internal product/QA segregation and real ledger readback. Neither a signed webhook nor a copied affiliate code alone proves a commission.
+2. Implement the quarantine read projection below; test real rank, own totals, per-platform figures, social story and prizes together. Execute the migration(s) in an isolated local/preview database with synthetic data. The production DB is not a test environment.
+3. In exact MujerBlack Developer dashboard, create the above account-only webhook, with the listed events/pin. Copy the signing secret directly to a **sensitive**, Production-only Vercel variable `WHOP_WEBHOOK_SECRET`; never paste into chat, code, screenshots, a browser-visible variable or logs. A separate read-only merchant API key uses only needed read permissions. Dashboard registration means runtime does not require a webhook-management scope.
+4. Deploy receiver code with `SOCIAS_RETO_WHOP_INBOX_SCHEMA_READY=true` and `SOCIAS_RETO_WHOP_INBOX_ENABLED=true` only after migration readback and signature fixture verification. A test/sample event must not credit a sale. Confirm delivery accepts valid signatures and denies wrong merchant/signature.
+5. Enable worker only after successful quarantine migration/readback, signed real delivery and explicit production approval. Additional guards: `SOCIAS_RETO_WHOP_AUTO_WORKER_ENABLED=true`, `SOCIAS_RETO_WHOP_AUTO_QUARANTINE_READY=true`, existing full live Reto/Whop/business/OAuth/survey gates, and private distinct `CRON_SECRET`. A **subsequent audited migration**, not this one, must transition the DB readiness control. Schedule a suitably authorized worker (e.g. 2-minute cron if the hosting plan allows it). Monitor queue age, held/unmatched count, retry failures, lease expiry and provider permissions. No secret or customer payload in monitoring.
+
+Rollback: disable worker flag first; receiver can be independently disabled if needed, but Whop will retry and can eventually disable delivery. Preserve inbox evidence and reconcile missed events before resuming. Do not delete actual credits, refunds, purchases or commissions.
+
+## Blocking follow-up: quarantine is a read state, not a financial mutation
+
+Currently `review_reto_whop_sales_payment` only sets `reto_whop_sales_imports.review_reason`; existing `reto_business_totals` and `reto_business_platform_totals` still count the original verified ledger credit. That is appropriate only while the existing import path is a private QA pilot. **Do not enable real automatic sync until this is addressed.**
+
+Proposed shared, service-restricted visibility predicate on an existing sale (conceptual, not applied):
+
+- Manual sales follow the existing approval/reversal rules.
+- For `origin='whop'`, join the unique `reto_whop_sales_imports.sale_id` to its provider payment. Withhold the sale from verified totals if its import review reason is non-null or a matching `reto_whop_inbox_jobs` row is adverse/held/retry/not yet done. A new signed adverse event changes the queue in the same transaction as receipt, so a previously credited amount cannot keep counting while the worker catches up. For prior pilot/manual verified-import rows with no queue row, the existing exact proof remains eligible only if there is no review marker.
+- Apply the same predicate inside **both** `reto_business_totals` (own + ranking) and `reto_business_platform_totals` (also inherited by test totals), prize and other reward projections. Preserve original immutable credit/review history. A consistent own-history/summary/source RPC should use the same database snapshot or fail closed on a mismatch.
+- History must show an explicit read-only `en_revision`/held projection, not falsely rewrite the stored approved state to rejected or reverse the original commission. `RetoVentasCliente`, `RetoRedes` and their tests must exclude held sales from approved counts and money charts, not merely hide a badge. QA remains excluded from real rank. The existing story cross-check should fail closed if any mismatch survives.
+- Restore/reconcile only after a new exact provider proof and an explicitly audited resolution RPC. Signed messages are triggers, not financial evidence. Full/partial reversals need correct successful provider refund amounts and matched affiliate clawback evidence; commission percentages are not evidence. Current existing full-refund guard demands the commission reverse, so do not bypass it.
+- Verify that a new event committed while a worker is processing disables old-generation credit at the atomic wrapper. Also recheck historical/imported payment IDs and official refund/dispute windows with durable cursors/overlap to recover missed deliveries. Never assume an omitted payment was refunded. Avoid the existing bounded whole-merchant scan's 40-list/24-detail/6-tracked cap as a long-term scheduler; paginate incrementally by exact ID and time windows. Retain authorized product/variant/binding history if catalog or affiliation can change after a legitimate sale.
+
+## Required acceptance gates
+
+Current Node unit tests cover signed envelope validation, tampering, future/stale timestamp, wrong merchant, missing headers, bounded body, receipt duplicate/DB error path, separate flags/token, exact-ID worker mocks, adverse hold, retry and stale generation response, and static migration invariants.
+
+An additional **local, ephemeral PGlite 0.6.1 PostgreSQL integration harness** now executes the unchanged original ledger, QA isolation, Whop sync RPC and proposed inbox SQL against synthetic rows only. `tests/fixtures/reto-whop-sql-fixture.mjs` provides the in-memory fixture; `tests/reto-whop-inbox-sql-integration.test.mjs` exercises actual transactions and private ACLs. The 4 groups passed: default-false quarantine barrier; event dedupe/conflicting digest and unmatched alerts; exactly one actual imported ledger credit despite replay/manual sync; stale generation after an adverse event; sticky refund/dispute hold without altering the immutable credit; retry backoff, 8-attempt exhaustion and abandoned-lease recovery. The test-only helper temporarily simulates readiness **exclusively inside the ephemeral database**, never in a remote database.
+
+To rerun with the locally verified package, point the environment variable at its extracted `dist/index.js` (no project dependency or production credentials):
+
+```sh
+SOCIAS_PGLITE_MODULE=/absolute/path/to/verified/pglite/dist/index.js node --test tests/reto-whop-inbox-sql-integration.test.mjs
+```
+
+The optional integration suite skips unless the module is supplied. It proves actual SQL compilation, grants, RPCs and controlled interleavings, but PGlite's single connection does not simulate a multi-session concurrency stress test. It does not establish real Whop delivery or actual refund handling. Before activation, add multi-session concurrency/reconciliation acceptance (simultaneous duplicate/conflict enqueue, event mid-import, worker crash), exact active/expired cohort and OAuth owner tests, internal product/QA segregation tests, full held-sale read exclusions across totals/source/ranking/prizes/share, and explicit restoration after exact provider evidence. Exercise missing fee/membership/dispute permission, 429, mixed currency, missing source and a queue backlog larger than the former list cap.
+
+Official sources: [Whop Webhooks](https://docs.whop.com/developer/guides/webhooks.md), [API overview/pagination](https://docs.whop.com/api-reference/overview.md), [provider errors/rate limits](https://docs.whop.com/developer/troubleshooting.md), [Supabase privileged functions](https://supabase.com/docs/guides/database/functions.md). Current Whop default rate limit 600 requests/minute per operation/credential; webhook must acknowledge after durable storage within 5 seconds, retries about 71 hours, deliveries not ordered, endpoints can disable after sustained failures. Verify official docs again when implementing registration.

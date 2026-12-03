@@ -184,3 +184,7 @@
 
 .welcomeRetry{grid-column:1/-1;padding:14px 16px;border:1px solid var(--reto-line);border-radius:14px;background:#fffdfa;color:var(--reto-muted);font-size:13px;line-height:1.6}.welcomeRetry a{display:inline-flex;min-height:44px;align-items:center;color:var(--reto-green);font-weight:600;text-decoration:underline}
 .journeyStep>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+
+/* Three confirmed Reto milestones: spacious at desktop, balanced at small widths. */
+@media(min-width:851px){.goals{grid-template-columns:repeat(3,minmax(0,1fr))}.goal{padding:22px 20px}}
+@media(min-width:360px) and (max-width:850px){.goals .goal:last-child:nth-child(odd){grid-column:1/-1}}

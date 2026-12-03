@@ -71,6 +71,13 @@ export function proyectarHistoriasReto(raw:unknown,now=new Date()):HistoriasReto
  for(const row of raw.ventas){
   if(!obj(row)||!idReto(row.id)||ids.has(row.id)||row.isTest!==raw.vistaPrevia||!PROVIDERS.includes(row.provider as Provider)||!['manual','whop'].includes(String(row.origin))||!['pending','approved','rejected','reversed'].includes(String(row.state))||!fechaVentaReto(row.saleDate,now))return null
   ids.add(row.id)
+  // A quarantined provider credit remains immutable history, not revenue.
+  // Don't count it in any period, source or export; require exact redaction.
+  if(row.providerReview===true){
+   if(row.origin!=='whop'||row.provider!=='whop'||row.verifiedGrossMinor!==null||row.verifiedCommissionMinor!==null||row.verifiedCommissionCurrency!==null)return null
+   continue
+  }
+  if(row.providerReview!==undefined)return null
   if(row.state!=='approved'&&row.state!=='reversed'){
    if(row.verifiedGrossMinor!==null||row.verifiedCommissionMinor!==null||row.verifiedCommissionCurrency!==null)return null
    continue
