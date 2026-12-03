@@ -12,6 +12,8 @@ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Ar
 // Prefer these for consistent public framing without altering the native private photo.
 const FOTOS_CATALOGO=[
  // Reto Diciembre: original photographs of individually verified celeste rows.
+ {productId:'prod_y8zqDzTq2JDk7',variantId:'plan_O6k0iWW8abgBm',path:'/catalogo/mujerblack/reto-2026-row-461-eye-bloom-beauty-creations-flor.webp'},
+ {productId:'prod_1Yp3O7PDzBqNV',variantId:'plan_xAWNzeWcgWbfA',path:'/catalogo/mujerblack/reto-2026-row-462-floral-bloom-blush-beauty-creations-flor.webp'},
  {productId:'prod_kjjWuUdS3AByX',variantId:'plan_OnaW4RIX5wK6v',path:'/catalogo/mujerblack/prod_kjjWuUdS3AByX-marfil-final.webp',anterior:'/catalogo/mujerblack/reto-2026-row-55-studio.webp'},
  {productId:'prod_gmFo2RWQsF9XG',variantId:'plan_pJMsx5X59te0E',path:'/catalogo/mujerblack/prod_gmFo2RWQsF9XG-marfil-final.webp',anterior:'/catalogo/mujerblack/reto-2026-row-78-studio.webp'},
  {productId:'prod_WANBGJe2DP9dj',variantId:'plan_SZALUsiELBqBs',path:'/catalogo/mujerblack/prod_WANBGJe2DP9dj-marfil-final.webp',anterior:'/catalogo/mujerblack/reto-2026-row-349-studio.webp'},
@@ -199,7 +201,7 @@ export function tituloCatalogoPublico(productId:string,variantId:string,provider
 const normalizeCategory=(s:string)=>s.trim().normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('es')
 // Exact product identities corroborated by SKU/title reconciliation despite shorter provider labels.
 const VERIFIED_SHORT_BAG_IDS=new Set(['prod_urZ5UZXxanAaC','prod_qpaNcBxqRgpTv','prod_F9RjUgBXPeFKs'])
-const VERIFIED_SHORT_MAKEUP_IDS=new Set(['prod_CoxsvFBRzl9uy'])
+const VERIFIED_SHORT_MAKEUP_IDS=new Set(['prod_CoxsvFBRzl9uy','prod_y8zqDzTq2JDk7','prod_1Yp3O7PDzBqNV'])
 const VERIFIED_LINGERIE_IDS=new Set(['prod_FgZitY5ZxNjv0','prod_qO7vMGcgH1KKG','prod_GN9Uy6SkF8VCl','prod_JFQPZqWj27ENC','prod_qM1TuTJKtgrai','prod_sMOtaMLixgcJ9','prod_nsVS5OVKA0OxR','prod_bGVXvMdXS1CDu','prod_QsCghz7akJ2b5','prod_guf3sAd1iQPUy','prod_5xdpmdb0LGK0k','prod_IbxPx4aib5Eov','prod_oDdf8QZR6qGtq','prod_iodKVWI5I7k4t','prod_M2OH7LqigzH8Q','prod_Q5JzuGWtV5tzE','prod_z0ecaQb8STHws','prod_3IBM9iEDeejwi','prod_wbtcOw5J5pj0Y','prod_zd2L17SrN3Z8F','prod_zi6eWXrDlTcU7','prod_zGsxh9dgytH4w','prod_eff1x8h7SQ5AF','prod_46d2o7Cf2Qhpc','prod_1p7X3si3IszGe','prod_VWPIlinupL0JE','prod_WKMNrOlukG8I5','prod_AZWGxFBPSoZXk','prod_rhTVj6lsEJ2xr','prod_XHjxI42xCivEb','prod_g33Q6pmTyDh9j','prod_uoisTJxvZfWhZ','prod_pgLdtS43h2a1v','prod_cWUnqouK4dkka','prod_XA1pZKP4At70K'])
 const VERIFIED_PERFUME_IDS=new Set(['prod_OU4tFQW2tVVOS','prod_2e60K7Xp3PBXR','prod_Doj8EOR4H9stb'])
 const VERIFIED_JEWELRY_IDS=new Set(['prod_2CQtAH9A4XXMC','prod_hvatVIaJR0cR3','prod_T1Bwy3lChwXbs','prod_yHjTvE8nusyQd','prod_6cS0CkoDlpL9V','prod_bYJEaZbZkhJg7'])
