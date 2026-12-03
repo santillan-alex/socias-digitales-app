@@ -50,7 +50,7 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
    <footer className="sd-catalog-footer">
     <p className="sd-catalog-footer-edition"><span aria-hidden="true">✦</span> Edición especial · Diciembre 2026</p>
     <Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="140px"/>
-    <p>{hayCheckout?'Comprá en Whop. Comprobamos disponibilidad y enlace antes de continuar; el pago y stock final se gestionan en Whop. La titular puede recibir una comisión.':hayEnlaces?'Precio final y stock en Whop. Enlaces aportados por la titular; atribución no verificada.':'Catálogo informativo, sin compra en línea.'}</p>
+    <p>{hayCheckout?'El precio final, la disponibilidad y el costo de envío se confirman al finalizar la compra. Este catálogo utiliza enlaces de afiliación.':hayEnlaces?'El precio final, la disponibilidad y el costo de envío se confirman al finalizar la compra. Este catálogo contiene enlaces de afiliación aportados por la titular; atribución no verificada.':'Catálogo informativo, sin compra en línea.'}</p>
    </footer>
   </div>
  </main>
