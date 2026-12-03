@@ -33,7 +33,7 @@ test('root composes real typed welcome, consented own catalog, known progress an
  const f=pageFixture({community:true}),v=await f.m.default(),p=v.props
  assert.equal(v.type,'Aula');assert.equal(p.onboarding.estado,'activa');assert.equal(p.onboarding.catalogoUrl,'/catalogo/ana');assert.equal(p.bienvenida.id,welcomeId);assert.equal(p.videoBienvenida.type,'Video');assert.equal(p.videoBienvenida.props.id,welcomeId);assert.equal(p.videoBienvenida.props.completada,true)
  assert.equal(p.registroProgreso,true);assert.equal(p.clases[0].completada,true);assert.equal(p.clases[1].completada,false);assert.deepEqual(f.requestedIds,[welcomeId,classId]);assert.deepEqual(p.negocio,{facturacionUSD:100,comisionUSD:null,puntos:100});assert.equal(p.comunidad.habilitada,true)
- assert.equal(p.ranking.props.children[0].type,'Premios');assert.equal(p.ranking.props.children[1].type,'Ventas');assert.equal(p.ranking.props.children[1].props.mostrarResumen,false);assert.equal(p.ranking.props.children[2].type,'Ranking');assert.doesNotMatch(JSON.stringify(p),/private-key-never-serialize|video_key|RankingGeneral/)
+ assert.equal(p.premios.type,'Premios');assert.equal(p.ventas.type,'Ventas');assert.equal(p.ventas.props.mostrarResumen,false);assert.equal(p.ranking.type,'Ranking');assert.doesNotMatch(JSON.stringify(p),/private-key-never-serialize|video_key|RankingGeneral/)
 })
 test('unknown progress stays unknown and no welcome is inferred from a title or position',async()=>{
  const f=pageFixture({progressError:true,noConsent:true}),p=(await f.m.default()).props
