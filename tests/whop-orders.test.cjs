@@ -2,6 +2,9 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
 function load(f,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(f),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
 const account=load('src/lib/whop-connection.ts'),id=account.WHOP_EXPECTED_BUSINESS,domain=load('src/lib/whop-orders.ts',{'./whop-connection':account})
+const foto=load('src/lib/whop-photo.ts'),catalogo=load('src/lib/whop-public-catalog.ts',{'./whop-connection':account,'./whop-photo':foto})
+function adminMock(snapshot=null,testPayments=[],error=false){return {from(table){const q={select(fields){assert.ok(['key,revision,observed_at,items','payment_id'].includes(fields));return q},eq(col,val){assert.ok(table==='whop_catalogo_public_snapshot'&&col==='key'&&val==='mujerblack'||table==='reto_whop_sales_imports'&&col==='is_test'&&val===true);return q},maybeSingle:async()=>({data:snapshot,error:error?{}:null}),limit:async n=>{assert.equal(n,101);return {data:testPayments.map(payment_id=>({payment_id})),error:null}}};return q}}}
+const serverDeps=(snapshot=null,testPayments=[],error=false)=>({'./supabase/admin':{createAdminClient:()=>adminMock(snapshot,testPayments,error)},'./whop-public-catalog':catalogo})
 const date='2026-12-02T01:30:00Z',known=[{productId:'prod_A',variantId:'plan_A'}],money=(amount='100.00')=>({amount,currency:'ars',decimals:2}),line={id:'li_A',product_id:'prod_A',variant_id:'plan_A',label:'Cartera ficticia',sku:'SKU001',quantity:2,subtotal:money(),discount_amount:null}
 const addr={country:'AR',name:'Fixture only',line1:'Synthetic address',line2:null,city:'Ciudad',state:'Provincia',postal_code:'1000'}
 const pay={account_id:id,id:'pay_A',status:'paid',substatus:'succeeded',paid_at:date,updated_at:date,line_items:[line],shipping_address:addr,billing_address:{line1:'Do not show'},customer_phone:'+540000000000',customer_email:'secret@example.invalid',auto_refunded:false,refunded_amount:money('0.00'),amount_charged:money('100.00'),dispute_alerted_at:null,dispute_created_at:null,checkout_configuration_id:'ch_A',shipment_id:null,client_secret:'SECRET'}
@@ -21,7 +24,7 @@ test('paid known physical purchase projects only shipping address and safe line 
 })
 test('gated fixed account paginated provider request, incomplete response never exposes partial PII',async()=>{
  let authCalls=0,calls=[],pages=[{data:[pay],page_info:{has_next_page:false,total_count:1,total_count_capped:false}}]
- const server=load('src/lib/whop-orders-server.ts',{'server-only':{},'./whop-connection':account,'./whop-connection-server':{comprobarConexionWhop:async()=>{authCalls++;return {estado:'verificado',cuenta:{id}}},leerAcotado:async()=>pages.shift()},'./whop-orders':domain})
+ const server=load('src/lib/whop-orders-server.ts',{...serverDeps(),'server-only':{},'./whop-connection':account,'./whop-connection-server':{comprobarConexionWhop:async()=>{authCalls++;return {estado:'verificado',cuenta:{id}}},leerAcotado:async()=>pages.shift()},'./whop-orders':domain})
  const transport=async (url,options)=>{calls.push({url,options});return new Response('{}')}
  const env={VERCEL_ENV:'production',SOCIAS_WHOP_PEDIDOS_ENABLED:'true',WHOP_API_KEY:'fixture',SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify(known)}
  assert.equal((await server.leerPedidosWhop({...env,VERCEL_ENV:'preview'},transport)).estado,'deshabilitado');assert.equal(authCalls,0)
@@ -33,7 +36,7 @@ test('gated fixed account paginated provider request, incomplete response never 
 })
 test('manual fulfillment validates one exact paid physical provider payment by read-only GET',async()=>{
  let raw=pay,calls=[]
- const server=load('src/lib/whop-orders-server.ts',{'server-only':{},'./whop-connection':account,'./whop-connection-server':{comprobarConexionWhop:async()=>({estado:'verificado',cuenta:{id}}),leerAcotado:async()=>raw},'./whop-orders':domain})
+ const server=load('src/lib/whop-orders-server.ts',{...serverDeps(),'server-only':{},'./whop-connection':account,'./whop-connection-server':{comprobarConexionWhop:async()=>({estado:'verificado',cuenta:{id}}),leerAcotado:async()=>raw},'./whop-orders':domain})
  const transport=async(url,options)=>{calls.push([url,options.method]);return new Response('{}')}
  const env={VERCEL_ENV:'production',SOCIAS_WHOP_PEDIDOS_ENABLED:'true',WHOP_API_KEY:'fixture',SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify(known)}
  assert.equal((await server.leerPedidoWhopPorId('pay_A',env,transport)).estado,'lista')
@@ -53,4 +56,59 @@ test('admin-only route with strict origin, empty body, no unauthenticated API re
  assert.equal((await route.POST(req())).status,403);status=200
  assert.equal((await route.POST(req('https://other.invalid'))).status,403);assert.equal((await route.POST(req('https://fixture.invalid','body'))).status,403);assert.equal(calls,0)
  assert.equal((await route.POST(req())).status,200);assert.equal(calls,1)
+})
+
+test('real commercial mirror exact physical pairs join the existing allowlist; invalid snapshot/duplicates/mismatches fail closed',async()=>{
+ const reale={productId:'prod_Real',variantId:'plan_Real',title:'Producto físico verificado',priceARS:'28000.00'}
+ const snapshot={key:'mujerblack',revision:15,observed_at:new Date().toISOString(),items:[reale]}
+ const server=load('src/lib/whop-orders-server.ts',{...serverDeps(snapshot),'server-only':{},'./whop-connection':account,'./whop-connection-server':{},'./whop-orders':domain})
+ const env={SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify(known)}
+ assert.deepEqual(await server.leerMapaFisicoActual(env),[...known,{productId:reale.productId,variantId:reale.variantId,title:reale.title}])
+ assert.deepEqual(await server.leerMapaFisicoActual({}),[{productId:reale.productId,variantId:reale.variantId,title:reale.title}])
+ assert.equal(await server.leerMapaFisicoActual({SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify([{productId:'prod_Foreign',variantId:reale.variantId}])}),null)
+ assert.equal(await server.leerMapaFisicoActual({SOCIAS_WHOP_PRODUCTOS_FISICOS:'malformed'}),null)
+ for(const bad of [{...snapshot,key:'wrong'},{...snapshot,items:[{...reale,variantId:'bad'}]},{...snapshot,items:[reale,reale]},{...snapshot,observed_at:'2000-01-01T00:00:00Z'},{...snapshot,items:[{...reale,productId:'prod_ocZucfjy5TLeg'}]}]){
+  const d=await server.leerMapaFisicoActual(env,adminMock(bad));assert.deepEqual(d,known)
+  assert.equal(await server.leerMapaFisicoActual({},adminMock(bad)),null)
+ }
+})
+
+test('paid direct real order from mirror appears without affiliate; exact fixture products and verified test payments omitted, mixed and unknown classified safely',async()=>{
+ const real={productId:'prod_Real',variantId:'plan_Real',title:'Producto físico publicado',priceARS:'28000.00'}
+ const internal={productId:'prod_ocZucfjy5TLeg',variantId:'plan_Test'}
+ const snapshot={key:'mujerblack',revision:15,observed_at:new Date().toISOString(),items:[real]}
+ const realLine={...line,id:'li_Real',product_id:real.productId,variant_id:real.variantId,label:'Producto comprado',quantity:1}
+ const testLine={...line,id:'li_Test',product_id:internal.productId,variant_id:internal.variantId,label:'Nombre comercial que no determina nada'}
+ const realPay={...pay,id:'pay_Real',product_id:real.productId,variant_id:real.variantId,line_items:[realLine],customer_phone:null,shipping_address:{country:'AR',postal_code:'1000'},amount_charged:money('28000.00')}
+ const testPay={...pay,id:'pay_Test',line_items:[testLine]},testReal={...realPay,id:'pay_VerifiedTest'},mixed={...realPay,id:'pay_Mixed',line_items:[realLine,testLine]},unknown={...pay,id:'pay_Unknown',line_items:[{...line,product_id:'prod_Unverified',variant_id:'plan_Unverified'}]}
+ const fixture=[realPay,testPay,testReal,mixed,unknown],env={VERCEL_ENV:'production',SOCIAS_WHOP_PEDIDOS_ENABLED:'true',WHOP_API_KEY:'fixture',SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify([internal])}
+ // No affiliate info whatsoever supplied from provider.
+ let raw={data:fixture,page_info:{has_next_page:false,total_count:5,total_count_capped:false}}
+ const server=load('src/lib/whop-orders-server.ts',{...serverDeps(snapshot,['pay_VerifiedTest','pay_Mixed']),'server-only':{},'./whop-connection':account,'./whop-connection-server':{comprobarConexionWhop:async()=>({estado:'verificado',cuenta:{id}}),leerAcotado:async()=>raw},'./whop-orders':domain})
+ const transport=async()=>new Response('{}')
+ const list=await server.leerPedidosWhop(env,transport,new Date(date))
+ assert.equal(list.estado,'lista');assert.deepEqual(list.pedidos.map(p=>p.paymentId),['pay_Real','pay_Mixed']);assert.equal(list.sinClasificar,1);assert.equal(list.pruebasOmitidas,2)
+ assert.equal(list.pedidos[0].paymentStatus,'pagado');assert.ok(list.pedidos[0].blocks.includes('destination_missing'));assert.ok(list.pedidos[0].blocks.includes('contact_missing'));assert.equal(list.pedidos[0].phone,null);assert.ok(list.pedidos[1].blocks.includes('items_review'))
+ assert.doesNotMatch(JSON.stringify(list),/pay_Test|pay_VerifiedTest|pay_Unknown|secret@example/)
+ raw=realPay;const one=await server.leerPedidoWhopPorId('pay_Real',env,transport);assert.equal(one.estado,'lista');assert.equal(one.pedido.lines[0].productId,real.productId)
+ raw=testPay;assert.equal((await server.leerPedidoWhopPorId('pay_Test',env,transport)).estado,'no_comprobado')
+ raw=testReal;assert.equal((await server.leerPedidoWhopPorId('pay_VerifiedTest',env,transport)).estado,'no_comprobado')
+ raw=mixed;assert.equal((await server.leerPedidoWhopPorId('pay_Mixed',env,transport)).estado,'lista')
+})
+
+test('published exact payment header is review-only if provider lacks detailed lines; no invented quantity or unknown buyer disclosure',()=>{
+ const real={productId:'prod_Real',variantId:'plan_Real',title:'Título del catálogo'}
+ const dto=domain.proyectarPedidoWhop({...pay,product_id:real.productId,variant_id:real.variantId,line_items:[]},[real])
+ assert.equal(dto.lines[0].title,real.title);assert.equal(dto.lines[0].quantity,null);assert.equal(dto.lines[0].subtotal,null);assert.ok(dto.blocks.includes('items_review'))
+ assert.equal(domain.proyectarPedidoWhop({...pay,product_id:'prod_Foreign',variant_id:real.variantId,line_items:[]},[real]),null)
+ assert.equal(domain.proyectarPedidoWhop({...pay,product_id:real.productId,variant_id:real.variantId,line_items:[{...line,product_id:'prod_Foreign',variant_id:real.variantId}]},[real]),null)
+ assert.equal(domain.proyectarPedidoWhop({...pay,product_id:real.productId,variant_id:real.variantId,line_items:'corrupt'},[real]),null)
+})
+test('exact physical line remains reviewable with incomplete auxiliary details, never invents quantities',()=>{
+ const model={productId:'prod_A',variantId:'plan_A',title:'Título exacto del catálogo'}
+ const incomplete={product_id:'prod_A',variant_id:'plan_A'}
+ const dto=domain.proyectarPedidoWhop({...pay,line_items:[incomplete]},[model])
+ assert.equal(dto.lines[0].title,model.title);assert.equal(dto.lines[0].quantity,null);assert.equal(dto.lines[0].id,null);assert.ok(dto.blocks.includes('items_review'))
+ const mixed=domain.proyectarPedidoWhop({...pay,line_items:[incomplete,{...line,id:'li_Unknown',product_id:'prod_No',variant_id:'plan_No'}]},[model])
+ assert.ok(mixed.blocks.includes('items_review'));assert.equal(mixed.lines.length,1)
 })

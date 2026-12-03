@@ -5,7 +5,7 @@ import {leerMiAfiliacionReto} from './reto-affiliate-gate-server'
 import {retoExperienciaNuevaPara} from './reto-experience'
 import {esCuentaPrueba} from './test-accounts'
 import {idReto} from './reto-catalogo'
-import {pedidosWhopHabilitados,leerMapaFisico,leerPedidoWhopPorId} from './whop-orders-server'
+import {pedidosWhopHabilitados,leerMapaFisicoActual,leerPedidoWhopPorId} from './whop-orders-server'
 import {estadoSeguimientoPedido,whopPaymentId,seguimientoPedidoInput,enlacePagoEnvioValido,type SeguimientoPedido,type SeguimientoPedidoAdmin,type PedidoSeguimientoAdminHistorico,type PedidoSeguimientoAfiliada} from './whop-pedidos-seguimiento'
 import type {OrderDto} from './whop-orders'
 type Env=Record<string,string|undefined>
@@ -82,7 +82,7 @@ export async function guardarSeguimientoPedidoAdmin(raw:unknown){
  try{
   const p=await leerPedidoWhopPorId(input.id)
   if(p.estado!=='lista')return p.estado==='no_comprobado'?{status:409,error:'No pudimos comprobar el pago físico. Revisalo en Whop.'}:failed(503)
-  if(p.pedido.paymentId!==input.id||!eligible(p.pedido)||((input.estado==='enviado'||input.estado==='en_camino')&&p.pedido.blocks.some(x=>x==='destination_missing'||x==='destination_unsupported')))return {status:409,error:'El pago, los artículos o el destino requieren revisión. No se guardó el estado.'}
+  if(p.pedido.paymentId!==input.id||!eligible(p.pedido)||((input.estado==='enviado'||input.estado==='en_camino')&&p.pedido.blocks.some(x=>x==='destination_missing'||x==='destination_unsupported'||x==='contact_missing')))return {status:409,error:'El pago, los artículos o el destino requieren revisión. No se guardó el estado.'}
   const r=await a.db.rpc('guardar_reto_pedido_seguimiento',{p_actor:a.actor,p_session:a.session,p_payment:input.id,p_expected:input.revision,p_estado:input.estado,p_paid_at:p.pedido.paidAt,p_pairs:pairs(p.pedido),p_link_supplied:Object.hasOwn(input,'enlacePagoEnvio'),p_enlace:input.enlacePagoEnvio??null})
   if(r.error||!obj(r.data))return failed(503)
   if(r.data.status==='denied')return failed(403)
@@ -94,7 +94,7 @@ export async function guardarSeguimientoPedidoAdmin(raw:unknown){
 }
 export async function leerMisPedidosSeguimiento():Promise<{status:200;estado:'lista';pedidos:PedidoSeguimientoAfiliada[]}|{status:number;error:string}>{
  const a=await authorize('alumna',true);if(a.status!==200)return failed(a.status)
- const mapa=leerMapaFisico(process.env.SOCIAS_WHOP_PRODUCTOS_FISICOS);if(!mapa)return failed(503)
+ const mapa=await leerMapaFisicoActual(process.env,a.db);if(!mapa)return failed(503)
  try{
   const r=await a.db.rpc('leer_reto_mis_pedidos',{p_actor:a.actor,p_session:a.session,p_pairs:mapa.map(p=>p.productId+':'+p.variantId).sort()})
   if(r.error||!Array.isArray(r.data)||r.data.length>500)return failed(r.error?.code==='42501'?403:503)
