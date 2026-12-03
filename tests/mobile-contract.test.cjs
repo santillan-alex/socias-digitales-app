@@ -59,10 +59,11 @@ test('Flor dispone de menú compacto y entrada única de programas desde el late
   const Sidebar = cargar('src/components/AdminSidebar.tsx', { 'next/link': link, 'next/navigation': { usePathname: () => '/admin/checklist' }, './NavigationIcon': icon, '@/lib/admin-sections': sections, '@/lib/admin-navigation': navigation }).default
   const html = renderToStaticMarkup(React.createElement(Sidebar, { datos: { nombre: 'Flor', solicitudesPendientes: 2, solicitudesFarmasiPendientes: 0 } }))
   const rutasMenu = [...navigation.ADMIN_NAVIGATION_MAIN, ...navigation.ADMIN_NAVIGATION_GROUPS.flatMap(g => g.rutas)]
-  assert.equal(navigation.ADMIN_NAVIGATION_MAIN.length, 7)
+  assert.equal(navigation.ADMIN_NAVIGATION_MAIN.length, 6)
+  assert.equal(navigation.ADMIN_NAVIGATION_GROUPS[0].id,'programas')
   assert.equal(new Set([...rutasMenu, ...navigation.ADMIN_PROGRAM_SECTIONS]).size, sections.ADMIN_SECTIONS.length)
-  for (const href of rutasMenu) assert.ok(html.includes(`href="${href}"`))
-  for (const href of navigation.ADMIN_PROGRAM_SECTIONS) assert.ok(!html.includes(`href="${href}"`))
+  for (const href of rutasMenu) assert.ok(html.includes(`href="${navigation.destinoSeccionAdmin(href)}"`))
+  for (const href of navigation.ADMIN_PROGRAM_SECTIONS) assert.ok(!html.includes(`href="${navigation.destinoSeccionAdmin(href)}"`))
   assert.ok(html.includes('href="/admin/programas"'))
   assert.ok(html.includes('href="/admin/alumnas"')); assert.ok(html.includes('href="/admin/solicitudes"')); assert.ok(html.includes('Todas las alumnas'))
   assert.ok(html.includes('href="/admin/checklist" aria-current="page"'))

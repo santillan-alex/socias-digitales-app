@@ -14,7 +14,7 @@ export default function FarmasiSolicitudes({ solicitudes }: { solicitudes: Solic
   const [aprobada, setAprobada] = useState(false)
   const [revisando, setRevisando] = useState<string | null>(null)
   return <section aria-labelledby="solicitudes-farmasi" className="rounded-[24px] border border-[#F4CAD8] bg-white p-5 sm:p-6">
-    <h2 id="solicitudes-farmasi" className="font-serif text-2xl text-[#171413]">Solicitudes de Socias Farmasi</h2>
+    <h2 id="solicitudes-farmasi" className="scroll-mt-24 font-serif text-2xl text-[#171413]">Solicitudes de Socias Farmasi</h2>
     <p className="mt-2 text-sm leading-6 text-[#655B56]">Las inscripciones llegan como Farmasi pendiente. Revisá que el correo corresponda a una alumna Farmasi y aceptá su solicitud para habilitar solo ese acceso.</p>
     {aprobada && <p role="status" className="mt-3 text-sm text-[#294A38]">Acceso Farmasi habilitado.</p>}
     {!solicitudes ? <p role="alert" className="mt-4 text-sm text-[#7C1D2A]">No pudimos verificar las solicitudes. Volvé a cargar esta página.</p>
