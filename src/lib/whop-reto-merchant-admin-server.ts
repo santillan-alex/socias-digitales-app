@@ -1,0 +1,159 @@
+import 'server-only'
+import {autorizarAdmin} from './admin-auth'
+import {createClient} from './supabase/server'
+import {createAdminClient} from './supabase/admin'
+import {encuestaRetoPara} from './reto-encuesta-access'
+import {retoExperienciaNuevaPara,whopOAuthPropietarioPermitido} from './reto-experience'
+import {esCuentaPrueba} from './test-accounts'
+import {permitePilotoComercialPrueba} from './catalogo-test-pilot'
+import {leerMiIdentidadWhopVerificada} from './whop-oauth-server'
+import {leerMiMuestra} from './catalogo-personal-server'
+import {soyInscriptaRetoDiciembreValida} from './reto-affiliate-gate-server'
+import {idReto,versionReto} from './reto-catalogo'
+import {parseSingleReference,singleCodeDto,validateReferenceInSnapshot,type SingleCodeRecord} from './whop-single-affiliate'
+import {WHOP_MIRROR_KEY} from './whop-public-catalog'
+import {aprobarAfiliacionWhopReto,leerCodigoWhopVerificado,type EstadoAprobacionWhopReto} from './whop-reto-merchant-approval-server'
+
+const connectionTable='whop_single_affiliate_connections',connectionFields='owner_id,seller_id,code,reference,affiliate_id,whop_user_id,proof_kind,proof_product_id,showcase_revision,consent_version,state,revision'
+const requestTable='whop_reto_merchant_requests',attemptTable='whop_reto_merchant_approval_attempts'
+const outcomes=['created','already_active','blocked','identity_unconfirmed','read_unavailable','write_denied','write_unconfirmed'] as const
+const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
+const userId=(x:unknown):x is string=>typeof x==='string'&&/^user_[A-Za-z0-9]{1,80}$/.test(x)
+const clientId=(x:unknown):x is string=>typeof x==='string'&&/^app_[A-Za-z0-9]{1,80}$/.test(x)
+const code=(x:unknown):x is string=>typeof x==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(x)
+const outcome=(x:unknown):x is EstadoAprobacionWhopReto=>typeof x==='string'&&(outcomes as readonly string[]).includes(x)
+export type EstadoMerchantAdmin='legacy'|'ready'|'waiting'|'attempt_exists'|'disabled'|'claimed'|'unavailable'|EstadoAprobacionWhopReto
+export type ResultadoMerchantAdmin=EstadoAprobacionWhopReto|'attempt_exists'|'disabled'|'denied'|'unavailable'|'invalid_request'
+type DB=ReturnType<typeof createAdminClient>
+type Session={actor:string;session:string}
+function enabled(owner:string){
+ return process.env.VERCEL_ENV==='production'&&process.env.SOCIAS_WHOP_RETO_MERCHANT_APPROVAL_ENABLED==='true'&&process.env.SOCIAS_WHOP_RETO_MERCHANT_APPROVAL_SCHEMA_READY==='true'
+  &&process.env.SOCIAS_WHOP_SINGLE_CODE_PROVIDER_READ_ENABLED==='true'&&process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY==='true'&&process.env.SOCIAS_WHOP_OAUTH_ENABLED==='true'
+  &&clientId(process.env.WHOP_OAUTH_CLIENT_ID)&&retoExperienciaNuevaPara(owner)&&encuestaRetoPara(owner)&&whopOAuthPropietarioPermitido(owner)
+  &&(!esCuentaPrueba(owner)||permitePilotoComercialPrueba(owner))
+}
+async function adminSession(request?:Request):Promise<Session|null>{
+ const a=await autorizarAdmin(request,1024)
+ if(a.error||!a.user.email||!a.user.email_confirmed_at||a.user.is_anonymous||!idReto(a.user.id))return null
+ const claims=await a.supabase.auth.getClaims(),c=claims.data?.claims
+ return !claims.error&&c?.sub===a.user.id&&idReto(c.session_id)?{actor:a.user.id,session:c.session_id}:null
+}
+async function userSession():Promise<Session|null>{
+ const db=await createClient(),auth=await db.auth.getUser(),u=auth.data.user
+ if(auth.error||!u||u.is_anonymous||!u.email||!u.email_confirmed_at||!idReto(u.id))return null
+ const claims=await db.auth.getClaims(),c=claims.data?.claims
+ return !claims.error&&c?.sub===u.id&&idReto(c.session_id)?{actor:u.id,session:c.session_id}:null
+}
+async function readRecord(db:DB,owner:string):Promise<SingleCodeRecord|null>{
+ const r=await db.from(connectionTable).select(connectionFields).eq('owner_id',owner).maybeSingle()
+ if(r.error)throw Error();if(!r.data)return null;const d=singleCodeDto(r.data,owner);if(!d)throw Error();return d
+}
+async function readSource(db:DB,reference:string,username:string):Promise<{source:'verified_oauth'|'native_link';sourceProductId?:string}|null>{
+ const parsed=parseSingleReference(reference)
+ if(!parsed||parsed.reference!==reference||parsed.code!==username)return null
+ if(reference===username)return {source:'verified_oauth'}
+ const r=await db.from('whop_catalogo_public_snapshot').select('key,revision,observed_at,items').eq('key',WHOP_MIRROR_KEY).maybeSingle()
+ if(r.error)return null;const proof=validateReferenceInSnapshot(reference,r.data)
+ return proof?{source:'native_link',sourceProductId:proof.proof.productId}:null
+}
+/** Preserve non-Reto legacy merchant review; referrals in the new active Reto
+ * never take the old manual review route instead of verified OAuth. */
+export async function usaRevisionMerchantReto(db:DB,ownerId:string):Promise<boolean>{
+ if(!retoExperienciaNuevaPara(ownerId)||!encuestaRetoPara(ownerId))return false
+ const r=await db.from('reto_diciembre_membresias').select('usuaria_id,estado').eq('usuaria_id',ownerId).maybeSingle()
+ if(r.error||r.data&&r.data.usuaria_id!==ownerId)throw Error()
+ if(!r.data)return false
+ if(!['pendiente','aprobada','revocada'].includes(r.data.estado))throw Error()
+ return true
+}
+export async function leerEstadosAprobacionWhopRetoAdmin(db:DB,rows:readonly Pick<SingleCodeRecord,'ownerId'|'revision'>[]):Promise<Map<string,EstadoMerchantAdmin>>{
+ const m=new Map<string,EstadoMerchantAdmin>(),a=await adminSession().catch(()=>null)
+ for(let i=0;i<rows.length;i+=10)await Promise.all(rows.slice(i,i+10).map(async row=>{
+  let status:EstadoMerchantAdmin='unavailable'
+  try{
+   if(!await usaRevisionMerchantReto(db,row.ownerId))status='legacy'
+   else if(!enabled(row.ownerId))status='disabled'
+   else if(a){const r=await db.rpc('read_whop_reto_merchant_approval',{p_actor:a.actor,p_session:a.session,p_owner:row.ownerId,p_expected:row.revision,p_client_id:process.env.WHOP_OAUTH_CLIENT_ID});if(!r.error&&(r.data==='ready'||r.data==='waiting'||r.data==='claimed'||outcome(r.data)))status=r.data}
+  }catch{/* fail closed, never fall back to legacy */}
+  m.set(row.ownerId,status)
+ }))
+ return m
+}
+function adminInput(raw:unknown):{ownerId:string;expected:number}|null{
+ return object(raw)&&Object.keys(raw).sort().join(',')==='confirmed,expected,ownerId'&&raw.confirmed===true&&idReto(raw.ownerId)&&versionReto(raw.expected)?{ownerId:raw.ownerId,expected:raw.expected}:null
+}
+/** One explicit administrator click. The durable claim commits before the
+ * provider call; repeated/uncertain requests cannot create another affiliate. */
+export async function ejecutarAprobacionWhopReto(request:Request,raw:unknown):Promise<ResultadoMerchantAdmin>{
+ const input=adminInput(raw);if(!input)return 'invalid_request'
+ try{
+  const a=await adminSession(request);if(!a)return 'denied'
+  if(!enabled(input.ownerId)||!(await import('./whop-single-affiliate-server')).singleCodeOwnerEnabled(input.ownerId))return 'disabled'
+  const db=createAdminClient(),client=process.env.WHOP_OAUTH_CLIENT_ID!,args={p_actor:a.actor,p_session:a.session,p_owner:input.ownerId,p_expected:input.expected,p_client_id:client}
+  const claim=await db.rpc('claim_whop_reto_merchant_approval',args),row=claim.data
+  if(claim.error||!object(row))return 'unavailable'
+  if(row.status==='denied'||row.status==='blocked'||row.status==='attempt_exists')return row.status
+  if(row.status!=='claimed'||!idReto(row.attempt_id)||!userId(row.user_id)||!code(row.code)||typeof row.reference!=='string'||!versionReto(row.showcase_revision))return 'unavailable'
+  const attempt=row.attempt_id,uid=row.user_id,username=row.code,reference=row.reference
+  let final:EstadoAprobacionWhopReto='write_unconfirmed'
+  try{
+   const source=await readSource(db,reference,username)
+   if(!source||!enabled(input.ownerId))final='blocked'
+   else final=await aprobarAfiliacionWhopReto({ownerId:input.ownerId,userId:uid,code:username,reference,...source},async()=>{
+    if(esCuentaPrueba(input.ownerId)||!enabled(input.ownerId)||process.env.WHOP_OAUTH_CLIENT_ID!==client)return false
+    const currentSource=await readSource(db,reference,username)
+    if(currentSource?.source!==source.source||currentSource.sourceProductId!==source.sourceProductId||!enabled(input.ownerId))return false
+    const check=await db.rpc('confirm_whop_reto_merchant_write',{...args,p_attempt:attempt})
+    return !check.error&&check.data===true&&enabled(input.ownerId)
+   })
+  }catch{/* no repeat after ambiguity */}
+  if(!outcome(final))final='write_unconfirmed'
+  const finish=await db.from(attemptTable).update({outcome:final,finished_at:new Date().toISOString()}).eq('attempt_id',attempt).eq('owner_id',input.ownerId).eq('outcome','claimed').select('outcome').maybeSingle()
+  return !finish.error&&finish.data?.outcome===final?final:'unavailable'
+ }catch{return 'unavailable'}
+}
+function requestInput(raw:unknown):{expected:number|null}|null{
+ return object(raw)&&Object.keys(raw).sort().join(',')==='confirmed,consentVersion,expected'&&raw.confirmed===true&&raw.consentVersion===1&&(raw.expected===null||versionReto(raw.expected))?{expected:raw.expected as number|null}:null
+}
+async function ownContext(){
+ const s=await userSession();if(!s||!enabled(s.actor)||!(await import('./whop-single-affiliate-server')).singleCodeOwnerEnabled(s.actor)||!await soyInscriptaRetoDiciembreValida(s.actor))return null
+ const [identity,muestra]=await Promise.all([leerMiIdentidadWhopVerificada(),leerMiMuestra()])
+ return identity?.ownerId===s.actor&&userId(identity.userId)&&muestra.elegible&&muestra.muestra?.publica?{...s,identity,showcaseRevision:muestra.muestra.revision}:null
+}
+export async function leerMiSolicitudAfiliacionWhopReto():Promise<{requested:boolean;available:boolean}>{
+ const no={requested:false,available:false}
+ try{const a=await ownContext();if(!a)return no
+  const db=createAdminClient(),r=await readRecord(db,a.actor);if(r?.state==='revisada')return no
+  const marker=await db.from(requestTable).select('owner_id,whop_user_id,client_id,code,reference,connection_revision,showcase_revision,consent_version').eq('owner_id',a.actor).maybeSingle(),x=marker.data
+  if(marker.error)return no
+  return {available:true,requested:!!(r?.state==='pendiente'&&r.reference&&x?.owner_id===a.actor&&x.whop_user_id===a.identity.userId&&x.client_id===process.env.WHOP_OAUTH_CLIENT_ID&&x.code===r.reference.code&&x.reference===r.reference.reference&&x.connection_revision===r.revision&&x.showcase_revision===r.showcaseRevision&&x.showcase_revision===a.showcaseRevision&&x.consent_version===1)}
+ }catch{return no}
+}
+type OwnerOutcome={status:number;estado?:'invalid_request'|'denied'|'blocked'|'identity_unconfirmed'|'unavailable';record?:SingleCodeRecord;diagnostic?:string;merchantRequested?:true}
+/** Student opts in to the merchant request; derive the exact public username
+ * from the fixed Whop endpoint using the verified own OAuth subject, not input. */
+export async function solicitarAfiliacionWhopReto(raw:unknown):Promise<OwnerOutcome>{
+ const input=requestInput(raw);if(!input)return {status:400,estado:'invalid_request'}
+ try{
+  const a=await ownContext();if(!a)return {status:403,estado:'denied'}
+  const db=createAdminClient(),before=await readRecord(db,a.actor)
+  if((before?.revision??null)!==input.expected||before?.state==='revisada')return {status:409,estado:'blocked'}
+  const username=await leerCodigoWhopVerificado(a.identity.userId)
+  if(!code(username))return {status:409,estado:'identity_unconfirmed'}
+  if(before?.state==='pendiente'&&(!before.reference||before.reference.code!==username||!await readSource(db,before.reference.reference,username)))return {status:409,estado:'identity_unconfirmed'}
+  if(!enabled(a.actor))return {status:403,estado:'denied'}
+  const result=await db.rpc('request_whop_reto_merchant_approval',{p_actor:a.actor,p_session:a.session,p_expected:input.expected,p_client_id:process.env.WHOP_OAUTH_CLIENT_ID,p_whop_user_id:a.identity.userId,p_code:username,p_consent_version:1})
+  const revision=before?.state==='pendiente'?before.revision:(before?.revision??0)+1
+  if(result.error)return {status:503,estado:'unavailable'}
+  if(!object(result.data)||result.data.status!=='requested'||result.data.revision!==revision)return {status:409,estado:'blocked'}
+  const saved=await readRecord(db,a.actor),reference=before?.state==='pendiente'?before.reference?.reference:username
+  if(saved?.state!=='pendiente'||saved.revision!==revision||saved.reference?.reference!==reference||saved.reference?.code!==username||saved.binding!==null)return {status:409,estado:'blocked'}
+  // If the merchant already granted the affiliate, the ordinary read/confirm
+  // path can activate immediately. No administrator/provider write is needed.
+  const verified=await (await import('./whop-single-affiliate-server')).revalidarMiConexionWhopReto()
+  if(verified.status!==200||!verified.record||verified.record.ownerId!==a.actor||verified.record.reference?.reference!==reference||verified.record.reference?.code!==username)return {status:409,estado:'unavailable'}
+  const r=verified.record
+  if(r.state==='pendiente'&&r.revision===revision&&!r.binding||r.state==='revisada'&&r.revision===revision+1&&r.binding?.userId===a.identity.userId&&r.binding.code===username&&verified.diagnostic==='connection_verified')return {status:200,record:r,diagnostic:verified.diagnostic,merchantRequested:true}
+  return {status:409,estado:'unavailable'}
+ }catch{return {status:503,estado:'unavailable'}}
+}

@@ -178,6 +178,60 @@ test('ambiguous admin response blocks another review without claiming approval',
  assert.doesNotMatch(text(ui.render()),/Conexión aprobada\./);control(ui.render(),'Rechazar').props.onClick();await settle();assert.equal(calls,1)
  control(ui.render(),'Actualizar y comprobar').props.onClick();assert.equal(reloads,1)
 })
+test('Reto merchant approval requires explicit confirmation, exactly one request, and does not promise the Reto was activated',async()=>{
+ const calls=[],row={...record,alias:'maria',merchantApproval:'ready',reference:{reference:'fixture-A1',code:'fixture-A1'}}
+ const ui=harness(adminFile,{initial:[row]},{},{fetch:async(url,options)=>{calls.push({url,body:JSON.parse(options.body)});return{ok:true,json:async()=>({estado:'created'})}}})
+ let tree=ui.render();assert.match(text(tree),/Cuenta Whop: @fixture-A1/);assert.doesNotMatch(text(tree),/Aprobar conexión|Rechazar/)
+ assert.equal(control(tree,'Aprobar afiliación').props.disabled,true);control(tree,'Aprobar afiliación').props.onClick();await settle();assert.equal(calls.length,0)
+ all(tree).find(n=>n.type==='input').props.onChange({target:{checked:true}})
+ const approval=control(ui.render(),'Aprobar afiliación');approval.props.onClick();approval.props.onClick();await settle();approval.props.onClick();await settle()
+ assert.deepEqual(calls,[{url:'/api/admin/whop-reto-merchant-approval',body:{ownerId:record.ownerId,expected:3,confirmed:true}}])
+ tree=ui.render();assert.match(text(tree),/Afiliación confirmada en Whop/);assert.match(text(tree),/sin otra aprobación de Flor/);assert.doesNotMatch(text(tree),/Aprobar afiliación|Reto aprobado|Aprobar conexión|Rechazar/)
+})
+test('new Reto rows never expose legacy review and unavailable or prior attempted rows expose no approval action',()=>{
+ for(const merchantApproval of ['waiting','attempt_exists','disabled','created','already_active','blocked','identity_unconfirmed','read_unavailable','write_denied','write_unconfirmed','claimed','unavailable']){
+  const tree=harness(adminFile,{initial:[{...record,alias:'maria',merchantApproval}]}).render()
+  assert.doesNotMatch(text(tree),/Aprobar afiliación|Aprobar conexión|Rechazar/);assert.equal(all(tree).some(n=>n.type==='input'),false)
+ }
+ const noAlias=harness(adminFile,{initial:[{...record,alias:null,merchantApproval:'ready'}]}).render();assert.equal(control(noAlias,'Aprobar afiliación').props.disabled,true)
+})
+test('uncertain merchant response does not expose provider content nor authorize a repeated write',async()=>{
+ let calls=0;const ui=harness(adminFile,{initial:[{...record,alias:'maria',merchantApproval:'ready'}]}, {}, {fetch:async()=>{calls++;return{ok:false,json:async()=>({estado:'private-provider-message'})}}})
+ all(ui.render()).find(node=>node.type==='input').props.onChange({target:{checked:true}})
+ const approval=control(ui.render(),'Aprobar afiliación');approval.props.onClick();await settle();approval.props.onClick();await settle()
+ assert.equal(calls,1);assert.doesNotMatch(text(ui.render()),/private-provider|Afiliación confirmada en Whop|Aprobar afiliación/);assert.ok(control(ui.render(),'Actualizar y comprobar'))
+})
+test('fresh Reto member can request official affiliation from own connected account with distinct explicit consent and no fabricated URL',async()=>{
+ const calls=[],raw={...record,revision:1,reference:{reference:'fixture-A1',code:'fixture-A1'}},ui=owner({automatic:true,whopConnected:true,merchantAvailable:true},{fetch:async(url,options)=>{calls.push({url,body:JSON.parse(options.body)});return{ok:true,json:async()=>({record:raw,merchantRequested:true})}}})
+ let tree=ui.render(),request=control(tree,'Solicitar mi afiliación')
+ assert.equal(request.props.disabled,true);request.props.onClick();await settle();assert.equal(calls.length,0)
+ const checkboxes=all(tree).filter(n=>n.type==='input'&&n.props.type==='checkbox')
+ checkboxes[0].props.onChange({target:{checked:true}});assert.equal(control(ui.render(),'Solicitar mi afiliación').props.disabled,true)
+ checkboxes[1].props.onChange({target:{checked:true}})
+ request=control(ui.render(),'Solicitar mi afiliación');request.props.onClick();request.props.onClick();await settle();request.props.onClick();await settle()
+ assert.deepEqual(calls,[{url:'/api/whop-reto-merchant-approval/request',body:{confirmed:true,expected:null,consentVersion:1}}])
+ tree=ui.render();assert.match(text(tree),/solicitud de afiliación está registrada/);assert.ok(control(tree,'Comprobar vinculación'));assert.doesNotMatch(text(tree),/Solicitar mi afiliación|Ver mi catálogo|Vinculación verificada/)
+})
+test('merchant intake stays gated to own connected Reto, available and unrequested, retaining native link reverify',()=>{
+ const allOn={automatic:true,whopConnected:true,merchantAvailable:true}
+ for(const delta of [{automatic:false},{whopConnected:false},{merchantAvailable:false},{merchantRequested:true},{eligible:false},{enabled:false},{initial:{...record,state:'revisada'},initialVerified:true}]){
+  assert.doesNotMatch(text(owner({...allOn,...delta}).render()),/Solicitar mi afiliación/)
+ }
+ const pending=owner({...allOn,initial:record}).render()
+ assert.ok(control(pending,'Solicitar mi afiliación'));assert.ok(control(pending,'Comprobar vinculación'))
+ const requested=owner({...allOn,initial:{...record,reference:{reference:'fixture-A1',code:'fixture-A1'}},merchantRequested:true}).render()
+ assert.match(text(requested),/solicitud de afiliación está registrada/);assert.ok(control(requested,'Comprobar vinculación'));assert.doesNotMatch(text(requested),/Solicitar mi afiliación|Ver mi catálogo/)
+})
+test('merchant intake accepts reviewed only with exact verification and revision; uncertainty requires refresh',async()=>{
+ for(const verified of [true,false]){
+  const ui=owner({automatic:true,whopConnected:true,merchantAvailable:true,catalogoUrl:'/catalogo/maria'},{fetch:async()=>({ok:true,json:async()=>({record:{...record,revision:2,state:'revisada',reference:{reference:'fixture-A1',code:'fixture-A1'},binding:{code:'fixture-A1'}},diagnostic:verified?'connection_verified':'unknown-provider-text',merchantRequested:true})})})
+  all(ui.render()).filter(n=>n.type==='input'&&n.props.type==='checkbox')[1].props.onChange({target:{checked:true}})
+  control(ui.render(),'Solicitar mi afiliación').props.onClick();await settle()
+  const tree=ui.render()
+  if(verified){assert.match(text(tree),/Vinculación verificada/);assert.ok(control(tree,'Ver mi catálogo'))}
+  else{assert.match(text(tree),/No pudimos confirmar tu solicitud/);assert.ok(control(tree,'Actualizar'));assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|unknown-provider-text/)}
+ }
+})
 function buy(env){return harness(cardsFile,{alias:'maria',id:'prod_fixture'},cardDeps,env,'\nexports.__PersonalBuy=PersonalBuy;','__PersonalBuy')}
 test('buy uses one guarded request and navigates only to a validated official URL',async()=>{
  let finish,calls=0;const assigned=[]
@@ -214,6 +268,7 @@ test('long references wrap and interactive forms retain accessible mobile target
 async function catalogPage({single=true,eligible=true,links=[],native=true}={}){
  const Mi=()=>null,Muestra=()=>null,Single=()=>null,Native=()=>null
  const deps={'next/navigation':{redirect(){throw Error('unexpected redirect')}},'./MuestraPersonal':{default:Muestra},'./MiCatalogoPersonal':{default:Mi},'./NativeLinksOwner':{default:Native},'./SingleCodeOwner':{default:Single},'@/lib/catalogo-personal-server':{leerMiCatalogoPersonal:async()=>({estado:'lista',elegible:true,alias:null}),leerMiMuestra:async()=>({muestra:{alias:'maria',publica:true,revision:2},elegible:true,habilitada:true})},'@/lib/whop-personal-native-links-server':{leerMisEnlacesNativos:async()=>({enabled:native,eligible:true,products:[],links})},'@/lib/whop-single-affiliate-server':{leerMiCodigoWhop:async()=>({enabled:single,eligible,products:[],record:null,pilotAvailable:false})}}
+ deps['@/lib/whop-reto-merchant-admin-server']={leerMiSolicitudAfiliacionWhopReto:async()=>({available:false,requested:false})}
  deps['@/lib/reto-diciembre-server']={estadoRetoDiciembre:async()=>({estado:'sin_solicitud'})}
  deps['@/lib/whop-oauth-server']={leerMiIdentidadWhopVerificada:async()=>null,whopOAuthDisponibleParaMi:async()=>false}
  deps['@/lib/reto-experience']={retoExperienciaNuevaPara:()=>false}

@@ -69,6 +69,20 @@ test('explicit multi-owner pilot admits both exact owners without opening other 
  assert.equal(experience.retoExperienciaNuevaPara(owner,{...flags,[legacy]:'invalid'}),false)
  assert.equal(experience.retoExperienciaNuevaPara(third,{...flags,[legacy]:undefined,[variable]:undefined}),true)
 })
+test('explicit production Reto general rollout can be reversed without changing QA allowlists or UUID validation',()=>{
+ const third='00000000-0000-4000-8000-000000000005'
+ const scoped={...rollout,VERCEL_ENV:'production',SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID:owner,SOCIAS_RETO_REVOLUTION_PILOT_OWNER_IDS:`${owner},${other}`,SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID:owner,SOCIAS_WHOP_OAUTH_PILOT_OWNER_IDS:`${owner},${other}`}
+ const general={...scoped,SOCIAS_RETO_DECEMBER_GENERAL_ROLLOUT_ENABLED:'true'}
+ for(const fn of [experience.retoExperienciaNuevaPara,experience.whopOAuthPropietarioPermitido]){
+  assert.equal(fn(third,scoped),false);assert.equal(fn(third,general),true)
+  assert.equal(fn(third,{...general,VERCEL_ENV:'preview'}),false)
+  assert.equal(fn(third,{...general,SOCIAS_RETO_DECEMBER_GENERAL_ROLLOUT_ENABLED:'false'}),false)
+  assert.equal(fn(third,{...general,SOCIAS_RETO_REVOLUTION_ENABLED:'false'}),false)
+  assert.equal(fn('not-a-uuid',general),false)
+  assert.equal(fn(owner,scoped),true)
+ }
+ assert.equal(experience.propietarioPermitidoEnPiloto(third,owner,`${owner},${other}`),false)
+})
 test('real members outside the pilot keep the current classroom without any new affiliate, business or progress reads',async()=>{
  for(const flags of [{},{...rollout,SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID:other},{...rollout,SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID:''}]){
   const f=pageFixture({rollout:flags,affiliation:'pendiente'}),v=await f.m.default()

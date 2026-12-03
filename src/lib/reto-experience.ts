@@ -13,8 +13,17 @@ export function propietarioPermitidoEnPiloto(ownerId:unknown,legacy?:string,allo
  if(legacy!==undefined&&(!uuid(legacy)||!ids.includes(legacy)))return false
  return ids.includes(ownerId)
 }
+/** Explicit production rollout for the Reto Diciembre. Keeping the narrow
+ * allowlists intact makes it reversible with a single production flag. This
+ * never bypasses cohort, verified identity, survey or test-account gates. */
+function despliegueGeneralReto(ownerId:unknown,env:Env):boolean{
+ return uuid(ownerId)&&env.VERCEL_ENV==='production'&&env.SOCIAS_RETO_REVOLUTION_ENABLED==='true'&&env.SOCIAS_RETO_DECEMBER_GENERAL_ROLLOUT_ENABLED==='true'
+}
+export function whopOAuthPropietarioPermitido(ownerId:unknown,env:Env=process.env):boolean{
+ return despliegueGeneralReto(ownerId,env)||propietarioPermitidoEnPiloto(ownerId,env.SOCIAS_WHOP_OAUTH_PILOT_OWNER_ID,env.SOCIAS_WHOP_OAUTH_PILOT_OWNER_IDS)
+}
 /** Rollout only. Cohort, survey, user and provider authorization remain mandatory
  * in their own server gates. This flag never assigns or changes an access. */
 export function retoExperienciaNuevaPara(ownerId:unknown,env:Env=process.env):boolean{
- return env.SOCIAS_RETO_REVOLUTION_ENABLED==='true'&&propietarioPermitidoEnPiloto(ownerId,env.SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID,env.SOCIAS_RETO_REVOLUTION_PILOT_OWNER_IDS)
+ return env.SOCIAS_RETO_REVOLUTION_ENABLED==='true'&&(despliegueGeneralReto(ownerId,env)||propietarioPermitidoEnPiloto(ownerId,env.SOCIAS_RETO_REVOLUTION_PILOT_OWNER_ID,env.SOCIAS_RETO_REVOLUTION_PILOT_OWNER_IDS))
 }

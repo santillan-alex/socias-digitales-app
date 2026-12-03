@@ -5,9 +5,10 @@ function load(file,deps={}){const mod={exports:{}};new Function('require','modul
 const owner='00000000-0000-4000-8000-000000000001'
 const simple=(label)=>props=>React.createElement('div',{'data-component':label,'data-automatic':String(props.automatic===true),'data-available':String(props.whopAvailable===true),'data-connected':String(props.whopConnected===true)})
 function elements(node){if(!node||typeof node!=='object')return[];return[node,...React.Children.toArray(node.props?.children).flatMap(elements)]}
-async function page({estado='aprobada',identityOwner=owner,available=true,record=null,alias=true,nativeLinks=[],eligible=true,reserved=true,privateSample=false,pilot=true,inscripta=true,afiliacion='verificada'}={}){
+async function page({estado='aprobada',identityOwner=owner,available=true,record=null,alias=true,nativeLinks=[],eligible=true,reserved=true,privateSample=false,pilot=true,inscripta=true,afiliacion='verificada',merchantAvailable=false,merchantRequested=false}={}){
  const Mi=simple('Mi'),Muestra=simple('Muestra'),Single=simple('Single'),Native=simple('Native'),calls=[]
  const deps={'next/navigation':{redirect:value=>{throw Error(value)}},'./MuestraPersonal':{default:Muestra},'./MiCatalogoPersonal':{default:Mi},'./SingleCodeOwner':{default:Single},'./NativeLinksOwner':{default:Native},'@/lib/catalogo-personal-server':{leerMiCatalogoPersonal:async()=>({estado:'lista',elegible:eligible,alias:reserved?{alias:'tienda-ejemplo',consentimiento:false,revision:1}:null}),leerMiMuestra:async()=>({muestra:alias?{alias:'tienda-ejemplo',publica:!privateSample,revision:1}:null,elegible:true,habilitada:true})},'@/lib/whop-personal-native-links-server':{leerMisEnlacesNativos:async()=>({enabled:true,eligible:true,links:nativeLinks,products:[]})},'@/lib/whop-single-affiliate-server':{leerMiCodigoWhop:async()=>({enabled:true,eligible,record,products:[],pilotAvailable:false})},'@/lib/reto-diciembre-server':{estadoRetoDiciembre:async()=>({estado,usuariaId:owner})},'@/lib/whop-oauth-server':{leerMiIdentidadWhopVerificada:async()=>{calls.push('identity');return identityOwner?{ownerId:identityOwner,userId:'user_fixture'}:null},whopOAuthDisponibleParaMi:async()=>{calls.push('available');return available}}}
+ deps['@/lib/whop-reto-merchant-admin-server']={leerMiSolicitudAfiliacionWhopReto:async()=>({available:merchantAvailable,requested:merchantRequested})}
  deps['@/lib/reto-experience']={retoExperienciaNuevaPara:id=>pilot&&id===owner}
  deps['@/lib/reto-affiliate-gate-server']={soyInscriptaRetoDiciembreValida:async()=>inscripta,leerMiAfiliacionReto:async()=>{calls.push('affiliate');return{estado:afiliacion}}}
  const tree=await load('src/app/afiliadas/catalogo-personal/page.tsx',deps).default()
@@ -77,4 +78,11 @@ test('first activation receives its consented catalog path but SSR keeps the CTA
  const Component=load('src/app/afiliadas/catalogo-personal/SingleCodeOwner.tsx',{'@/lib/whop-single-affiliate':{parseSingleReferenceInput:()=>null}}).default
  assert.doesNotMatch(render(React.createElement(Component,single.props)),/Ver mi catálogo|Copiar enlace/)
  const privateSample=await page({privateSample:true});assert.equal(elements(privateSample.tree).find(n=>n.type===privateSample.Single).props.catalogoUrl,undefined)
+})
+
+test('merchant request state is passed only to the connected automatic Reto owner',async()=>{
+ const config={merchantAvailable:true,merchantRequested:true}
+ for(const [options,expected] of [[config,true],[{...config,identityOwner:null},false],[{...config,pilot:false},false]]){
+  const r=await page(options),single=elements(r.tree).find(n=>n.type===r.Single);assert.equal(single.props.merchantAvailable,expected);assert.equal(single.props.merchantRequested,expected)
+ }
 })
