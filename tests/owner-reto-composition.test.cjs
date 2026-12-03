@@ -22,11 +22,15 @@ test('approved Reto cohort receives automatic owner flow and own verified Whop s
  assert.ok(all.findIndex(n=>n.type===r.Single)<all.findIndex(n=>n.type===r.Muestra))
  assert.ok(all.some(n=>n.props?.id==='conexion-whop'))
 })
-test('missing prerequisites explain the actual next step without inventing a Whop field or approval',async()=>{
- for(const [options,copy]of [[{eligible:false,reserved:false,alias:false},'Primero elegí el nombre'],[{eligible:false,privateSample:true},'Autorizá la visibilidad'],[{eligible:false},'no está disponible']]){
-  const r=await page(options),all=elements(r.tree),markup=render(r.tree)
-  assert.equal(all.some(n=>n.type===r.Single),false);assert.equal(all.some(n=>n.type===r.Native),false);assert.ok(markup.includes(copy));assert.ok(all.some(n=>n.props?.id==='conexion-whop'))
- }
+test('missing prerequisites show only the next real stage, with no Whop action until alias and consent are saved',async()=>{
+ const noAlias=await page({eligible:false,reserved:false,alias:false}),na=elements(noAlias.tree)
+ assert.equal(na.some(n=>n.type===noAlias.Single||n.type===noAlias.Native||n.type===noAlias.Muestra),false)
+ const privateSample=await page({privateSample:true}),ps=elements(privateSample.tree)
+ assert.ok(ps.some(n=>n.type===privateSample.Muestra))
+ assert.equal(ps.some(n=>n.type===privateSample.Single||n.type===privateSample.Native),false)
+ const unavailable=await page({eligible:false}),u=elements(unavailable.tree)
+ assert.equal(u.some(n=>n.type===unavailable.Single||n.type===unavailable.Native),false)
+ assert.match(render(unavailable.tree),/no está disponible.*Actualizar estado/)
 })
 test('revoked, survey-incomplete and unrelated cohorts retain legacy defaults without OAuth reads',async()=>{
  for(const estado of ['revocada','encuesta','sin_solicitud','deshabilitado','error']){
@@ -60,7 +64,7 @@ test('Reto copy returns to the Reto and removes a second Flor approval; default 
  const Component=load('src/app/afiliadas/catalogo-personal/MiCatalogoPersonal.tsx',{...next,...rules}).default
  const props={inicial:{estado:'lista',elegible:true,alias:{alias:'mi-tienda',consentimiento:false,revision:1}},enlacesHabilitados:true}
  const automatic=render(React.createElement(Component,{...props,automatic:true})),legacy=render(React.createElement(Component,props))
- assert.match(automatic,/href="\/reto-diciembre"/);assert.match(automatic,/Volver al Reto/);assert.match(automatic,/Afiliarme a MujerBlack/);assert.doesNotMatch(automatic,/Flor revisará|Consultá con Flor|Una vez aprobada/)
+ assert.match(automatic,/href="\/reto-diciembre"/);assert.match(automatic,/Volver al Reto/);assert.match(automatic,/Nombre reservado/);assert.doesNotMatch(automatic,/Conectar mi cuenta|Afiliarme a MujerBlack|Flor revisará|Consultá con Flor|Una vez aprobada/)
  assert.match(legacy,/href="\/inicio"/);assert.match(legacy,/Flor revisará la vinculación/);assert.match(legacy,/Afiliarme a Flor en Whop/)
  const pending=render(React.createElement(Component,{inicial:{estado:'lista',elegible:false,alias:null},retoEstado:'pendiente'}));assert.match(pending,/Tu inscripción al Reto todavía está pendiente/);assert.match(pending,/Volver al Reto/);assert.doesNotMatch(pending,/type="text"|Flor revisará/)
 })
@@ -68,7 +72,7 @@ test('automatic public view keeps informative consent and explains actual Whop v
  const Component=load('src/app/afiliadas/catalogo-personal/MuestraPersonal.tsx',next).default
  const props={inicial:{alias:'mi-tienda',publica:false,revision:1},elegible:true,habilitada:true,enlacesHabilitados:true}
  const automatic=render(React.createElement(Component,{...props,automatic:true})),legacy=render(React.createElement(Component,props))
- assert.match(automatic,/Al verificarse tu cuenta y afiliación en Whop/);assert.match(automatic,/catálogo informativo, sin atribución comercial/);assert.doesNotMatch(automatic,/aprobación de Flor|comisiones garantizadas/)
+ assert.match(automatic,/solo cuando Whop confirme tu afiliación/);assert.match(automatic,/catálogo informativo, sin atribución comercial/);assert.doesNotMatch(automatic,/aprobación de Flor|comisiones garantizadas/)
  assert.match(legacy,/esperá la aprobación de Flor/)
 })
 
@@ -77,7 +81,7 @@ test('first activation receives its consented catalog path but SSR keeps the CTA
  assert.equal(single.props.initial,null);assert.equal(single.props.initialVerified,false);assert.equal(single.props.catalogoUrl,'/catalogo/tienda-ejemplo')
  const Component=load('src/app/afiliadas/catalogo-personal/SingleCodeOwner.tsx',{'@/lib/whop-single-affiliate':{parseSingleReferenceInput:()=>null}}).default
  assert.doesNotMatch(render(React.createElement(Component,single.props)),/Ver mi catálogo|Copiar enlace/)
- const privateSample=await page({privateSample:true});assert.equal(elements(privateSample.tree).find(n=>n.type===privateSample.Single).props.catalogoUrl,undefined)
+ const privateSample=await page({privateSample:true});assert.equal(elements(privateSample.tree).some(n=>n.type===privateSample.Single),false)
 })
 
 test('merchant request state is passed only to the connected automatic Reto owner',async()=>{

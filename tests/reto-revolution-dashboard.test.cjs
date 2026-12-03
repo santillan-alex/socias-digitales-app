@@ -19,15 +19,16 @@ const html=props=>render(React.createElement(Classroom,{...base,...props}))
 
 test('unknown affiliation remains closed without mounting protected class players or commercial metrics',()=>{
  const result=html({negocio:{facturacionUSD:900,comisionUSD:40,puntos:900},ranking:React.createElement('div',null,'Clasificación privada')})
- assert.match(result,/¡Bienvenida al/);assert.match(result,/Reto Diciembre!/);assert.match(result,/Activá tu espacio de ventas/)
+ assert.match(result,/Activá tu espacio de ventas/);assert.match(result,/02 · Tu afiliación/);assert.match(result,/El video de bienvenida todavía no está disponible/)
  assert.doesNotMatch(result,/data-private-player|Clasificación privada|\$\s*900|\$\s*40/)
- assert.match(result,/Disponible al vincular tu cuenta/);assert.match(result,/lessonInactive/);assert.match(result,/Estás en el paso 2 de 4/)
+ assert.doesNotMatch(result,/id="clases-reto"|id="mi-negocio-reto"|id="comunidad-reto"|Kit de cocina|lessonInactive|Tu recorrido del Reto/)
+ assert.equal((result.match(/href="\/afiliadas\/catalogo-personal"/g)||[]).length,1)
 })
 test('all unverified provider states keep lessons closed and show their real status',()=>{
  const copy={sin_conectar:'Activá tu espacio de ventas',pendiente:'Completá tu vinculación',verificando:'Estamos comprobando tu afiliación',error:'No pudimos comprobar tu afiliación'}
  for(const [estado,label]of Object.entries(copy)){
   const result=html({onboarding:{estado},negocio:{facturacionUSD:999,comisionUSD:333,puntos:999}})
-  assert.ok(result.includes(label),estado);assert.doesNotMatch(result,/data-private-player|\$\s*999|\$\s*333|¡Meta alcanzada!|aprobación de Flor/)
+  assert.ok(result.includes(label),estado);assert.doesNotMatch(result,/data-private-player|\$\s*999|\$\s*333|¡Meta alcanzada!|aprobación de Flor|id="clases-reto"|id="mi-negocio-reto"|id="comunidad-reto"|socias-siguiente/)
  }
 })
 test('verified affiliation mounts only active Reto lessons, excluding the separate welcome lesson',()=>{
@@ -39,7 +40,7 @@ test('verified affiliation mounts only active Reto lessons, excluding the separa
 })
 test('a supplied welcome player is available before affiliation without mounting the rest of the classroom',()=>{
  const result=html({videoBienvenida:React.createElement('div',{'data-welcome':'public'},'Bienvenida real de Flor')})
- assert.match(result,/Bienvenida real de Flor/);assert.doesNotMatch(result,/data-private-player/)
+ assert.match(result,/Bienvenida real de Flor/);assert.match(result,/onboardingPlayer/);assert.doesNotMatch(result,/data-private-player|id="afiliacion-paso"|id="clases-reto"|id="mi-negocio-reto"|id="comunidad-reto"/)
 })
 test('class progress is passed to the player and shown only when the new record is available',()=>{
  const props={onboarding:{estado:'activa'},clases:[{...clase,completada:true},{...clase,id:'clase_dos',completada:false}]}
@@ -72,17 +73,18 @@ test('new ranking is shown only after affiliation and never falls back to the ol
  assert.doesNotMatch(source,/RankingGeneralAlumna|MiCatalogoPersonalLink/)
 })
 test('real Revolution artwork and community photos replace illustrative generated artwork',()=>{
- const result=html({})
+ const result=html({onboarding:{estado:'activa'}})
  for(const name of ['flor-bienvenida.webp','flor-encuentro.webp','comunidad-encuentro.webp','comunidad-socias.webp','flor-rutina.webp','flor-evento-hotmart.webp','flor-viaje-mar.webp','flor-viaje-india.webp','flor-proximo-paso.webp']){
   assert.ok(result.includes('/reto-diciembre/'+name));assert.ok(fs.statSync(path.join(__dirname,'../public/reto-diciembre',name)).size>0)
  }
  const gallery=result.split('class="communityPhotos"')[1].split('class="communityBottom"')[0];assert.equal((gallery.match(/<img /g)||[]).length,7)
  assert.doesNotMatch(result,/reto-diciembre-editorial|Imagen ilustrativa|revolution-portada|Who.s next/i)
- assert.match(html({activos:{portadaSrc:'/portada-aprobada.webp'}}),/src="\/portada-aprobada.webp"/)
+ assert.match(html({onboarding:{estado:'activa'},activos:{portadaSrc:'/portada-aprobada.webp'}}),/src="\/portada-aprobada.webp"/)
 })
 test('community permission and upgrade visibility control their respective entry points',()=>{
- assert.doesNotMatch(html({comunidad:{habilitada:false},mostrarUpgrade:false}),/href="\/comunidad"|socias-siguiente|flor-proximo-paso/)
- const enabled=html({comunidad:{habilitada:true}});assert.match(enabled,/href="\/comunidad"/);assert.match(enabled,/seis meses de acompañamiento/)
+ assert.doesNotMatch(html({onboarding:{estado:'activa'},comunidad:{habilitada:false},mostrarUpgrade:false}),/href="\/comunidad"|socias-siguiente|flor-proximo-paso/)
+ const enabled=html({onboarding:{estado:'activa'},comunidad:{habilitada:true}});assert.match(enabled,/href="\/comunidad"/);assert.match(enabled,/seis meses de acompañamiento/)
+ assert.doesNotMatch(html({comunidad:{habilitada:true},calendario:React.createElement('div',null,'Agenda privada')}),/href="\/comunidad"|socias-siguiente|Agenda privada/)
 })
 test('action links reject unsafe schemes and preserve the server supplied personal catalog',()=>{
  const unsafe=html({onboarding:{estado:'activa',catalogoUrl:'javascript:alert(1)'},brochureUrl:'javascript:alert(2)'})
@@ -90,10 +92,11 @@ test('action links reject unsafe schemes and preserve the server supplied person
  const personal=html({onboarding:{estado:'activa',catalogoUrl:'/catalogo/mi-tienda'}});assert.equal((personal.match(/href="\/catalogo\/mi-tienda" target="_blank" rel="noopener noreferrer"/g)||[]).length,3);assert.match(personal,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio" target="_blank" rel="noopener noreferrer"/);assert.match(personal,/Cotizar envío/)
 })
 test('class errors stay distinct from empty results and long content remains intact',()=>{
- assert.match(html({error:true,clases:null}),/role="alert"/);assert.match(html({error:true,clases:null}),/No pudimos cargar las clases/)
- const empty=html({clases:[]});assert.match(empty,/Todavía no hay clases publicadas/);assert.doesNotMatch(empty,/role="alert"/)
+ assert.match(html({onboarding:{estado:'activa'},error:true,clases:null}),/role="alert"/);assert.match(html({onboarding:{estado:'activa'},error:true,clases:null}),/No pudimos cargar las clases/)
+ const empty=html({onboarding:{estado:'activa'},clases:[]});assert.match(empty,/Todavía no hay clases publicadas/);assert.doesNotMatch(empty,/role="alert"/)
  const long='Título muy largo para comprobar el ajuste de una clase del Reto'.repeat(4)
- assert.ok(html({clases:[{...clase,titulo:long}]}).includes(long))
+ assert.ok(html({onboarding:{estado:'activa'},clases:[{...clase,titulo:long}]}).includes(long))
+ const unavailable=html({error:true,clases:null});assert.match(unavailable,/No pudimos comprobar tu video de bienvenida/);assert.match(unavailable,/Volver a intentar/);assert.doesNotMatch(unavailable,/href="\/afiliadas\/catalogo-personal"|id="clases-reto"/)
 })
 
 test('sequence opens completed classes and only the next incompleted lesson in actual order',()=>{
@@ -113,10 +116,13 @@ test('sequence opens completed classes and only the next incompleted lesson in a
 test('a typed published welcome precedes affiliation until its completion, and progress failure does not falsely complete it',()=>{
  const welcome={...clase,id:'welcome',tipo:'bienvenida',completada:false}
  const props={clases:[welcome,clase],bienvenida:welcome,secuencia:true,registroProgreso:true}
- const first=html(props);assert.match(first,/Estás en el paso 1 de 4/);assert.match(first,/Mirá la bienvenida primero/);assert.match(first,/data-private-player="welcome"/);assert.doesNotMatch(first,/data-private-player="clase_fixture"|href="\/afiliadas\/catalogo-personal"/)
- const done=html({...props,bienvenida:{...welcome,completada:true}});assert.match(done,/Estás en el paso 2 de 4/);assert.match(done,/href="\/afiliadas\/catalogo-personal"/);assert.doesNotMatch(done,/data-private-player="clase_fixture"/)
- const unknown=html({...props,bienvenida:{...welcome,completada:true},registroProgreso:false});assert.match(unknown,/No pudimos comprobar tu avance en la bienvenida/);assert.match(unknown,/Estás en el paso 1 de 4/);assert.doesNotMatch(unknown,/href="\/afiliadas\/catalogo-personal"|data-completada="true"/)
- const unpublished=html({clases:[clase],secuencia:true,registroProgreso:false});assert.match(unpublished,/Estás en el paso 2 de 4/);assert.match(unpublished,/href="\/afiliadas\/catalogo-personal"/)
+ const first=html(props);assert.match(first,/01 · Bienvenida/);assert.match(first,/Cuando termine el video, pasarás automáticamente/);assert.match(first,/data-private-player="welcome"/);assert.doesNotMatch(first,/data-private-player="clase_fixture"|href="\/afiliadas\/catalogo-personal"|id="afiliacion-paso"|id="clases-reto"|id="mi-negocio-reto"/)
+ const done=html({...props,bienvenida:{...welcome,completada:true}});assert.match(done,/02 · Tu afiliación/);assert.match(done,/Bienvenida completada/);assert.match(done,/href="\/afiliadas\/catalogo-personal"/);assert.doesNotMatch(done,/data-private-player|id="bienvenida-reto"|id="clases-reto"|id="mi-negocio-reto"/)
+ const unknown=html({...props,bienvenida:{...welcome,completada:true},registroProgreso:false});assert.match(unknown,/No pudimos comprobar tu avance en la bienvenida/);assert.match(unknown,/01 · Bienvenida/);assert.doesNotMatch(unknown,/href="\/afiliadas\/catalogo-personal"|data-completada="true"/)
+ const unpublished=html({clases:[clase],secuencia:true,registroProgreso:false});assert.match(unpublished,/02 · Tu afiliación/);assert.match(unpublished,/href="\/afiliadas\/catalogo-personal"/);assert.match(unpublished,/El video de bienvenida todavía no está disponible/);assert.doesNotMatch(unpublished,/Bienvenida completada|data-private-player|id="mi-negocio-reto"/)
+ // A currently verified member is never reset into onboarding by an old or
+ // missing welcome progress record; access and class sequence remain intact.
+ const verified=html({...props,onboarding:{estado:'activa'},bienvenida:{...welcome,completada:false},clases:[welcome,{...clase,completada:false}]});assert.match(verified,/id="mi-negocio-reto"|id="clases-reto"/);assert.match(verified,/data-private-player="clase_fixture"/);assert.doesNotMatch(verified,/onboardingPlayer/)
 })
 test('when sequence is enabled and progress cannot be confirmed, neither stale done flags nor lesson players are exposed',()=>{
  const stale={...clase,completada:true},other={...clase,id:'another',orden:2}
@@ -142,6 +148,8 @@ test('immersive route keeps responsive two-step columns, one-column business too
  assert.match(css,/@media\(max-width:639px\)[^\n]*\.businessTools\{grid-template-columns:minmax\(0,1fr\)/)
  assert.match(css,/\.journeySteps li\{min-width:0\}/);assert.match(css,/\.journeyStep>span:nth-child\(2\)\{min-width:0;overflow-wrap:anywhere\}/)
  assert.match(css,/\.communityPhotos figure:nth-child\(3\)\{display:block\}/);assert.match(css,/\.welcomeRetry\{grid-column:1\/-1/)
+ assert.match(css,/\.onboardingPlayer\{[^}]*aspect-ratio:16\/9;min-width:0/);assert.match(css,/\.onboardingPlayer :global\(video\)\{display:block;width:100%;height:auto;max-height:none/)
+ assert.match(css,/@media\(max-width:639px\)\{\.onboardingWelcome,\.onboardingAffiliate\{[^}]+\}[^\n]*\.onboardingFoot>\.darkButton\{width:100%/)
 })
 
 test('Para redes is available only with verified own affiliation',()=>{

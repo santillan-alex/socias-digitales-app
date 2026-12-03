@@ -12,6 +12,7 @@ import {soyInscriptaRetoDiciembreValida} from './reto-affiliate-gate-server'
 import {idReto,versionReto} from './reto-catalogo'
 import {parseSingleReference,singleCodeDto,validateReferenceInSnapshot,type SingleCodeRecord} from './whop-single-affiliate'
 import {WHOP_MIRROR_KEY} from './whop-public-catalog'
+import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {aprobarAfiliacionWhopReto,leerCodigoWhopVerificado,type EstadoAprobacionWhopReto} from './whop-reto-merchant-approval-server'
 
 const connectionTable='whop_single_affiliate_connections',connectionFields='owner_id,seller_id,code,reference,affiliate_id,whop_user_id,proof_kind,proof_product_id,showcase_revision,consent_version,state,revision'
@@ -120,13 +121,18 @@ async function ownContext(){
  const [identity,muestra]=await Promise.all([leerMiIdentidadWhopVerificada(),leerMiMuestra()])
  return identity?.ownerId===s.actor&&userId(identity.userId)&&muestra.elegible&&muestra.muestra?.publica?{...s,identity,showcaseRevision:muestra.muestra.revision}:null
 }
+type OwnContext=NonNullable<Awaited<ReturnType<typeof ownContext>>>
+async function matchesRequestMarker(db:DB,a:OwnContext,r:SingleCodeRecord|null):Promise<boolean>{
+ const marker=await db.from(requestTable).select('owner_id,seller_id,whop_user_id,client_id,code,reference,connection_revision,showcase_revision,consent_version').eq('owner_id',a.actor).maybeSingle(),x=marker.data
+ if(marker.error)throw Error()
+ if(!r||r.ownerId!==a.actor||r.state!=='pendiente'||!r.reference||r.binding!==null||r.showcaseRevision!==a.showcaseRevision)return false
+ return !!(x?.owner_id===a.actor&&x.seller_id===WHOP_EXPECTED_BUSINESS&&x.whop_user_id===a.identity.userId&&x.client_id===process.env.WHOP_OAUTH_CLIENT_ID&&x.code===r.reference.code&&x.reference===r.reference.reference&&x.connection_revision===r.revision&&x.showcase_revision===r.showcaseRevision&&x.consent_version===1)
+}
 export async function leerMiSolicitudAfiliacionWhopReto():Promise<{requested:boolean;available:boolean}>{
  const no={requested:false,available:false}
  try{const a=await ownContext();if(!a)return no
   const db=createAdminClient(),r=await readRecord(db,a.actor);if(r?.state==='revisada')return no
-  const marker=await db.from(requestTable).select('owner_id,whop_user_id,client_id,code,reference,connection_revision,showcase_revision,consent_version').eq('owner_id',a.actor).maybeSingle(),x=marker.data
-  if(marker.error)return no
-  return {available:true,requested:!!(r?.state==='pendiente'&&r.reference&&x?.owner_id===a.actor&&x.whop_user_id===a.identity.userId&&x.client_id===process.env.WHOP_OAUTH_CLIENT_ID&&x.code===r.reference.code&&x.reference===r.reference.reference&&x.connection_revision===r.revision&&x.showcase_revision===r.showcaseRevision&&x.showcase_revision===a.showcaseRevision&&x.consent_version===1)}
+  return {available:true,requested:await matchesRequestMarker(db,a,r)}
  }catch{return no}
 }
 type OwnerOutcome={status:number;estado?:'invalid_request'|'denied'|'blocked'|'identity_unconfirmed'|'unavailable';record?:SingleCodeRecord;diagnostic?:string;merchantRequested?:true}
@@ -150,10 +156,17 @@ export async function solicitarAfiliacionWhopReto(raw:unknown):Promise<OwnerOutc
   if(saved?.state!=='pendiente'||saved.revision!==revision||saved.reference?.reference!==reference||saved.reference?.code!==username||saved.binding!==null)return {status:409,estado:'blocked'}
   // If the merchant already granted the affiliate, the ordinary read/confirm
   // path can activate immediately. No administrator/provider write is needed.
-  const verified=await (await import('./whop-single-affiliate-server')).revalidarMiConexionWhopReto()
-  if(verified.status!==200||!verified.record||verified.record.ownerId!==a.actor||verified.record.reference?.reference!==reference||verified.record.reference?.code!==username)return {status:409,estado:'unavailable'}
-  const r=verified.record
-  if(r.state==='pendiente'&&r.revision===revision&&!r.binding||r.state==='revisada'&&r.revision===revision+1&&r.binding?.userId===a.identity.userId&&r.binding.code===username&&verified.diagnostic==='connection_verified')return {status:200,record:r,diagnostic:verified.diagnostic,merchantRequested:true}
+  const verified=await (await import('./whop-single-affiliate-server')).revalidarMiConexionWhopReto().catch(()=>null),r=verified?.record
+  if(verified?.status===200&&verified.diagnostic==='connection_verified'&&r?.ownerId===a.actor&&r.reference?.reference===reference&&r.reference?.code===username&&r.state==='revisada'&&r.revision===revision+1&&r.binding?.userId===a.identity.userId&&r.binding.code===username)return {status:200,record:r,diagnostic:'connection_verified',merchantRequested:true}
+  // The RPC and external verification are separate operations. Do not tell a
+  // student to submit again if their exact, consented request is already durable
+  // but Whop could not be verified. Re-read the current authenticated context,
+  // connection AND request marker; never report success from a stale snapshot.
+  const [current,actor]=await Promise.all([readRecord(db,a.actor),ownContext()])
+  if(actor?.actor===a.actor&&actor.session===a.session&&actor.identity.userId===a.identity.userId&&actor.showcaseRevision===a.showcaseRevision&&JSON.stringify(current)===JSON.stringify(saved)&&current&&await matchesRequestMarker(db,actor,current)){
+   const diagnostic=verified?.status===200&&JSON.stringify(r)===JSON.stringify(current)&&verified.diagnostic!=='connection_verified'?verified.diagnostic: 'whop_verification_unavailable'
+   return {status:200,record:current,diagnostic:diagnostic??'whop_verification_unavailable',merchantRequested:true}
+  }
   return {status:409,estado:'unavailable'}
  }catch{return {status:503,estado:'unavailable'}}
 }

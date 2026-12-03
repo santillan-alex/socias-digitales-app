@@ -8,11 +8,11 @@ const env={VERCEL_ENV:'production',SOCIAS_WHOP_RETO_MERCHANT_APPROVAL_ENABLED:'t
 const dto=(reference=username,revision=1,state='pendiente')=>({ownerId:owner,state,revision,showcaseRevision:3,reference:{reference,code:username},binding:state==='revisada'?{sellerId:seller,affiliateId:'aff_fixture',userId,code:username}:null})
 const reto=load('src/lib/reto-catalogo.ts')
 function setup(opts={}){
- let calls=[],row=opts.row??null,marker=opts.marker??null,claimed=false,dispatch=false
+ let calls=[],row=opts.row??null,marker=opts.marker??null,claimed=false,dispatch=false,reverified=false
  const supabase={auth:{getUser:async()=>({data:{user:opts.noUser?null:{id:owner,email:'fixture@example.invalid',email_confirmed_at:'now',is_anonymous:opts.anon}}}),getClaims:async()=>({data:{claims:{sub:owner,session_id:opts.badSession?'bad':session}}})}}
  const service={from(table){let payload,filters={};let q={select(){return q},eq(k,v){filters[k]=v;return q},update(x){payload=x;return q},async maybeSingle(){
   if(table==='whop_single_affiliate_connections')return {data:row,error:opts.recordError?{}:null}
-  if(table==='whop_reto_merchant_requests')return {data:marker}
+  if(table==='whop_reto_merchant_requests')return {data:marker,error:opts.markerError?{}:null}
   if(table==='reto_diciembre_membresias')return {data:opts.notReto?null:{usuaria_id:owner,estado:opts.revoked?'revocada':'pendiente'},error:opts.membershipError?{}:null}
   if(table==='whop_reto_merchant_approval_attempts'){calls.push(['finish',payload,filters]);return {data:{outcome:payload.outcome}}}
   if(table==='whop_catalogo_public_snapshot')return {data:opts.sourceStale?null:{native:true}}
@@ -22,21 +22,21 @@ function setup(opts={}){
   if(name==='request_whop_reto_merchant_approval'){
    assert.equal(args.p_actor,owner);assert.equal(args.p_session,session);assert.equal(args.p_whop_user_id,userId);assert.equal(args.p_code,username)
    if(opts.consentStale)return {data:{status:'blocked'}}
-   row=row??dto();return {data:{status:'requested',revision:row.revision}}
+   row=row??dto();marker={owner_id:owner,seller_id:seller,client_id:client,whop_user_id:userId,code:row.reference.code,reference:row.reference.reference,connection_revision:row.revision,showcase_revision:row.showcaseRevision,consent_version:1,...opts.markerOverride};return {data:{status:'requested',revision:row.revision}}
   }
   if(name==='read_whop_reto_merchant_approval')return {data:opts.revoked?'waiting':'ready'}
   if(name==='claim_whop_reto_merchant_approval'){if(claimed||opts.duplicate)return {data:{status:'attempt_exists'}};claimed=true;return {data:{status:'claimed',attempt_id:attempt,user_id:userId,code:username,reference:opts.native?link:username,showcase_revision:3}}}
   if(name==='confirm_whop_reto_merchant_write'){assert.equal(args.p_attempt,attempt);if(dispatch||opts.consentStale)return {data:false};dispatch=true;return {data:true}}
   throw Error('RPC')
  }}
- const legacy={singleCodeOwnerEnabled:()=>opts.flag!==false,revalidarMiConexionWhopReto:async()=>{calls.push(['reverify']);return opts.existingActive?{status:200,record:dto(row.reference.reference,row.revision+1,'revisada'),diagnostic:'connection_verified'}:{status:200,record:row,diagnostic:'whop_no_exact_match'}}}
+ const legacy={singleCodeOwnerEnabled:()=>opts.flag!==false,revalidarMiConexionWhopReto:async()=>{calls.push(['reverify']);reverified=true;if(opts.changedAfterVerify)row=dto(row.reference.reference,row.revision+1,'revisada');if(opts.reverifyThrow)throw Error('verification failed');if(opts.reverifyError)return {status:503,diagnostic:'whop_verification_unavailable'};if(opts.changedAfterVerify)return {status:409,record:row,diagnostic:'reto_activation_unconfirmed'};return opts.existingActive?{status:200,record:dto(row.reference.reference,row.revision+1,'revisada'),diagnostic:'connection_verified'}:{status:200,record:row,diagnostic:'whop_no_exact_match'}}}
  const m=load('src/lib/whop-reto-merchant-admin-server.ts',{
   'server-only':{},'./admin-auth':{autorizarAdmin:async()=>opts.notAdmin?{error:{status:403}}:{user:{id:admin,email:'fixture@example.invalid',email_confirmed_at:'now'},supabase:{auth:{getClaims:async()=>({data:{claims:{sub:admin,session_id:session}}})}}}},
   './supabase/server':{createClient:async()=>supabase},'./supabase/admin':{createAdminClient:()=>service},
   './reto-encuesta-access':{encuestaRetoPara:()=>opts.flag!==false},'./reto-experience':{retoExperienciaNuevaPara:()=>opts.flag!==false,whopOAuthPropietarioPermitido:()=>opts.flag!==false},'./test-accounts':{esCuentaPrueba:()=>opts.qa===true},'./catalogo-test-pilot':{permitePilotoComercialPrueba:()=>opts.qa===true},
-  './whop-oauth-server':{leerMiIdentidadWhopVerificada:async()=>opts.noIdentity?null:{ownerId:owner,userId}},'./catalogo-personal-server':{leerMiMuestra:async()=>({elegible:!opts.noConsent,muestra:{publica:!opts.noConsent,revision:3}})},'./reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>!opts.notReto&&!opts.revoked},
+  './whop-oauth-server':{leerMiIdentidadWhopVerificada:async()=>opts.noIdentity?null:{ownerId:owner,userId:opts.identityChangedAfter&&reverified?'user_Other':userId}},'./catalogo-personal-server':{leerMiMuestra:async()=>({elegible:!opts.noConsent,muestra:{publica:!opts.noConsent,revision:3}})},'./reto-affiliate-gate-server':{soyInscriptaRetoDiciembreValida:async()=>!opts.notReto&&!opts.revoked},
   './reto-catalogo':reto,'./whop-single-affiliate':{singleCodeDto:x=>x,parseSingleReference:r=>typeof r==='string'?{reference:r,code:r===link?username:r}:null,validateReferenceInSnapshot:(r,s)=>r===link&&s?{proof:{productId:'prod_fixture'}}:null},
-  './whop-public-catalog':{WHOP_MIRROR_KEY:'mujerblack'},'./whop-reto-merchant-approval-server':{leerCodigoWhopVerificado:async uid=>{calls.push(['providerRead',uid]);return opts.codeMismatch?null:username},aprobarAfiliacionWhopReto:async(input,beforeWrite)=>{calls.push(['providerPreflight',input]);if(opts.existingActive)return 'already_active';if(opts.providerFail)return 'read_unavailable';if(!await beforeWrite())return 'blocked';calls.push(['providerWrite']);return opts.unknown?'provider arbitrary message':'created'}},
+  './whop-public-catalog':{WHOP_MIRROR_KEY:'mujerblack'},'./whop-connection':{WHOP_EXPECTED_BUSINESS:seller},'./whop-reto-merchant-approval-server':{leerCodigoWhopVerificado:async uid=>{calls.push(['providerRead',uid]);return opts.codeMismatch?null:username},aprobarAfiliacionWhopReto:async(input,beforeWrite)=>{calls.push(['providerPreflight',input]);if(opts.existingActive)return 'already_active';if(opts.providerFail)return 'read_unavailable';if(!await beforeWrite())return 'blocked';calls.push(['providerWrite']);return opts.unknown?'provider arbitrary message':'created'}},
   './whop-single-affiliate-server':legacy
  })
  return {m,calls,service}
@@ -58,6 +58,18 @@ test('pending native link uses same exact reference/revision; stale reference or
   const r=setup({row:dto(link,4),...opts});assert.notEqual((await r.m.solicitarAfiliacionWhopReto({...request,expected:4})).status,200);assert(!r.calls.some(x=>x[0]==='reverify'))
  }
  const already=setup({existingActive:true});assert.equal((await already.m.solicitarAfiliacionWhopReto(request)).diagnostic,'connection_verified');assert(!already.calls.some(x=>x[0]==='providerWrite'))
+})
+test('failed Whop verification returns an exactly read back durable request, never activation or another request',async()=>{
+ flags()
+ for(const fixture of [{reverifyError:true},{reverifyThrow:true}]){
+  const r=setup(fixture),out=await r.m.solicitarAfiliacionWhopReto(request)
+  assert.equal(out.status,200);assert.equal(out.merchantRequested,true);assert.equal(out.diagnostic,'whop_verification_unavailable');assert.deepEqual(out.record,dto());assert.deepEqual(await r.m.leerMiSolicitudAfiliacionWhopReto(),{available:true,requested:true})
+  assert.equal(r.calls.filter(c=>c[0]==='request_whop_reto_merchant_approval').length,1);assert.equal(r.calls.filter(c=>c[0]==='reverify').length,1);assert(!r.calls.some(c=>c[0]==='providerWrite'))
+ }
+ for(const fixture of [{markerOverride:{whop_user_id:'user_Other'}},{markerOverride:{seller_id:'biz_Other'}},{markerOverride:{connection_revision:2}},{markerOverride:{showcase_revision:4}},{markerOverride:{reference:'different'}},{markerError:true},{identityChangedAfter:true},{changedAfterVerify:true}]){
+  const r=setup({reverifyError:true,...fixture}),out=await r.m.solicitarAfiliacionWhopReto(request)
+  assert.notEqual(out.status,200);assert.equal(out.merchantRequested,undefined);assert.equal(out.diagnostic,undefined);assert(!r.calls.some(c=>c[0]==='providerWrite'))
+ }
 })
 test('admin action requires exact consented claim, rechecks before one external write, never retries',async()=>{
  flags()

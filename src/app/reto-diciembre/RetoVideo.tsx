@@ -1,7 +1,7 @@
 'use client'
 import {useRef,useState} from 'react'
 import {useRouter} from 'next/navigation'
-export default function RetoVideo({id,registro=false,completada=false}:{id:string;registro?:boolean;completada?:boolean}){
+export default function RetoVideo({id,registro=false,completada=false,bienvenida=false}:{id:string;registro?:boolean;completada?:boolean;bienvenida?:boolean}){
  const router=useRouter()
  const [url,setUrl]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  const lock=useRef(false)
@@ -24,8 +24,8 @@ export default function RetoVideo({id,registro=false,completada=false}:{id:strin
   }catch(cause){setError(cause instanceof Error?cause.message:'No pudimos cargar el video.')}finally{lock.current=false;setBusy(false)}
  }
  return <div className="mt-4">
- {url?<video controls playsInline preload="metadata" aria-label="Video de la clase" src={url} className="aspect-video w-full rounded-xl bg-black" onEnded={()=>{terminada.current=true;void guardarAvance()}} onError={()=>{setError('No pudimos reproducir el video. Volvé a cargarlo.');setUrl('')}}/>:
- <button type="button" className="min-h-11 rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60" disabled={busy} onClick={cargar}>{busy?'Cargando…':'Ver clase'}</button>}
+ {url?<video controls playsInline preload="metadata" aria-label={bienvenida?'Video de bienvenida':'Video de la clase'} src={url} className="aspect-video w-full rounded-xl bg-black" onEnded={()=>{terminada.current=true;void guardarAvance()}} onError={()=>{setError('No pudimos reproducir el video. Volvé a cargarlo.');setUrl('')}}/>:
+ <button type="button" className="min-h-11 rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60" disabled={busy} onClick={cargar}>{busy?'Cargando…':bienvenida?'Ver bienvenida':'Ver clase'}</button>}
  {error&&<p role="alert" className="mt-3 text-sm text-[#7C1D2A]">{error}</p>}
  {registro&&(guardada||completada)&&<p role="status" className="mt-3 rounded-xl border border-[#E7DDD5] bg-[#F4CAD8] px-4 py-3 text-sm font-medium text-[#294A38]">¡Clase completada! Seguís avanzando.</p>}
  {registro&&guardando&&<p role="status" className="mt-3 text-sm text-[#294A38]">Guardando tu avance…</p>}

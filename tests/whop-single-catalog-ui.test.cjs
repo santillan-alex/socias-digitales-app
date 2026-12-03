@@ -76,7 +76,7 @@ test('uncertain owner save blocks repeated writes and offers a read-only reload'
 })
 test('Reto verification accepts only the confirmed automatic transition for the submitted code',async()=>{
  for(const code of ['fixture-A1','different']){
-  const ui=owner({automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:2,binding:{code}},diagnostic:'connection_verified'})})})
+  const ui=owner({automatic:true,whopConnected:true,catalogoUrl:'/catalogo/maria'},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:2,binding:{code}},diagnostic:'connection_verified'})})})
   all(ui.render()).find(node=>node.type==='input'&&node.props.type==='text').props.onChange({target:{value:native}})
   all(ui.render()).find(node=>node.type==='input'&&node.props.type==='checkbox').props.onChange({target:{checked:true}})
   all(ui.render()).find(node=>node.type==='form').props.onSubmit({preventDefault(){}});await settle()
@@ -93,7 +93,7 @@ test('Reto pending owner connects Whop and checks only their own current pending
   else{assert.match(text(ui.render()),/No pudimos comprobar la vinculación/);assert.doesNotMatch(text(ui.render()),/Vinculación verificada/)}
  }
  const disconnected=owner({initial:record,automatic:true,whopConnected:false,whopAvailable:true}).render()
- assert.equal(control(disconnected,'Comprobar vinculación').props.disabled,true)
+ assert.ok(control(disconnected,'Conectar Whop'));assert.doesNotMatch(text(disconnected),/Comprobar vinculación/)
  const connect=all(disconnected).find(node=>node.type==='form');assert.equal(connect.props.action,'/api/whop/connect');assert.equal(connect.props.method,'post')
 })
 test('automatic pending feedback distinguishes affiliation status, provider availability, identity and enrollment without exposing raw diagnostics',async()=>{
@@ -123,8 +123,7 @@ test('recognized non-success response explains an activation failure but blocks 
  let calls=0;const ui=owner({initial:record,automatic:true,whopConnected:true,catalogoUrl:'/catalogo/maria'},{fetch:async()=>{calls++;return{ok:false,status:409,json:async()=>({diagnostic:'reto_activation_unconfirmed',record:{...record,state:'revisada',revision:4},error:'private-response'})}}})
  control(ui.render(),'Comprobar vinculación').props.onClick();await settle();const tree=ui.render()
  assert.match(text(tree),/todavía no se pudo confirmar la activación/);assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|private-response/)
- assert.ok(control(tree,'Actualizar'));assert.equal(control(tree,'Comprobar vinculación').props.disabled,true)
- control(tree,'Comprobar vinculación').props.onClick();await settle();assert.equal(calls,1)
+ assert.ok(control(tree,'Actualizar estado'));assert.doesNotMatch(text(tree),/Comprobar vinculación/);assert.equal(calls,1)
 })
 test('a reviewed row without confirmed Reto activation never displays automatic success',async()=>{
  const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:4},diagnostic:'reto_activation_unconfirmed'})})})
@@ -206,8 +205,8 @@ test('fresh Reto member can request official affiliation from own connected acco
  let tree=ui.render(),request=control(tree,'Solicitar mi afiliación')
  assert.equal(request.props.disabled,true);request.props.onClick();await settle();assert.equal(calls.length,0)
  const checkboxes=all(tree).filter(n=>n.type==='input'&&n.props.type==='checkbox')
- checkboxes[0].props.onChange({target:{checked:true}});assert.equal(control(ui.render(),'Solicitar mi afiliación').props.disabled,true)
- checkboxes[1].props.onChange({target:{checked:true}})
+ checkboxes[1].props.onChange({target:{checked:true}});assert.equal(control(ui.render(),'Solicitar mi afiliación').props.disabled,true)
+ checkboxes[0].props.onChange({target:{checked:true}})
  request=control(ui.render(),'Solicitar mi afiliación');request.props.onClick();request.props.onClick();await settle();request.props.onClick();await settle()
  assert.deepEqual(calls,[{url:'/api/whop-reto-merchant-approval/request',body:{confirmed:true,expected:null,consentVersion:1}}])
  tree=ui.render();assert.match(text(tree),/solicitud de afiliación está registrada/);assert.ok(control(tree,'Comprobar vinculación'));assert.doesNotMatch(text(tree),/Solicitar mi afiliación|Ver mi catálogo|Vinculación verificada/)
@@ -218,18 +217,18 @@ test('merchant intake stays gated to own connected Reto, available and unrequest
   assert.doesNotMatch(text(owner({...allOn,...delta}).render()),/Solicitar mi afiliación/)
  }
  const pending=owner({...allOn,initial:record}).render()
- assert.ok(control(pending,'Solicitar mi afiliación'));assert.ok(control(pending,'Comprobar vinculación'))
+ assert.ok(control(pending,'Solicitar mi afiliación'));assert.doesNotMatch(text(pending),/Comprobar vinculación/)
  const requested=owner({...allOn,initial:{...record,reference:{reference:'fixture-A1',code:'fixture-A1'}},merchantRequested:true}).render()
  assert.match(text(requested),/solicitud de afiliación está registrada/);assert.ok(control(requested,'Comprobar vinculación'));assert.doesNotMatch(text(requested),/Solicitar mi afiliación|Ver mi catálogo/)
 })
 test('merchant intake accepts reviewed only with exact verification and revision; uncertainty requires refresh',async()=>{
  for(const verified of [true,false]){
   const ui=owner({automatic:true,whopConnected:true,merchantAvailable:true,catalogoUrl:'/catalogo/maria'},{fetch:async()=>({ok:true,json:async()=>({record:{...record,revision:2,state:'revisada',reference:{reference:'fixture-A1',code:'fixture-A1'},binding:{code:'fixture-A1'}},diagnostic:verified?'connection_verified':'unknown-provider-text',merchantRequested:true})})})
-  all(ui.render()).filter(n=>n.type==='input'&&n.props.type==='checkbox')[1].props.onChange({target:{checked:true}})
+  all(ui.render()).filter(n=>n.type==='input'&&n.props.type==='checkbox')[0].props.onChange({target:{checked:true}})
   control(ui.render(),'Solicitar mi afiliación').props.onClick();await settle()
   const tree=ui.render()
   if(verified){assert.match(text(tree),/Vinculación verificada/);assert.ok(control(tree,'Ver mi catálogo'))}
-  else{assert.match(text(tree),/No pudimos confirmar tu solicitud/);assert.ok(control(tree,'Actualizar'));assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|unknown-provider-text/)}
+  else{assert.match(text(tree),/No pudimos confirmar tu solicitud/);assert.ok(control(tree,'Actualizar estado'));assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|unknown-provider-text|Solicitar mi afiliación/)}
  }
 })
 function buy(env){return harness(cardsFile,{alias:'maria',id:'prod_fixture'},cardDeps,env,'\nexports.__PersonalBuy=PersonalBuy;','__PersonalBuy')}
@@ -322,4 +321,53 @@ test('automatic Reto prioritizes connecting/account-level affiliation; pasting a
  assert.ok(fallback);assert.notEqual(fallback.props.open,true);assert.ok(all(fallback).some(n=>n.type==='input'&&n.props.id==='enlace-whop-personal'))
  assert.match(text(connected),/No necesitás copiar los enlaces de los productos/)
  const legacy=owner({automatic:false}).render();assert.ok(all(legacy).some(n=>n.type==='input'&&n.props.id==='enlace-whop-personal'))
+})
+
+function visibleNodes(node){
+ if(!node||typeof node!=='object')return[]
+ const children=React.Children.toArray(node.props?.children)
+ return[node,...(node.type==='details'&&!node.props.open?children.filter(n=>n?.type==='summary'):children).flatMap(visibleNodes)]
+}
+function primaryLabels(tree){return visibleNodes(tree).filter(n=>n.type==='button'&&n.props.className?.includes('bg-[#294A38]')).map(text)}
+test('automatic Reto presents one primary action for every step and keeps optional links inside closed help',()=>{
+ const base={automatic:true,whopAvailable:true,merchantAvailable:true,catalogoUrl:'/catalogo/maria'}
+ const cases=[
+  [{whopConnected:false},'Conectar Whop'],
+  [{whopConnected:true},'Solicitar mi afiliación'],
+  [{whopConnected:true,initial:record},'Solicitar mi afiliación'],
+  [{whopConnected:true,initial:record,merchantRequested:true},'Comprobar vinculación'],
+  [{whopConnected:true,initial:{...record,state:'revisada'},initialVerified:true},'Copiar enlace'],
+  [{whopConnected:true,merchantAvailable:false},'Actualizar estado'],
+  [{whopConnected:false,whopAvailable:false},'Actualizar estado']
+ ]
+ for(const [options,label] of cases){
+  const tree=owner({...base,...options}).render()
+  assert.deepEqual(primaryLabels(tree),[label])
+  assert.equal(visibleNodes(tree).some(n=>n.type==='input'&&n.props.id==='enlace-whop-personal'),false)
+  assert.equal(visibleNodes(tree).some(n=>n.type==='button'&&text(n)==='Retirar conexión'),false)
+ }
+})
+test('merchant rejection gives only an exact safe diagnostic and a read-only recovery action',async()=>{
+ for(const [estado,pattern] of [['identity_unconfirmed',/comprobar tu identidad/],['denied',/comprobar tu acceso/],['blocked',/estado de tu vinculación cambió/],['invalid_request',/procesar la solicitud/],['unavailable',/confirmar tu solicitud/],['private-provider-response',/confirmar tu solicitud/]]){
+  let calls=0,reload=0
+  const ui=owner({automatic:true,whopConnected:true,merchantAvailable:true},{window:{location:{reload(){reload++}}},fetch:async()=>{calls++;return{ok:false,status:409,json:async()=>({estado,error:'provider-sensitive-data'})}}})
+  visibleNodes(ui.render()).find(n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}})
+  const button=control(ui.render(),'Solicitar mi afiliación');button.props.onClick();button.props.onClick();await settle()
+  const tree=ui.render()
+  assert.deepEqual(primaryLabels(tree),['Actualizar estado']);assert.match(text(tree),pattern);assert.doesNotMatch(text(tree),/private-provider|provider-sensitive|Solicitar mi afiliación|Ver mi catálogo/)
+  control(tree,'Actualizar estado').props.onClick();assert.equal(reload,1);assert.equal(calls,1)
+ }
+})
+test('durably registered merchant request survives transient affiliate verification and shows check, not another request',async()=>{
+ const pending={...record,revision:1,reference:{reference:'fixture-A1',code:'fixture-A1'}},calls=[]
+ const ui=owner({automatic:true,whopConnected:true,merchantAvailable:true,catalogoUrl:'/catalogo/maria'},{fetch:async(url)=>{calls.push(url);return{ok:true,json:async()=>({record:pending,merchantRequested:true,diagnostic:'whop_verification_unavailable'})}}})
+ visibleNodes(ui.render()).find(n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:true}})
+ control(ui.render(),'Solicitar mi afiliación').props.onClick();await settle()
+ const result=ui.render();assert.deepEqual(primaryLabels(result),['Comprobar vinculación'])
+ assert.match(text(result),/solicitud de afiliación está registrada/);assert.doesNotMatch(text(result),/Solicitar mi afiliación|Ver mi catálogo|Vinculación verificada/);assert.deepEqual(calls,['/api/whop-reto-merchant-approval/request'])
+})
+test('a new visibility authorization never labels an older connection as a ready catalog',()=>{
+ const tree=owner({automatic:true,whopConnected:true,merchantAvailable:true,initial:{...record,state:'revisada',showcaseRevision:2},showcaseRevision:3,initialVerified:true,catalogoUrl:'/catalogo/maria'}).render()
+ assert.deepEqual(primaryLabels(tree),['Retirar conexión anterior'])
+ assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|Copiar enlace|Comprobar vinculación|Solicitar mi afiliación/)
 })

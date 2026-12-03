@@ -50,11 +50,40 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  const catalogo=catalogoPublico?onboarding.catalogoUrl!:'/afiliadas/catalogo-personal'
  const catalogoDestino=catalogoPublico?{target:'_blank',rel:'noopener noreferrer'}:{}
  const mensaje=onboarding.estado==='activa'?'Tu afiliación está conectada.':onboarding.estado==='pendiente'?'Completá tu vinculación.':onboarding.estado==='verificando'?'Estamos comprobando tu afiliación.':onboarding.estado==='error'?'No pudimos comprobar tu afiliación.':'Activá tu espacio de ventas.'
- const video=videoBienvenida??(bienvenida?<RetoVideo id={bienvenida.id} registro={registroProgreso&&typeof bienvenida.completada==='boolean'} completada={registroProgreso&&bienvenida.completada===true}/>:null)
+ const video=videoBienvenida??(bienvenida?<RetoVideo id={bienvenida.id} registro={registroProgreso&&typeof bienvenida.completada==='boolean'} completada={registroProgreso&&bienvenida.completada===true} bienvenida/>:null)
  const clasesDelReto=(clases??[]).filter(c=>c.activo&&c.id!==bienvenida?.id).slice().sort((a,b)=>a.orden-b.orden||a.id.localeCompare(b.id))
  const progresoBienvenidaDisponible=registroProgreso&&typeof bienvenida?.completada==='boolean'
  const bienvenidaVista=progresoBienvenidaDisponible&&bienvenida?.completada===true
  const faltaBienvenida=!conectada&&Boolean(bienvenida)&&(secuencia||registroProgreso)&&!bienvenidaVista
+ const topNav=<nav aria-label="Tu espacio del Reto" className={styles.topNav}>
+  <Link href={exclusivo?'/perfil':'/inicio'} className={styles.back}>← {exclusivo?'Mi perfil':'Mi inicio'}</Link>
+  <span className={styles.edition}>The Revolution Argentina <span aria-hidden="true">✳</span> Diciembre</span>
+ </nav>
+ // Render only the current step before verification. A published welcome with
+ // unavailable progress remains pending; an unpublished welcome does not
+ // invent completion and must not stop an otherwise eligible enrollment.
+ if(!conectada){
+  const welcomeStep=Boolean(video)&&!bienvenidaVista
+  return <main data-platform-role="member" className={styles.dashboard}>
+   <div className={styles.onboardingShell}>
+    {topNav}
+    {welcomeStep?<section id="bienvenida-reto" aria-labelledby="bienvenida-titulo" className={styles.onboardingWelcome}>
+     <header className={styles.onboardingHeading}><span className={styles.onboardingStep}>01 · Bienvenida</span><h1 id="bienvenida-titulo">¡Bienvenida al <em>Reto Diciembre!</em></h1><p>Mirá este video de Flor para comenzar.</p></header>
+     <div className={styles.onboardingPlayer} aria-label="Video de bienvenida">{video}</div>
+     {faltaBienvenida?<div className={styles.onboardingFoot}>
+      {progresoBienvenidaDisponible?<p role="status">Cuando termine el video, pasarás automáticamente al siguiente paso.</p>:<p role="alert">No pudimos comprobar tu avance en la bienvenida. <Link href="/reto-diciembre">Volver a intentar</Link></p>}
+     </div>:<div className={styles.onboardingFoot}><Link href={vincular} className={styles.darkButton}>Continuar a la afiliación <IconoReto tipo="flecha"/></Link></div>}
+    </section>:error?<section id="bienvenida-reto" aria-labelledby="bienvenida-titulo" className={styles.onboardingWelcome}>
+     <header className={styles.onboardingHeading}><span className={styles.onboardingStep}>01 · Bienvenida</span><h1 id="bienvenida-titulo">¡Bienvenida al <em>Reto Diciembre!</em></h1><p role="alert">No pudimos comprobar tu video de bienvenida. Volvé a intentar.</p></header>
+     <div className={styles.onboardingFoot}><Link href="/reto-diciembre" className={styles.darkButton}>Volver a intentar <IconoReto tipo="flecha"/></Link></div>
+    </section>:<section id="afiliacion-paso" aria-labelledby="afiliacion-reto" className={styles.onboardingAffiliate}>
+     <header className={styles.onboardingHeading}><span className={styles.onboardingStep}>02 · Tu afiliación</span><h1 id="afiliacion-reto">{mensaje}</h1><p>{onboarding.estado==='error'?(onboarding.error??'Volvé a intentarlo para conocer el estado de tu cuenta.'):onboarding.estado==='pendiente'?'Completá la vinculación con Whop para continuar.':onboarding.estado==='verificando'?'Consultá el estado de tu vinculación.':'Conectá tu cuenta personal de Whop para afiliarte a MujerBlack.'}</p></header>
+     {!bienvenida?<p className={styles.onboardingNotice} role="status">El video de bienvenida todavía no está disponible. Ya podés continuar con tu afiliación.</p>:bienvenidaVista?<p className={styles.onboardingNotice} role="status"><IconoReto tipo="check"/> Bienvenida completada</p>:null}
+     <div className={styles.onboardingFoot}><Link href={vincular} className={styles.darkButton}>{onboarding.estado==='verificando'?'Ver mi vinculación':onboarding.estado==='pendiente'||onboarding.estado==='error'?'Comprobar vinculación':'Vincular mi cuenta'} <IconoReto tipo="flecha"/></Link></div>
+    </section>}
+   </div>
+  </main>
+ }
  const progresoClasesDisponible=registroProgreso&&clasesDelReto.every(c=>typeof c.completada==='boolean')
  const aulaBloqueadaProgreso=conectada&&secuencia&&!progresoClasesDisponible&&clasesDelReto.length>0
  const idsCompletadas=new Set(conectada&&progresoClasesDisponible?clasesDelReto.filter(c=>c.completada===true).map(c=>c.id):[])
@@ -70,10 +99,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
 
  return <main data-platform-role="member" className={styles.dashboard}>
   <div className={styles.container}>
-   <nav aria-label="Tu espacio del Reto" className={styles.topNav}>
-    <Link href={exclusivo?'/perfil':'/inicio'} className={styles.back}>← {exclusivo?'Mi perfil':'Mi inicio'}</Link>
-    <span className={styles.edition}>The Revolution Argentina <span aria-hidden="true">✳</span> Diciembre</span>
-   </nav>
+   {topNav}
 
    <header className={styles.hero}>
     {portada&&<div className={styles.cover}><Image src={portada} width={1600} height={750} priority sizes="(max-width: 1100px) 100vw, 1120px" alt="The Revolution Argentina · Reto Diciembre"/></div>}
