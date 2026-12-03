@@ -33,11 +33,31 @@ function puedeOptimizarFoto(url:string){
 function responsivePhoto(url:string){
  return [256,384,640,828,1080,1200].map(w=>`/_next/image?url=${encodeURIComponent(url)}&w=${w}&q=75 ${w}w`).join(', ')
 }
+// These five reviewed models have separate size products but byte-identical
+// editorial WebP files. Alias only the optimizer request for an exact approved
+// product+photo pair, retaining each product's original src and fallback.
+const FOTOS_IDENTICAS_REVISADAS=[
+ {productId:'prod_3IBM9iEDeejwi',url:'/catalogo/mujerblack/reto-2026-row-419-editorial.webp',canonId:'prod_z0ecaQb8STHws',canonUrl:'/catalogo/mujerblack/reto-2026-row-418-editorial.webp'},
+ {productId:'prod_zi6eWXrDlTcU7',url:'/catalogo/mujerblack/reto-2026-row-426-editorial.webp',canonId:'prod_zd2L17SrN3Z8F',canonUrl:'/catalogo/mujerblack/reto-2026-row-425-editorial.webp'},
+ {productId:'prod_zGsxh9dgytH4w',url:'/catalogo/mujerblack/reto-2026-row-427-editorial.webp',canonId:'prod_zd2L17SrN3Z8F',canonUrl:'/catalogo/mujerblack/reto-2026-row-425-editorial.webp'},
+ {productId:'prod_46d2o7Cf2Qhpc',url:'/catalogo/mujerblack/reto-2026-row-436-editorial.webp',canonId:'prod_eff1x8h7SQ5AF',canonUrl:'/catalogo/mujerblack/reto-2026-row-435-editorial.webp'},
+ {productId:'prod_XHjxI42xCivEb',url:'/catalogo/mujerblack/reto-2026-row-454-editorial.webp',canonId:'prod_rhTVj6lsEJ2xr',canonUrl:'/catalogo/mujerblack/reto-2026-row-453-editorial.webp'},
+ {productId:'prod_g33Q6pmTyDh9j',url:'/catalogo/mujerblack/reto-2026-row-455-editorial.webp',canonId:'prod_rhTVj6lsEJ2xr',canonUrl:'/catalogo/mujerblack/reto-2026-row-453-editorial.webp'},
+ {productId:'prod_cWUnqouK4dkka',url:'/catalogo/mujerblack/reto-2026-row-459-editorial.webp',canonId:'prod_pgLdtS43h2a1v',canonUrl:'/catalogo/mujerblack/reto-2026-row-458-editorial.webp'},
+ {productId:'prod_XA1pZKP4At70K',url:'/catalogo/mujerblack/reto-2026-row-460-editorial.webp',canonId:'prod_pgLdtS43h2a1v',canonUrl:'/catalogo/mujerblack/reto-2026-row-458-editorial.webp'},
+] as const
+export function fuenteOptimizadaCatalogo(raw:unknown,productId:string):string|null{
+ const aprobada=fotoCatalogoPublica(raw,productId)
+ if(!aprobada)return null
+ const exacta=FOTOS_IDENTICAS_REVISADAS.find(f=>f.productId===productId&&f.url===aprobada)
+ return exacta&&fotoCatalogoPublica(exacta.canonUrl,exacta.canonId)===exacta.canonUrl?exacta.canonUrl:aprobada
+}
 function Foto({producto}:{producto:MirrorItem}){
  const [fallo,setFallo]=useState<string|null>(null),[medida,setMedida]=useState<{url:string;width:number;height:number}|null>(null),[falloOptimizado,setFalloOptimizado]=useState<string|null>(null)
  const url=producto.fotoUrl?fotoCatalogoPublica(producto.fotoUrl,producto.id):null
  const revisar=!!url&&[...ENCUADRES_NATIVOS_REVISADOS,...ENCUADRES_LOCALES_REVISADOS].some(f=>f.productId===producto.id&&f.url===url)
- const srcSet=url&&!revisar&&falloOptimizado!==url&&puedeOptimizarFoto(url)?responsivePhoto(url):undefined
+ const fuenteOptimizacion=url?fuenteOptimizadaCatalogo(url,producto.id):null
+ const srcSet=url&&fuenteOptimizacion&&!revisar&&falloOptimizado!==url&&puedeOptimizarFoto(fuenteOptimizacion)?responsivePhoto(fuenteOptimizacion):undefined
  const encuadre=url&&medida?.url===url?encuadreFotoRevisada(producto.id,url,medida.width,medida.height):undefined
  // React hydration can attach after a cached image has fired its load event. Read the
  // same dimensions at attachment, and ignore repeat observations to avoid render loops.
