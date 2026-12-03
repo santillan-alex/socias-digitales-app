@@ -1,8 +1,9 @@
 import { UUID_RESULTADO } from './results'
 import { esCuentaPrueba } from './test-accounts'
+import { RETO_ARS_POR_USD } from './reto-business'
 
 export type FacturacionTotalSocias =
-  | { estado: 'lista'; ars: string; usd: string }
+  | { estado: 'lista'; usd: string }
   | { estado: 'sin_comprobar' }
 
 export const FACTURACION_SOCIAS_DESCONOCIDA: FacturacionTotalSocias = { estado: 'sin_comprobar' }
@@ -18,8 +19,8 @@ function formatearCentavos(value: bigint): string {
 /**
  * The canonical ledger projection supplies net verified gross sales, in minor
  * units, after approved reversals and provider holds. Fail closed on truncated
- * reads, duplicate identities or unexpected QA rows. Commission is not gross
- * and the points conversion rate is not a financial exchange rate.
+ * reads, duplicate identities or unexpected QA rows. Only gross is included;
+ * use the fixed Reto reporting rate, summing minor units before rounding once.
  */
 export function totalizarFacturacionReto(data: unknown, count: unknown): FacturacionTotalSocias {
   if (!Array.isArray(data) || !Number.isSafeInteger(count) || count !== data.length) return FACTURACION_SOCIAS_DESCONOCIDA
@@ -34,5 +35,7 @@ export function totalizarFacturacionReto(data: unknown, count: unknown): Factura
     ars += a
     usd += u
   }
-  return { estado: 'lista', ars: formatearCentavos(ars), usd: formatearCentavos(usd) }
+  const rate = BigInt(RETO_ARS_POR_USD)
+  const usdCentavos = (ars + usd * rate + rate / BigInt(2)) / rate
+  return { estado: 'lista', usd: formatearCentavos(usdCentavos) }
 }

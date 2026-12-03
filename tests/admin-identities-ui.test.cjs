@@ -101,11 +101,13 @@ test('quick dashboard defends its visible list and profile totals from all known
  assert.match(h,/Mismo nombre/);assert.doesNotMatch(h,/qa[0-9]@example.test|No alumna/)
 })
 
-test('tarjeta verde presenta facturación acumulada del Reto con monedas separadas, sin conteos ni ceros inventados',()=>{
+test('tarjeta verde presenta una sola cifra USD con formato de otras métricas y sin explicaciones',()=>{
  const findCard=h=>h.match(/<article[^>]*aria-label="Total ventas socias"[\s\S]*?<\/article>/)?.[0]
- const ok=findCard(ui({facturacionSocias:{estado:'lista',ars:'154.037,75',usd:'35,20'}}).html())
- assert.match(ok,/TOTAL VENTAS SOCIAS/);assert.match(ok,/Facturación verificada · Reto Diciembre/);assert.match(ok,/ARS<\/dt>[\s\S]*?\$ 154\.037,75<\/dd>/);assert.match(ok,/USD<\/dt>[\s\S]*?US\$ 35,20<\/dd>/);assert.match(ok,/otras ventas fuera del Reto aún no incluidas/);assert.match(ok,/font-impact text-2xl font-bold tabular-nums/)
+ const ok=findCard(ui({facturacionSocias:{estado:'lista',usd:'125,77'}}).html())
+ assert.match(ok,/TOTAL VENTAS SOCIAS/);assert.match(ok,/US\$ 125,77/);assert.match(ok,/>Facturación<\/p>/);assert.match(ok,/font-impact text-4xl font-semibold tracking-/)
+ assert.equal((ok.match(/US\$/g)||[]).length,1)
+ assert.doesNotMatch(ok,/ARS|Reto Diciembre|otras ventas|<dl>|<dt>/)
  assert.doesNotMatch(ui().html(),/Ventas internas de afiliadas|Este mes · no incluye el Reto/)
  const unknown=findCard(ui({facturacionSocias:{estado:'sin_comprobar'}}).html());assert.match(unknown,/Sin comprobar/);assert.doesNotMatch(unknown,/US\$|\$ 0/)
- const zero=findCard(ui({facturacionSocias:{estado:'lista',ars:'0',usd:'0'}}).html());assert.match(zero,/\$ 0/);assert.match(zero,/US\$ 0/);assert.doesNotMatch(zero,/Sin comprobar/)
+ const zero=findCard(ui({facturacionSocias:{estado:'lista',usd:'0'}}).html());assert.match(zero,/US\$ 0/);assert.doesNotMatch(zero,/Sin comprobar/)
 })

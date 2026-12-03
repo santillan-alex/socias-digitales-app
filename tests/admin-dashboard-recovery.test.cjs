@@ -26,7 +26,7 @@ function fixture({ user = { id: 'actor' }, authError = null, role = 'admin', pro
   } }
   const Page = load('src/app/admin/page.tsx', {
     '@/lib/admin-solicitudes': solicitudRules,
-    '@/lib/admin-facturacion-server': { leerFacturacionSociasVerificada: async admin => { facturacionCalls.push(admin); return admin ? { estado:'lista', ars:'1.000', usd:'25,50' } : { estado:'sin_comprobar' } } },
+    '@/lib/admin-facturacion-server': { leerFacturacionSociasVerificada: async admin => { facturacionCalls.push(admin); return admin ? { estado:'lista', usd:'26,09' } : { estado:'sin_comprobar' } } },
     '@/lib/admin-solicitudes-server': { leerSolicitudesUnificadas: async (auth, filtro, pagina, soloContadores) => {
       requestCalls.push({ auth, filtro, pagina, soloContadores })
       assert.equal(auth.supabase, supabase); assert.equal(auth.user, user)
@@ -99,7 +99,7 @@ test('the internal catalogue shortcut is only offered to the matching confirmed 
 test('facturación verificada solo se solicita con identidad admin activa confirmada y no suma los pagos ni comisiones',async()=>{
  const user={id:'actor',email_confirmed_at:'2026-12-03T00:00:00Z'}
  const autorizado=fixture({user,includeQA:true}), ok=await autorizado.Page()
- assert.deepEqual(autorizado.facturacionCalls,[true]);assert.deepEqual(ok.props.stats.facturacionSocias,{estado:'lista',ars:'1.000',usd:'25,50'})
+ assert.deepEqual(autorizado.facturacionCalls,[true]);assert.deepEqual(ok.props.stats.facturacionSocias,{estado:'lista',usd:'26,09'})
  for(const options of [{user:{id:'actor'}},{user:{...user,is_anonymous:true}},{user,profileState:'pausada'},{user,profileId:'otra'},{user,authError:{code:'auth_error'}}]){
   const f=fixture(options),out=await f.Page();assert.deepEqual(f.facturacionCalls,[false]);assert.deepEqual(out.props.stats.facturacionSocias,{estado:'sin_comprobar'})
  }
