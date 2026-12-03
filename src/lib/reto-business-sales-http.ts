@@ -2,6 +2,7 @@ import 'server-only'
 import {leerImagenAcotada,ImagenDemasiadoGrande} from './class-cover-server'
 import {autorizarVentasReto,ventasRetoJson,leerVentaReto,proyectarVentasReto,prepararPruebaReto,coincideEnvioReto,type AuthVentasReto} from './reto-business-sales-server'
 import {hashReferenciaNegocioReto} from './reto-business-server'
+import {reconciliarPremiosReto} from './reto-prizes-server'
 import {validarVentaManualReto,validarRevisionNegocioReto,clavePruebaNegocioReto,RETO_BUSINESS_MAX_PROOF} from './reto-business'
 
 export function origenVentasReto(request:Request){return !new URL(request.url).search&&request.headers.get('origin')===new URL(request.url).origin}
@@ -59,7 +60,10 @@ export async function revisarVentaReto(auth:AuthVentasReto,request:Request){
  const saved=await leerVentaReto(auth,input.id)
  if(saved&&saved.state===input.action&&saved.revision===input.revision+1){
   const dto=(await proyectarVentasReto(auth,[saved]))[0]
-  if(input.action!=='approved'||dto.verifiedGrossMinor===input.grossMinor&&dto.verifiedCommissionMinor===input.commissionMinor&&dto.verifiedCommissionCurrency===input.commissionCurrency)return ventasRetoJson({ok:true,venta:dto})
+  if(input.action!=='approved'||dto.verifiedGrossMinor===input.grossMinor&&dto.verifiedCommissionMinor===input.commissionMinor&&dto.verifiedCommissionCurrency===input.commissionCurrency){
+   if((input.action==='approved'||input.action==='reversed')&&typeof saved.owner_id==='string')await reconciliarPremiosReto(saved.owner_id)
+   return ventasRetoJson({ok:true,venta:dto})
+  }
  }
  if(result.error)return ventasRetoJson({error:'No pudimos confirmar la revisión. Actualizá antes de repetir.'},503)
  return ventasRetoJson({error:result.data==='proof_missing'?'El comprobante ya no está disponible.':'La venta cambió. Actualizá antes de volver a revisar.'},result.data==='denied'?403:409)

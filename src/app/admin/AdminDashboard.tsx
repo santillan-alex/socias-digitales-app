@@ -1,10 +1,11 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TIPOS_ACCESO_PANEL, tipoAcceso, estadoFarmasiPanel, contarTiposPanel, filtrarUsuariasPanel, type TipoFiltroAcceso } from '@/lib/admin-usuarias'
 import FarmaciAccessControl from './alumnas/FarmaciAccessControl'
 import AdminWorkflowOverview from './AdminWorkflowOverview'
+import { RetoPremiosBadge } from '@/components/reto/RetoPremios'
 import {esCuentaPrueba} from '@/lib/test-accounts'
 import { versionFicha } from '@/lib/admin-profile-update'
 
@@ -102,6 +103,20 @@ function EmailCuenta({ alumna, errorDirectorio }: { alumna: Alumna; errorDirecto
 export default function AdminDashboard({ alumnas: cuentas, stats, errorDirectorio = false, rankingGeneral }: Props) {
   const alumnas = cuentas.filter(cuenta => cuenta.rol !== 'admin' && !esCuentaPrueba(cuenta.id))
   const router = useRouter()
+  useEffect(() => {
+    // External links from the student directory must still reach the editing
+    // controls even though the duplicate list is collapsed by default.
+    function abrirAccesoActividad() {
+      if (window.location.hash !== '#acceso-actividad') return
+      const panel = document.getElementById('acceso-actividad')
+      const detalles = panel?.closest('details')
+      if (detalles && !detalles.open) detalles.open = true
+      panel?.scrollIntoView({ block: 'start' })
+    }
+    abrirAccesoActividad()
+    window.addEventListener('hashchange', abrirAccesoActividad)
+    return () => window.removeEventListener('hashchange', abrirAccesoActividad)
+  }, [])
   const [busqueda, setBusqueda] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('todas')
   const [filtroTipo, setFiltroTipo] = useState<TipoFiltroAcceso | 'todas'>('todas')
@@ -222,11 +237,13 @@ export default function AdminDashboard({ alumnas: cuentas, stats, errorDirectori
             </article>
             <article className="rounded-[24px] bg-[#F4CAD8] p-5 sm:p-6">
               <div className="flex items-start justify-between"><div><h2 className="mt-2 font-serif text-2xl font-semibold">Tareas pendientes</h2></div><span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FAF7F3] text-[#294A38]" aria-hidden="true">!</span></div>
-              <div className="mt-5 space-y-2 text-sm"><a href="/admin/solicitudes?tipo=desafio" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Desafío</span><strong className="font-impact">{stats.solicitudesDesafioPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes?tipo=farmasi" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Farmasi</span><strong className="font-impact">{stats.solicitudesFarmasiPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes?tipo=reto-diciembre" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Reto Diciembre</span><strong className="font-impact">{!stats.solicitudesRetoHabilitada ? 'No habilitado' : stats.solicitudesRetoPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline">Ver todas las solicitudes</a><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Sin ingreso reciente</span><strong className="font-impact">{inactivasMes}</strong></div><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Perfil por completar</span><strong className="font-impact">{perfilesIncompletos}</strong></div></div>
+              <div className="mt-5 space-y-2 text-sm"><a href="/admin/solicitudes?tipo=desafio" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Desafío</span><strong className="font-impact">{stats.solicitudesDesafioPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes?tipo=farmasi" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Farmasi</span><strong className="font-impact">{stats.solicitudesFarmasiPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes?tipo=reto-diciembre" className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Solicitudes Reto Diciembre</span><strong className="font-impact">{!stats.solicitudesRetoHabilitada ? 'No habilitado' : stats.solicitudesRetoPendientes ?? 'Sin comprobar'}</strong></a><a href="/admin/solicitudes" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline">Ver todas las solicitudes</a>{stats.solicitudesRetoHabilitada && <RetoPremiosBadge soloPendientes />}<div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Sin ingreso reciente</span><strong className="font-impact">{inactivasMes}</strong></div><div className="flex items-center justify-between rounded-xl bg-[#FAF7F3]/75 px-4 py-3"><span>Perfil por completar</span><strong className="font-impact">{perfilesIncompletos}</strong></div></div>
             </article>
           </section>
 
-          <section id="acceso-actividad" className="scroll-mt-5 rounded-[24px] bg-white p-5 sm:p-6">
+          <details className="group min-w-0 rounded-[24px] border border-[#E7DDD5] bg-white p-5 sm:p-6">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-2 font-semibold text-[#294A38] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]"><span>Edición rápida de alumnas <span className="mt-1 block text-xs font-normal text-[#746A64]">Alternativa para gestionar plan base y Farmasi</span></span><span aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180">⌄</span></summary>
+            <div id="acceso-actividad" className="mt-4 scroll-mt-24 border-t border-[#E7DDD5] pt-4">
             {mensajeFicha && <p role="status" className="mb-4 rounded-xl border border-[#294A38]/25 bg-[#F4EFEA] px-4 py-3 text-sm leading-6 text-[#294A38]">{mensajeFicha}</p>}
             {errorDirectorio && <div role="alert" className="mb-4 rounded-xl border border-[#EC9BB6] bg-[#F4CAD8]/35 p-4 text-sm leading-6 text-[#655B56]"><p className="font-semibold text-[#211C19]">No pudimos consultar el directorio de cuentas.</p><p className="mt-1">La lista de alumnas sigue disponible, pero el estado del email no está verificado. No significa que la cuenta no exista o que falte confirmar el correo.</p><a href="/admin" className="mt-2 inline-flex min-h-11 items-center font-semibold text-[#294A38] underline underline-offset-4">Recargar directorio</a></div>}
             {cuentasFarmasiSinComprobar && <p role="alert" className="mb-4 rounded-xl border border-[#EC9BB6] bg-[#FAF7F3] p-4 text-sm leading-6 text-[#655B56]">Hay accesos o solicitudes Farmasi sin comprobar. No los contamos como gratuitas; recargá para consultar su estado.</p>}
@@ -329,7 +346,8 @@ export default function AdminDashboard({ alumnas: cuentas, stats, errorDirectori
                   </tr>
                 ))}
               </tbody></table></div>
-          </section>
+            </div>
+          </details>
         </main>
       </div>
 

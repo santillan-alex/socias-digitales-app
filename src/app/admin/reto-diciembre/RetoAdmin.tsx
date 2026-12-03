@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation'
 import RetoUpload from './RetoUpload'
 import RetoRegistroLink from './RetoRegistroLink'
 import RetoWorkflowNav from './RetoWorkflowNav'
+import {RetoPremiosBadge} from '@/components/reto/RetoPremios'
 type Member={id:string;nombre:string;estado:string;email:string;confirmada:boolean|null;encuestaCompleta:boolean|null;cuentaActiva:boolean|null;esPrueba?:boolean;flujoWhop?:boolean;whopEstado?:'pendiente'|'revisada'|'rechazada'|'retirada'|'sin_vincular'|null}
 type Class={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;tieneVideo:boolean;tipo?:'bienvenida'|'clase'}
 const btn='inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38] disabled:opacity-60'
@@ -32,6 +33,7 @@ export default function RetoAdmin({miembros,clases,aprendizajeHabilitado=false,e
  <p className="mt-3 text-sm leading-6 text-[#655B56]">Inscripciones de esta edición y clases independientes de la formación general.</p>
  <RetoRegistroLink/>
  <RetoWorkflowNav encuesta={encuestaRetoActiva}/>
+ <RetoPremiosBadge/>
  {error&&<p role="alert" className="mt-4 rounded-xl bg-[#F4CAD8] p-4 text-sm text-[#7C1D2A]">{error}</p>}
  {notice&&<p role="status" className="mt-4 text-sm text-[#294A38]">{notice}</p>}
  <section id="inscripciones" className="mt-8 scroll-mt-24"><h2 className="font-serif text-2xl">Inscripciones</h2><p className="mt-2 text-sm text-[#655B56]">En el recorrido nuevo, la verificación de Whop completa el ingreso al Reto. Los accesos de los demás programas no cambian.</p>

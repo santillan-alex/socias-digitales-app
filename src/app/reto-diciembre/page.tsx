@@ -23,6 +23,7 @@ import {aliasCatalogoPersonal} from '@/lib/catalogo-personal'
 import {autorizarComunidad} from '@/lib/community-server'
 import RetoVentasCliente from '@/components/reto/RetoVentasCliente'
 import RetoRanking from '@/components/reto/RetoRanking'
+import RetoPremios from '@/components/reto/RetoPremios'
 import RetoVideo from './RetoVideo'
 import type {ClaseRetoPublica,OnboardingReto} from './RetoClassroom'
 export const metadata={title:'Reto Diciembre · Socias Digitales',robots:{index:false,follow:false}}
@@ -95,5 +96,5 @@ export default async function RetoPage(){
  if((actual.estado!=='aprobada'&&actual.estado!=='pendiente')||actual.usuariaId!==usuariaId||!retoExperienciaNuevaPara(usuariaId)||actual.estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <SolicitarReto inicial={actual.estado}/>
  const activa=actual.estado==='aprobada'&&afiliacionActual.estado==='verificada'
  const onboarding:OnboardingReto={estado:activa?'activa':afiliacionActual.estado==='sin_conectar'?'sin_conectar':afiliacionActual.estado==='pendiente'?'pendiente':'error',enlaceUrl:'/afiliadas/catalogo-personal',...(activa&&muestra.elegible&&muestra.muestra?.publica&&aliasCatalogoPersonal(muestra.muestra.alias)?{catalogoUrl:'/catalogo/'+muestra.muestra.alias}:{})}
- return <RetoClassroom clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} calendario={calendario} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} ranking={activa?<><RetoVentasCliente mostrarResumen={false}/><RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/></>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
+ return <RetoClassroom clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} calendario={calendario} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} ranking={activa?<>{negocio.estado==='listo'&&<RetoPremios/>}<RetoVentasCliente mostrarResumen={false}/><RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/></>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
 }

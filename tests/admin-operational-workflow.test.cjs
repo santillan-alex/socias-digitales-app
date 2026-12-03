@@ -5,16 +5,45 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8')
 function load(p,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(n=>deps[n]??require(n),m,m.exports);return m.exports}
 const html=(C,props)=>renderToStaticMarkup(React.createElement(C,props))
 const workflow='/admin/reto-diciembre'
-test('home has working private operational links and correct public Reto registration, conditionally visible',()=>{
+test('home compacta gestión diaria y Programas centraliza las rutas e inscripciones oficiales',()=>{
  const comp=load('src/app/admin/AdminWorkflowOverview.tsx').default,h=html(comp,{retoHabilitado:true})
- for(const href of ['/admin/invitar','/admin/solicitudes','/admin/alumnas','/admin/classroom','/admin/agenda','/admin/pedidos',workflow,'/admin/whop-single-code',workflow+'#inscripciones',workflow+'#clases',workflow+'/encuesta',workflow+'/ventas','/admin/reto-catalogo']){
-  assert.ok(h.includes('href="'+href+'"'),href);assert.ok(fs.existsSync(path.join(root,'src/app'+href.split('#')[0]+'/page.tsx')),href)
+ for(const href of ['/admin/programas','/admin/solicitudes','/admin/alumnas']) assert.ok(h.includes('href="'+href+'"'),href)
+ assert.equal((h.match(/href=/g)||[]).length,3);assert.doesNotMatch(h,/registro\/reto-diciembre|Copiar enlace/)
+ const hub=load('src/app/admin/programas/AdminProgramas.tsx',{'@/lib/farmasi-registration':{RUTA_FARMASI:'/registro/farmasi',RUTA_REGISTRO_RETO_DICIEMBRE:'/registro/reto-diciembre'}}).default
+ const p=html(hub,{retoHabilitado:true,encuestaRetoHabilitada:true,premiosRetoHabilitados:true})
+ for(const href of ['/admin/invitar','/admin/solicitudes','/admin/alumnas','/admin/classroom','/admin/socias','/admin/desafio','/admin/solicitudes?tipo=desafio','/admin/solicitudes?tipo=farmasi','/admin/lanzamiento',workflow,'/admin/whop-single-code',workflow+'#inscripciones',workflow+'#clases',workflow+'/encuesta',workflow+'/ventas',workflow+'/premios','/admin/reto-catalogo']) {
+  assert.ok(p.includes('href="'+href+'"'),href); assert.ok(fs.existsSync(path.join(root,'src/app'+href.split(/[?#]/)[0]+'/page.tsx')),href)
  }
- assert.match(h,/https:\/\/app\.sociasdigitales\.com\/registro\/reto-diciembre/);assert.match(h,/Copiar enlace/);assert.match(h,/ventana privada/);assert.doesNotMatch(html(comp,{retoHabilitado:false}),/Reto Diciembre/)
- for(const link of ['/registro','/registro/desafio','/registro/socias','/registro/farmasi','/registro/reto-diciembre'])assert.ok(fs.existsSync(path.join(root,'src/app'+link+'/page.tsx')))
+ for(const link of ['/registro/socias','/registro/desafio','/registro/farmasi','/registro/reto-diciembre']) {assert.ok(p.includes('https://app.sociasdigitales.com'+link),link);assert.ok(fs.existsSync(path.join(root,'src/app'+link+'/page.tsx')))}
+ for(const title of ['Socias Digitales','Desafío Socias','Farmasi','Reto Diciembre']) assert.ok(p.includes(title))
+ assert.equal((p.match(/Copiar enlace<\/button>/g)||[]).length,4)
+ const apagado=html(hub,{retoHabilitado:false,encuestaRetoHabilitada:false,premiosRetoHabilitados:false});assert.match(apagado,/Edición no habilitada/);assert.doesNotMatch(apagado,/https:\/\/app.sociasdigitales.com\/registro\/reto-diciembre|href="\/admin\/reto-diciembre\/encuesta"|href="\/admin\/reto-diciembre\/premios"/)
+ const sinDetalles=html(hub,{retoHabilitado:true,encuestaRetoHabilitada:false,premiosRetoHabilitados:false});assert.doesNotMatch(sinDetalles,/href="\/admin\/reto-diciembre\/(encuesta|premios)"/)
+ const dashboard=read('src/app/admin/AdminDashboard.tsx');assert.match(dashboard,/<details[^>]*>[\s\S]*?Edición rápida de alumnas[\s\S]*?id="acceso-actividad"/);assert.match(dashboard,/guardarFicha/);assert.match(dashboard,/stats\.solicitudesRetoHabilitada && <RetoPremiosBadge soloPendientes/)
+})
+test('copiar desde Programas usa el enlace oficial completo y nunca afirma copia cuando falla',async()=>{
+ const camb=[];const hub=load('src/app/admin/programas/AdminProgramas.tsx',{react:{useState:ini=>[ini,next=>camb.push(next)]},'@/lib/farmasi-registration':{RUTA_FARMASI:'/registro/farmasi',RUTA_REGISTRO_RETO_DICIEMBRE:'/registro/reto-diciembre'}}).default
+ const btn=[];function walk(el){if(Array.isArray(el)){el.forEach(walk);return}if(!el?.props)return;if(el.type==='button')btn.push(el);walk(el.props.children)}
+ walk(hub({retoHabilitado:true,encuestaRetoHabilitada:true,premiosRetoHabilitados:true}))
+ const copied=[], original=Object.getOwnPropertyDescriptor(globalThis,'navigator')
+ try {
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{writeText:async value=>copied.push(value)}}})
+  for(const b of btn){await b.props.onClick();await Promise.resolve()}
+  assert.deepEqual(copied,['socias','desafio','farmasi','reto-diciembre'].map(path=>'https://app.sociasdigitales.com/registro/'+path));assert.deepEqual(camb.filter(Boolean).map(c=>c.estado),['ok','ok','ok','ok'])
+  globalThis.navigator.clipboard.writeText=async()=>{throw Error('denied')};await btn.at(-1).props.onClick();await Promise.resolve();assert.deepEqual(camb.at(-1),{id:'reto',estado:'error'})
+ }finally{if(original)Object.defineProperty(globalThis,'navigator',original);else delete globalThis.navigator}
+})
+test('Programas exige administrador y conserva flags de publicación de cada edición',async()=>{
+ const prevBusiness=process.env.SOCIAS_RETO_BUSINESS_ENABLED, prevSchema=process.env.SOCIAS_RETO_BUSINESS_SCHEMA_READY
+ const loadPage=auth=>load('src/app/admin/programas/page.tsx',{'next/navigation':{redirect:p=>{throw new Error(p)}},'@/lib/admin-auth':{autorizarAdmin:async()=>auth},'@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>true},'@/lib/reto-encuesta-access':{encuestaRetoHabilitada:()=>false},'./AdminProgramas':{default:()=>null}}).default
+ try {
+  await assert.rejects(loadPage({error:{status:401}})(),/login/);await assert.rejects(loadPage({error:{status:403}})(),/perfil/);await assert.rejects(loadPage({user:{is_anonymous:true}})(),/login/)
+  process.env.SOCIAS_RETO_BUSINESS_ENABLED='true';process.env.SOCIAS_RETO_BUSINESS_SCHEMA_READY='false';const page=loadPage({user:{id:'fixture'}});let p=await page();assert.equal(p.props.retoHabilitado,true);assert.equal(p.props.encuestaRetoHabilitada,false);assert.equal(p.props.premiosRetoHabilitados,false)
+  process.env.SOCIAS_RETO_BUSINESS_SCHEMA_READY='true';p=await page();assert.equal(p.props.premiosRetoHabilitados,true)
+ }finally{if(prevBusiness===undefined)delete process.env.SOCIAS_RETO_BUSINESS_ENABLED;else process.env.SOCIAS_RETO_BUSINESS_ENABLED=prevBusiness;if(prevSchema===undefined)delete process.env.SOCIAS_RETO_BUSINESS_SCHEMA_READY;else process.env.SOCIAS_RETO_BUSINESS_SCHEMA_READY=prevSchema}
 })
 test('new Reto ongoing state never offers obsolete manual approval; legacy and test filtering remain',()=>{
- const comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'./RetoRegistroLink':{default:()=>null},'./RetoUpload':{default:()=>null},'./RetoWorkflowNav':load('src/app/admin/reto-diciembre/RetoWorkflowNav.tsx')}).default
+ const comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'./RetoRegistroLink':{default:()=>null},'./RetoUpload':{default:()=>null},'./RetoWorkflowNav':load('src/app/admin/reto-diciembre/RetoWorkflowNav.tsx'),'@/components/reto/RetoPremios':{RetoPremiosBadge:()=>null}}).default
  const row=(id,other={})=>({id:String(id),nombre:'Cuenta '+id,email:'cuenta'+id+'@example.invalid',estado:'pendiente',confirmada:true,encuestaCompleta:true,cuentaActiva:true,...other})
  const h=html(comp,{miembros:[row(1),row(2,{flujoWhop:true,whopEstado:'pendiente'}),row(3,{flujoWhop:true,whopEstado:null}),row(4,{esPrueba:true}),row(5,{flujoWhop:true,estado:'aprobada',whopEstado:'revisada'})],clases:[],encuestaRetoActiva:true})
  assert.equal((h.match(/>Aprobar<\/button>/g)||[]).length,1);assert.match(h,/No hace falta aprobar el Reto por separado/);assert.match(h,/No pudimos comprobar el estado/);assert.match(h,/Vinculación registrada/);assert.match(h,/Retirar acceso/);assert.doesNotMatch(h,/cuenta4@example.invalid/);assert.match(h,/Mostrar cuentas de prueba/)

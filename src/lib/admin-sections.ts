@@ -1,6 +1,7 @@
 // Misma navegación en Inicio y en cada sección; no se pierden módulos en móvil.
 export const ADMIN_SECTIONS = [
   { href: '/admin', label: 'Vista general', icon: 'inicio' },
+  { href: '/admin/programas', label: 'Programas', icon: 'clases' },
   { href: '/admin/alumnas', label: 'Todas las alumnas', icon: 'solicitudes' },
   { href: '/admin/solicitudes', label: 'Solicitudes de acceso', icon: 'solicitudes' },
   { href: '/admin/modulos-accesos', label: 'Gestión de módulos', icon: 'configuracion' },
@@ -10,6 +11,7 @@ export const ADMIN_SECTIONS = [
   { href: '/admin/reto-diciembre', label: 'Reto Diciembre', icon: 'solicitudes' },
   { href: '/admin/whop-single-code', label: 'Vinculaciones Whop', icon: 'solicitudes' },
   { href: '/admin/reto-diciembre/encuesta', label: 'Encuesta del Reto', icon: 'encuesta' },
+  { href: '/admin/reto-diciembre/premios', label: 'Premios del ranking', icon: 'logros' },
   { href: '/admin/reto-diciembre/ventas', label: 'Ventas del Reto', icon: 'resultados' },
   { href: '/admin/encuesta', label: 'Encuesta', icon: 'encuesta' },
   { href: '/admin/invitar', label: 'Invitaciones y Farmasi', icon: 'invitaciones' },
