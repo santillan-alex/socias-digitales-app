@@ -133,3 +133,79 @@ test('notification inbox nav is separate from private replies, and Reto help req
  assert.match(read('src/app/admin/notificaciones/NotificacionesAdmin.tsx'),/consultasHabilitadas&&<BandejaComunicacionNav actual="avisos"/)
  for(const f of ['src/app/reto-diciembre/ayuda/AyudaReto.tsx','src/app/admin/notificaciones/consultas/ConsultasAdmin.tsx'])assert.doesNotMatch(read(f),/\/api\/admin\/avisos|\/api\/push|mailto:|type="file"|dangerouslySetInnerHTML/)
 })
+
+const imagen={tipo:'imagen',mime:'image/webp'}
+const png=()=>new File([new Uint8Array([1,2,3])],'captura.png',{type:'image/png'})
+test('validates safe attachment DTO, keeps legacy text-only, builds exact same-origin URLs with no provider/storage metadata',()=>{
+ const attached={...msg(1,'alumna',''),adjunto:imagen}
+ assert.deepEqual(ui.leerConsultaPropiaUI(own({...conversation,mensajes:[attached]})).conversacion.mensajes,[attached])
+ assert.deepEqual(ui.leerConsultaAdminUI(own({...admin,mensajes:[{...msg(1,'equipo','Miralo acá'),adjunto:imagen}]}),id).mensajes[0].adjunto,imagen)
+ assert.ok(ui.leerConsultaPropiaUI(own({...conversation,mensajes:[{...msg(1),adjunto:null}]})))
+ for(const m of [{...attached,adjunto:null}, {...attached,adjunto:{...imagen,url:'https://example.invalid'}}
+  ,{...attached,adjunto:{...imagen,mime:'image/svg+xml'}},{...attached,adjunto:{...imagen,tipo:'video'}},{...attached,adjunto:undefined},{...attached,storage_path:'private'},{...attached,texto:' Hola '},{...attached,texto:'\u0000'}]){
+  assert.equal(ui.leerConsultaPropiaUI(own({...conversation,mensajes:[m]})),null)
+ }
+ assert.equal(ui.enlaceAdjuntoConsultaUI(false,id,1),'/api/reto-diciembre/soporte/'+id+'/1/adjunto')
+ assert.equal(ui.enlaceAdjuntoConsultaUI(true,id,2),'/api/admin/notificaciones/consultas/'+id+'/2/adjunto')
+ for(const [badId,badSeq] of [[id,0],[id,'1'],['../admin',1],['https://example.invalid',1],[id,1.5]])assert.equal(ui.enlaceAdjuntoConsultaUI(false,badId,badSeq),null)
+ assert.equal(ui.normalizarMensajeConsulta('',png()),'');assert.equal(ui.normalizarMensajeConsulta('  Hola  ',png()),'Hola');assert.equal(ui.normalizarMensajeConsulta('   ',png()),'')
+ assert.equal(ui.normalizarMensajeConsulta('',null),null);assert.equal(ui.normalizarMensajeConsulta('Hola',new File(['x'],'a.svg',{type:'image/svg+xml'})),null);assert.equal(ui.normalizarMensajeConsulta('x'.repeat(2001),png()),null)
+ assert.ok(ui.adjuntoConsultaValido(new File(['x'],'a.webp',{type:'image/webp'})))
+ assert.equal(ui.adjuntoConsultaValido(new File([new Uint8Array(3*1024*1024+1)],'a.png',{type:'image/png'})),false)
+ const bubble=renderToStaticMarkup(React.createElement(presentacion.ConversacionMensajes,{conversacion:{...conversation,mensajes:[attached]},admin:false,ocupado:false,alCargarAnteriores(){}}))
+ assert.match(bubble,new RegExp('src="/api/reto-diciembre/soporte/'+id+'/1/adjunto"'));assert.match(bubble,/alt="Imagen adjunta a la consulta"/);assert.match(bubble,/referrerPolicy="no-referrer"/);assert.doesNotMatch(bubble,/storage|https:\/\/|data:/)
+ const panel=renderToStaticMarkup(React.createElement(presentacion.ConversacionMensajes,{conversacion:{...admin,mensajes:[attached]},admin:true,ocupado:false,alCargarAnteriores(){}}))
+ assert.match(panel,new RegExp('src="/api/admin/notificaciones/consultas/'+id+'/1/adjunto"'))
+})
+test('student can send an image alone; multipart exact fields, retained attachment/ID after failure, new bubble on confirmation',async()=>{
+ const h=harness('src/app/reto-diciembre/ayuda/AyudaReto.tsx'),calls=[];let attempt=0,thread=null
+ const original=global.fetch,archivo=png()
+ global.fetch=async(url,opts)=>{calls.push({url,opts});assert.equal(url,'/api/reto-diciembre/soporte')
+  if(opts.method==='GET')return response(own(thread))
+  assert.ok(opts.body instanceof FormData);assert.equal(opts.headers,undefined)
+  assert.deepEqual([...opts.body.keys()],['payload','adjunto']);const body=JSON.parse(opts.body.get('payload'));assert.deepEqual(Object.keys(body).sort(),['accion','requestId','texto']);assert.equal(body.texto,'')
+  assert.equal(opts.body.get('adjunto').name,'captura.png')
+  if(++attempt===1)return response({},503)
+  thread={...conversation,mensajes:[{...msg(1,'alumna',''),adjunto:imagen}]};return response({ok:true})
+ }
+ try{
+  h.render();h.effects[0]();await settle();let tree=h.render();assert.match(h.html(tree),/Adjuntar imagen/);assert.match(h.html(tree),/accept="image\/jpeg,image\/png,image\/webp"/)
+  h.editor(tree).props.alEnviar();await settle();assert.equal(calls.length,1)
+  h.editor(tree).props.alAdjuntar(archivo);tree=h.render();assert.match(h.html(tree),/captura.png/);assert.match(h.html(tree),/Quitar imagen/);h.editor(tree).props.alEnviar();await settle();tree=h.render()
+  assert.equal(h.editor(tree).props.archivo,archivo);assert.match(h.html(tree),/No pudimos completar/);h.editor(tree).props.alEnviar();await settle();tree=h.render()
+  const payloads=calls.filter(c=>c.opts.method==='POST').map(c=>JSON.parse(c.opts.body.get('payload')))
+  assert.equal(payloads.length,2);assert.equal(payloads[0].requestId,payloads[1].requestId);assert.equal(h.editor(tree).props.archivo,null);assert.match(h.html(tree),/Abrir imagen/);assert.match(h.html(tree),/Mensaje enviado al equipo/)
+ }finally{global.fetch=original}
+})
+test('Flor replies to one student with text + attachment; stale response preserves exact isolated draft until refreshed',async()=>{
+ const h=harness('src/app/admin/notificaciones/consultas/ConsultasAdmin.tsx'),calls=[];let thread={...admin,sinLeer:0},attempt=0
+ const original=global.fetch,archivo=png(),otro={...admin,id:other,nombre:'Segunda alumna'}
+ const summaryOf=c=>{const {mensajes,hayMasAntiguos,...row}=c;return row}
+ global.fetch=async(url,opts)=>{calls.push({url,opts})
+  if(opts.method==='GET')return response(url.includes('?id=')?own(url.includes(other)?otro:thread):list([summaryOf(thread),summaryOf(otro)]))
+  assert.ok(opts.body instanceof FormData);const b=JSON.parse(opts.body.get('payload'));assert.equal(b.id,id);assert.equal(b.texto,'Mirá esta captura');assert.equal(opts.body.get('adjunto').name,'captura.png')
+  if(++attempt===1)return response({},409)
+  thread={...thread,estado:'respondida',revision:2,ultimoSeq:2,mensajes:[...thread.mensajes,{...msg(2,'equipo',b.texto),adjunto:imagen}]};return response({ok:true})
+ }
+ try{
+  h.render();h.effects[0]();await settle();let tree=h.render();h.button(tree,'Alumna de prueba').props.onClick();await settle();tree=h.render()
+  h.editor(tree).props.alCambiar('Mirá esta captura');h.editor(tree).props.alAdjuntar(archivo);tree=h.render();h.editor(tree).props.alEnviar();await settle();tree=h.render()
+  assert.equal(h.editor(tree).props.disabled,true);assert.equal(h.editor(tree).props.archivo,archivo);assert.equal(h.editor(tree).props.texto,'Mirá esta captura')
+  h.button(tree,'Segunda alumna').props.onClick();await settle();tree=h.render();assert.equal(h.editor(tree).props.archivo,null);assert.equal(h.editor(tree).props.texto,'')
+  h.button(tree,'Alumna de prueba').props.onClick();await settle();tree=h.render();assert.equal(h.editor(tree).props.archivo,archivo);assert.equal(h.editor(tree).props.texto,'Mirá esta captura')
+  h.editor(tree).props.alEnviar();await settle();tree=h.render()
+  const writes=calls.filter(c=>c.opts.method==='POST').map(c=>JSON.parse(c.opts.body.get('payload')))
+  assert.equal(writes.length,2);assert.equal(writes[0].requestId,writes[1].requestId);assert.equal(h.editor(tree).props.archivo,null);assert.match(h.html(tree),/Abrir imagen/);assert.match(h.html(tree),/Mirá esta captura/)
+ }finally{global.fetch=original}
+})
+test('revoked student access removes draft and private previews; malformed image can never send',async()=>{
+ const h=harness('src/app/reto-diciembre/ayuda/AyudaReto.tsx'),calls=[];const original=global.fetch
+ let deny=false
+ global.fetch=async(url,opts)=>{calls.push({url,opts});return deny?response({},403):response(own({...conversation,mensajes:[{...msg(1),adjunto:imagen}]}))}
+ try{
+  h.render();h.effects[0]();await settle();let tree=h.render()
+  h.editor(tree).props.alAdjuntar(new File(['x'],'bad.svg',{type:'image/svg+xml'}));h.editor(tree).props.alCambiar('hola');tree=h.render();h.editor(tree).props.alEnviar();await settle();assert.equal(calls.length,1)
+  h.editor(tree).props.alAdjuntar(png());tree=h.render();assert.match(h.html(tree),/captura.png/)
+  deny=true;h.button(tree,'Actualizar').props.onClick();await settle();tree=h.render();assert.equal(h.editor(tree),undefined);assert.doesNotMatch(h.html(tree),/captura.png|Abrir imagen/)
+ }finally{global.fetch=original}
+})

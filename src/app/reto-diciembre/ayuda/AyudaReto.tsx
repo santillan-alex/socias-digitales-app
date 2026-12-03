@@ -1,16 +1,16 @@
 'use client'
 
 import {useCallback,useEffect,useRef,useState} from 'react'
-import {consultaGuardadaUI,leerConsultaPropiaUI,sumarMensajesAnteriores,normalizarTextoConsulta,nuevoRequestIdConsulta,textoConsultaValido,type ConversacionConsulta} from '@/lib/reto-soporte-ui'
+import {consultaGuardadaUI,leerConsultaPropiaUI,sumarMensajesAnteriores,normalizarMensajeConsulta,nuevoRequestIdConsulta,mensajeConsultaValido,type ConversacionConsulta} from '@/lib/reto-soporte-ui'
 import {AvisoConsulta,botonClaro,ConversacionMensajes,EditorConsulta,EstadoConsulta} from '@/components/soporte/ConsultasPresentacion'
 import {accesoPerdido,mensajeErrorConsulta,solicitudConsulta} from '@/components/soporte/consulta-http'
 const endpoint='/api/reto-diciembre/soporte'
 
 export default function AyudaReto(){
- const [conversacion,setConversacion]=useState<ConversacionConsulta|null>(null),[lista,setLista]=useState(false),[texto,setTexto]=useState('')
+ const [conversacion,setConversacion]=useState<ConversacionConsulta|null>(null),[lista,setLista]=useState(false),[texto,setTexto]=useState(''),[archivo,setArchivo]=useState<File|null>(null),[errorAdjunto,setErrorAdjunto]=useState('')
  const [operacion,setOperacion]=useState<'lectura'|'anterior'|'mensaje'|null>('lectura'),[error,setError]=useState(''),[aviso,setAviso]=useState('')
- const active=useRef<AbortController|null>(null),intento=useRef<{texto:string;id:string}|null>(null)
- const limpiarAcceso=useCallback(()=>{setConversacion(null);setLista(false);setTexto('');intento.current=null},[])
+ const active=useRef<AbortController|null>(null),intento=useRef<{texto:string;archivo:File|null;id:string}|null>(null)
+ const limpiarAcceso=useCallback(()=>{setConversacion(null);setLista(false);setTexto('');setArchivo(null);setErrorAdjunto('');intento.current=null},[])
  const cargarActual=useCallback(async(c:AbortController)=>{
   const data=leerConsultaPropiaUI(await solicitudConsulta(endpoint,c.signal))
   if(!data)throw Error('invalid')
@@ -44,19 +44,20 @@ export default function AyudaReto(){
    if(!c.signal.aborted&&active.current===c)setConversacion(merged)
   })
  }
+ function cambiarArchivo(v:File|null){if(v!==archivo)intento.current=null;setArchivo(v)}
  function enviar(){
-  if(!lista||!textoConsultaValido(texto)||active.current)return
-  const envio=normalizarTextoConsulta(texto)
-  if(!envio)return
+  if(!lista||!mensajeConsultaValido(texto,archivo)||errorAdjunto||active.current)return
+  const envio=normalizarMensajeConsulta(texto,archivo)
+  if(envio===null)return
   // Keep the exact same request ID on retry of an uncertain submission so
   // a network timeout cannot cause a duplicate message.
-  try{if(intento.current?.texto!==envio)intento.current={texto:envio,id:nuevoRequestIdConsulta()}}catch{setError('No pudimos preparar tu mensaje. Probá actualizar la página.');return}
+  try{if(intento.current?.texto!==envio||intento.current.archivo!==archivo)intento.current={texto:envio,archivo,id:nuevoRequestIdConsulta()}}catch{setError('No pudimos preparar tu mensaje. Probá actualizar la página.');return}
   const requestId=intento.current?.id;if(!requestId)return
   void ejecutar('mensaje',async c=>{
-   const ok=consultaGuardadaUI(await solicitudConsulta(endpoint,c.signal,{accion:'mensaje',requestId,texto:envio}))
+   const ok=consultaGuardadaUI(await solicitudConsulta(endpoint,c.signal,{accion:'mensaje',requestId,texto:envio},archivo))
    if(!ok)throw Error()
    if(c.signal.aborted||active.current!==c)return
-   intento.current=null;setTexto('');setAviso('Mensaje enviado al equipo.')
+   intento.current=null;setTexto('');setArchivo(null);setErrorAdjunto('');setAviso('Mensaje enviado al equipo.')
    try{await cargarActual(c)}catch(e){if(!c.signal.aborted&&active.current===c){if(accesoPerdido(e))limpiarAcceso();setError('Tu mensaje se guardó. Actualizá para ver la conversación.');setLista(false)}}
   })
  }
@@ -70,8 +71,8 @@ export default function AyudaReto(){
    {lista&&!conversacion&&<div className="rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5"><p className="font-serif text-2xl text-[#211C19]">¿En qué podemos ayudarte?</p><p className="mt-2 text-sm leading-6 text-[#655B56]">Escribinos tu duda sobre el Reto, las clases, tu cuenta o la afiliación. Tu conversación queda guardada acá.</p></div>}
    {conversacion&&<><ConversacionMensajes conversacion={conversacion} admin={false} ocupado={operacion!==null} alCargarAnteriores={anteriores}/>{conversacion.estado==='resuelta'&&<p className="rounded-xl bg-[#E9EFE7] px-3 py-2 text-sm text-[#294A38]">Esta consulta fue resuelta. Podés escribirnos otra vez si necesitás ayuda.</p>}</>}
    {error&&<AvisoConsulta error>{error}</AvisoConsulta>}{aviso&&<AvisoConsulta>{aviso}</AvisoConsulta>}
-   {lista&&<EditorConsulta id="mensaje-ayuda-reto" texto={texto} alCambiar={setTexto} alEnviar={enviar} ocupado={operacion==='mensaje'} disabled={operacion!==null&&operacion!=='mensaje'} accion="Enviar mensaje" placeholder="Contanos qué necesitás…"/>}
-   <p className="text-xs leading-5 text-[#655B56]">Esta conversación es privada entre vos y el equipo. No compartas contraseñas ni datos de tarjetas.</p>
+   {lista&&<EditorConsulta id="mensaje-ayuda-reto" texto={texto} alCambiar={setTexto} archivo={archivo} alAdjuntar={cambiarArchivo} errorAdjunto={errorAdjunto} alErrorAdjunto={setErrorAdjunto} alEnviar={enviar} ocupado={operacion==='mensaje'} disabled={operacion!==null&&operacion!=='mensaje'} accion="Enviar mensaje" placeholder="Contanos qué necesitás…"/>}
+   <p className="text-xs leading-5 text-[#655B56]">Esta conversación es privada entre vos y el equipo. No compartas contraseñas ni datos de tarjetas, tampoco en capturas.</p>
   </div>
  </section>
 }

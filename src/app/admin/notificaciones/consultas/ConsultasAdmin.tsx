@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {avisarBandejaConsultasActualizada} from '@/lib/admin-consultas-avisos'
-import {consultaGuardadaUI,fechaConsulta,leerBandejaConsultasUI,leerConsultaAdminUI,sumarMensajesAnteriores,normalizarTextoConsulta,nuevoRequestIdConsulta,textoConsultaValido,type BandejaConsultas,type ConversacionConsultaAdmin} from '@/lib/reto-soporte-ui'
+import {consultaGuardadaUI,fechaConsulta,leerBandejaConsultasUI,leerConsultaAdminUI,sumarMensajesAnteriores,normalizarMensajeConsulta,nuevoRequestIdConsulta,mensajeConsultaValido,type BandejaConsultas,type ConversacionConsultaAdmin} from '@/lib/reto-soporte-ui'
 import {AvisoConsulta,botonClaro,ConversacionMensajes,EditorConsulta,EstadoConsulta} from '@/components/soporte/ConsultasPresentacion'
 import {accesoPerdido,ErrorConsulta,mensajeErrorConsulta,solicitudConsulta} from '@/components/soporte/consulta-http'
 const endpoint='/api/admin/notificaciones/consultas'
@@ -10,9 +10,9 @@ type Trabajo='bandeja'|'conversacion'|'anterior'|'mensaje'|'resolver'
 export default function ConsultasAdmin(){
  const [bandeja,setBandeja]=useState<BandejaConsultas|null>(null),[pagina,setPagina]=useState(1),[seleccion,setSeleccion]=useState<string|null>(null),[conversacion,setConversacion]=useState<ConversacionConsultaAdmin|null>(null)
  const [trabajo,setTrabajo]=useState<Trabajo|null>('bandeja'),[error,setError]=useState(''),[aviso,setAviso]=useState(''),[actualizacionNecesaria,setActualizacionNecesaria]=useState(false)
- const [borradores,setBorradores]=useState<Record<string,string>>({})
- const active=useRef<AbortController|null>(null),intentos=useRef(new Map<string,{texto:string;requestId:string}>())
- const limpiarAcceso=useCallback(()=>{setBandeja(null);setConversacion(null);setSeleccion(null);setBorradores({});intentos.current.clear()},[])
+ const [borradores,setBorradores]=useState<Record<string,string>>({}),[adjuntos,setAdjuntos]=useState<Record<string,File|null>>({}),[erroresAdjuntos,setErroresAdjuntos]=useState<Record<string,string>>({})
+ const active=useRef<AbortController|null>(null),intentos=useRef(new Map<string,{texto:string;archivo:File|null;requestId:string}>())
+ const limpiarAcceso=useCallback(()=>{setBandeja(null);setConversacion(null);setSeleccion(null);setBorradores({});setAdjuntos({});setErroresAdjuntos({});intentos.current.clear()},[])
  const cargarBandeja=useCallback(async(c:AbortController,n:number)=>{
   const d=leerBandejaConsultasUI(await solicitudConsulta(endpoint+(n===1?'':'?pagina='+String(n)),c.signal),n)
   if(!d)throw Error()
@@ -81,20 +81,22 @@ export default function ConsultasAdmin(){
    if(!c.signal.aborted&&active.current===c)setConversacion(merged)
   })
  }
- const texto=seleccion?borradores[seleccion]??'':''
+ const texto=seleccion?borradores[seleccion]??'':'',archivo=seleccion?adjuntos[seleccion]??null:null,errorAdjunto=seleccion?erroresAdjuntos[seleccion]??'':''
  function cambiarTexto(v:string){if(seleccion)setBorradores(prev=>({...prev,[seleccion]:v}))}
+ function cambiarArchivo(v:File|null){if(seleccion){if(v!==archivo)intentos.current.delete(seleccion);setAdjuntos(prev=>({...prev,[seleccion]:v}))}}
+ function cambiarErrorAdjunto(v:string){if(seleccion)setErroresAdjuntos(prev=>({...prev,[seleccion]:v}))}
  function responder(){
-  if(!conversacion||actualizacionNecesaria||!textoConsultaValido(texto)||active.current)return
-  const actual=conversacion,envio=normalizarTextoConsulta(texto),previo=intentos.current.get(actual.id)
-  if(!envio)return
+  if(!conversacion||actualizacionNecesaria||!mensajeConsultaValido(texto,archivo)||errorAdjunto||active.current)return
+  const actual=conversacion,envio=normalizarMensajeConsulta(texto,archivo),previo=intentos.current.get(actual.id)
+  if(envio===null)return
   let requestId:string
-  try{requestId=previo?.texto===envio?previo.requestId:nuevoRequestIdConsulta()}catch{setError('No pudimos preparar la respuesta. Probá actualizar la página.');return}
-  intentos.current.set(actual.id,{texto:envio,requestId})
+  try{requestId=previo?.texto===envio&&previo.archivo===archivo?previo.requestId:nuevoRequestIdConsulta()}catch{setError('No pudimos preparar la respuesta. Probá actualizar la página.');return}
+  intentos.current.set(actual.id,{texto:envio,archivo,requestId})
   void ejecutar('mensaje',async c=>{
-   const ok=consultaGuardadaUI(await solicitudConsulta(endpoint,c.signal,{accion:'mensaje',id:actual.id,revision:actual.revision,requestId,texto:envio}))
+   const ok=consultaGuardadaUI(await solicitudConsulta(endpoint,c.signal,{accion:'mensaje',id:actual.id,revision:actual.revision,requestId,texto:envio},archivo))
    if(!ok)throw Error()
    if(c.signal.aborted||active.current!==c)return
-   intentos.current.delete(actual.id);setBorradores(prev=>({...prev,[actual.id]:''}));setAviso('Respuesta enviada dentro de la plataforma.')
+   intentos.current.delete(actual.id);setBorradores(prev=>({...prev,[actual.id]:''}));setAdjuntos(prev=>({...prev,[actual.id]:null}));setErroresAdjuntos(prev=>({...prev,[actual.id]:''}));setAviso('Respuesta enviada dentro de la plataforma.')
    try{await cargarDetalle(c,actual.id,pagina,false);await cargarBandeja(c,pagina)}catch(e){
     if(!c.signal.aborted&&active.current===c){if(accesoPerdido(e))limpiarAcceso();setActualizacionNecesaria(true);setError('La respuesta se guardó. Actualizá para comprobar la bandeja.')}
    }
@@ -140,7 +142,7 @@ export default function ConsultasAdmin(){
      <div className="min-w-0 space-y-4 p-4 sm:p-5">
       <ConversacionMensajes conversacion={conversacion} admin ocupado={ocupado} alCargarAnteriores={anteriores}/>
       {actualizacionNecesaria&&<AvisoConsulta error>Actualizá antes de enviar otra respuesta.</AvisoConsulta>}
-      {conversacion.estado==='resuelta'?<p className="rounded-xl bg-[#E9EFE7] p-3 text-sm text-[#294A38]">Consulta resuelta. Si la alumna vuelve a escribir, aparecerá pendiente nuevamente.</p>:<EditorConsulta id="respuesta-consulta-privada" texto={texto} alCambiar={cambiarTexto} alEnviar={responder} ocupado={trabajo==='mensaje'} disabled={ocupado&&trabajo!=='mensaje'||actualizacionNecesaria} accion="Enviar respuesta" placeholder="Respondé a la alumna…"/>}
+      {conversacion.estado==='resuelta'?<p className="rounded-xl bg-[#E9EFE7] p-3 text-sm text-[#294A38]">Consulta resuelta. Si la alumna vuelve a escribir, aparecerá pendiente nuevamente.</p>:<EditorConsulta id="respuesta-consulta-privada" texto={texto} alCambiar={cambiarTexto} archivo={archivo} alAdjuntar={cambiarArchivo} errorAdjunto={errorAdjunto} alErrorAdjunto={cambiarErrorAdjunto} alEnviar={responder} ocupado={trabajo==='mensaje'} disabled={ocupado&&trabajo!=='mensaje'||actualizacionNecesaria} accion="Enviar respuesta" placeholder="Respondé a la alumna…"/>}
       {conversacion.estado!=='resuelta'&&<div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7DDD5] pt-3"><p className="max-w-sm text-xs leading-5 text-[#655B56]">Cuando termines de atenderla, podés marcar la consulta como resuelta.</p><button type="button" disabled={ocupado||actualizacionNecesaria} onClick={resolver} className={botonClaro}>{trabajo==='resolver'?'Guardando…':'Marcar resuelta'}</button></div>}
      </div>
     </>}

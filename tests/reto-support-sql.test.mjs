@@ -106,3 +106,49 @@ test('in-app staff notification counts every immutable student send, retry never
  // Explicit deletion of a synthetic profile cascades its private support data; no orphan alert retained.
  await db.query("update auth.sessions set not_after=now()+interval '1 day' where id=$1",[session(3)]);await db.query('delete from public.perfiles where id=$1',[own]);assert.deepEqual(await notificationCounts(db),expectedCounts(1,1,1,1))
 }))
+
+const attachmentMigration=await fs.readFile(path.join(dir,'../supabase/migrations/20261203210800_reto_support_private_attachments.sql'),'utf8')
+test('private attachment migration preserves text history, exact role/session/thread, image-only CAS/idempotency and existing notification counts',{skip},async()=>fixture(async db=>{
+ await db.exec(notificationMigration)
+ assert.equal(status(await send(db,{request:req(1),texto:'Texto anterior a la migración'})),'ok')
+ const old=(await student(db)).conversacion,id=old.id
+ await db.exec('create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));alter table storage.objects enable row level security')
+ await db.exec(attachmentMigration)
+ assert.deepEqual((await student(db)).conversacion,old)
+ for(const role of ['anon','authenticated','service_role']){
+  assert.equal((await db.query("select has_table_privilege($1,'public.reto_soporte_adjuntos','select') r",[role])).rows[0].r,false)
+  for(const fn of ['preparar_reto_soporte_adjunto(uuid,uuid,text,uuid,integer,uuid,text,text)','guardar_reto_soporte_v2(uuid,uuid,text,text,uuid,integer,uuid,text,integer,text,text)','leer_reto_soporte_propio_v2(uuid,uuid,integer)','leer_reto_soporte_admin_v2(uuid,uuid,uuid,integer,integer)','leer_reto_soporte_adjunto(uuid,uuid,text,uuid,integer)'])assert.equal((await db.query("select has_function_privilege($1,$2,'execute') r",[role,'public.'+fn])).rows[0].r,role==='service_role')
+ }
+ assert.equal((await db.query("select public r from storage.buckets where id='reto-soporte-adjuntos'")).rows[0].r,false)
+ assert.equal((await db.query("select relrowsecurity r from pg_class where oid='public.reto_soporte_adjuntos'::regclass")).rows[0].r,true)
+ const digest='a'.repeat(64),request=req(2),key=own+'/'+request+'/'+digest+'.webp'
+ const pre=(actor=own,sess=session(1),role='alumna',cid=null,rev=null,rid=request,text='',hash=digest)=>svc(db,'select public.preparar_reto_soporte_adjunto($1,$2,$3,$4,$5,$6,$7,$8) r',[actor,sess,role,cid,rev,rid,text,hash])
+ const image=(actor=own,sess=session(1),role='alumna',cid=null,rev=null,rid=request,text='',hash=digest,k=key)=>svc(db,'select public.guardar_reto_soporte_v2($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) r',[actor,sess,role,'mensaje',cid,rev,rid,text,null,hash,k])
+ const getImage=(actor=own,sess=session(1),role='alumna',cid=id,seq=2)=>svc(db,'select public.leer_reto_soporte_adjunto($1,$2,$3,$4,$5) r',[actor,sess,role,cid,seq])
+ const ownV2=()=>svc(db,'select public.leer_reto_soporte_propio_v2($1,$2,null) r',[own,session(1)])
+ assert.equal(status(await pre()),'ok');assert.equal(status(await pre(other,session(1))),'denied')
+ assert.equal(status(await image()),'invalid','storage object required')
+ await db.query("insert into storage.objects values('reto-soporte-adjuntos',$1)",[key])
+ assert.equal(status(await image()),'ok');assert.equal(status(await image()),'ok');assert.equal(status(await image(own,session(1),'alumna',null,null,request,'changed')),'conflict')
+ assert.equal(status(await send(db,{request,texto:'Texto distinto'})),'conflict','old JSON cannot acknowledge image request')
+ const r=(await ownV2()).conversacion
+ assert.equal(r.ultimoSeq,2);assert.equal(r.mensajes[0].texto,old.mensajes[0].texto);assert.deepEqual(r.mensajes[1].adjunto,{tipo:'imagen',mime:'image/webp'});assert.equal(r.mensajes[1].texto,'')
+ assert.deepEqual(dto.exports.leerConversacionSoporte(r,false),r);assert.doesNotMatch(JSON.stringify(r),/proof_key|digest|actor_id|request_id|\.webp/)
+ assert.deepEqual(await notificationCounts(db),expectedCounts(2,1,1,2),'one image counts as one message; retry did not duplicate')
+ assert.equal(status(await getImage(other,session(2))),'not_found');assert.equal(status(await getImage(own,session(2))),'denied');assert.equal(status(await getImage(own,session(1),'alumna',id,1)),'not_found')
+ assert.equal((await getImage()).key,key);assert.equal((await getImage(admin,session(3),'admin')).key,key)
+ const staffDigest='b'.repeat(64),staffReq=req(3),staffKey=admin+'/'+staffReq+'/'+staffDigest+'.webp'
+ await db.query("insert into storage.objects values('reto-soporte-adjuntos',$1)",[staffKey])
+ assert.equal(status(await pre(admin,session(3),'admin',id,1,staffReq,'Mirá la imagen',staffDigest)),'conflict')
+ assert.equal(status(await pre(admin,session(3),'admin',id,2,staffReq,'Mirá la imagen',staffDigest)),'ok')
+ assert.equal(status(await image(admin,session(3),'admin',id,2,staffReq,'Mirá la imagen',staffDigest,staffKey)),'ok')
+ assert.equal(status(await image(admin,session(3),'admin',id,2,staffReq,'Mirá la imagen',staffDigest,staffKey)),'ok')
+ const staffDetail=await svc(db,'select public.leer_reto_soporte_admin_v2($1,$2,$3,1,null) r',[admin,session(3),id])
+ assert.equal(staffDetail.conversacion.mensajes[2].adjunto.tipo,'imagen')
+ assert.equal((await getImage(own,session(1),'alumna',id,3)).key,staffKey)
+ assert.equal((await db.query('select count(*)::int r from public.reto_soporte_adjuntos')).rows[0].r,2)
+ assert.deepEqual(await notificationCounts(db),expectedCounts(2,1,0,2),'staff image is not a student notification')
+ await db.query("update public.reto_diciembre_membresias set estado='revocada' where usuaria_id=$1",[own])
+ assert.equal(status(await getImage()),'denied');assert.equal(status(await getImage(admin,session(3),'admin')),'ok')
+ await db.query('delete from public.perfiles where id=$1',[own]);assert.equal((await db.query('select count(*)::int r from public.reto_soporte_adjuntos')).rows[0].r,0)
+}))

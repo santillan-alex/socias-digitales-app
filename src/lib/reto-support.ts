@@ -2,7 +2,7 @@
 // idempotency keys never leave the server response.
 export const ESTADOS_SOPORTE=['pendiente','respondida','resuelta'] as const
 export type EstadoSoporte=typeof ESTADOS_SOPORTE[number]
-export type MensajeSoporte={seq:number;autor:'alumna'|'equipo';texto:string;creadoAt:string}
+export type MensajeSoporte={seq:number;autor:'alumna'|'equipo';texto:string;creadoAt:string;adjunto?:null|{tipo:'imagen';mime:'image/webp'}}
 export type ResumenSoporte={id:string;estado:EstadoSoporte;revision:number;actualizadoAt:string;ultimoSeq:number;sinLeer:number}
 export type ResumenSoporteAdmin=ResumenSoporte&{nombre:string}
 export type ConversacionSoporte=ResumenSoporte&{mensajes:MensajeSoporte[];hayMasAntiguos:boolean}
@@ -32,12 +32,12 @@ export function consultaSoporte(url:URL,admin:boolean):ConsultaSoporte|null{
  if(pagina===null||antesRaw!==null&&antes===null)return null
  return {id,pagina,antes}
 }
-export function mutacionSoporte(x:unknown,admin:boolean):MutacionSoporte|null{
- if(!obj(x)||typeof x.accion!=='string'||!['mensaje','leer','resolver'].includes(x.accion))return null
+export function mutacionSoporte(x:unknown,admin:boolean,conAdjunto=false):MutacionSoporte|null{
+ if(!obj(x)||typeof x.accion!=='string'||!['mensaje','leer','resolver'].includes(x.accion)||conAdjunto&&x.accion!=='mensaje')return null
  if(admin&&!esUuidSoporte(x.id))return null
  if(x.accion==='mensaje'){
   if(!exact(x,admin?['accion','id','revision','requestId','texto']:['accion','requestId','texto'])||!esUuidSoporte(x.requestId)||admin&&!int(x.revision))return null
-  const texto=normalizarTextoSoporte(x.texto);if(!texto)return null
+  const texto=conAdjunto&&x.texto===''?'':normalizarTextoSoporte(x.texto);if(texto===null)return null
   return {accion:'mensaje',requestId:x.requestId,texto,...(admin?{id:x.id as string,revision:x.revision as number}:{})}
  }
  if(x.accion==='leer'){
@@ -63,8 +63,10 @@ export function leerConversacionSoporte(x:unknown,admin:boolean,antes:number|nul
  const r=resumen(x,admin);if(!r)return null
  const mensajes:MensajeSoporte[]=[];let anterior=0
  for(const m of x.mensajes){
-  if(!obj(m)||!exact(m,['seq','autor','texto','creadoAt'])||!int(m.seq)||m.seq<=anterior||m.seq>r.ultimoSeq||antes!==null&&m.seq>=antes||!(m.autor==='alumna'||m.autor==='equipo')||typeof m.texto!=='string'||normalizarTextoSoporte(m.texto)!==m.texto||!fecha(m.creadoAt))return null
-  anterior=m.seq;mensajes.push({seq:m.seq,autor:m.autor,texto:m.texto,creadoAt:m.creadoAt})
+  if(!obj(m))return null
+  const has=Object.hasOwn(m,'adjunto'),imagen=has&&obj(m.adjunto)&&exact(m.adjunto,['tipo','mime'])&&m.adjunto.tipo==='imagen'&&m.adjunto.mime==='image/webp'
+  if(has&&m.adjunto!==null&&!imagen||!exact(m,['seq','autor','texto','creadoAt',...(has?['adjunto']:[])])||!int(m.seq)||m.seq<=anterior||m.seq>r.ultimoSeq||antes!==null&&m.seq>=antes||!(m.autor==='alumna'||m.autor==='equipo')||typeof m.texto!=='string'||!(imagen&&m.texto===''||normalizarTextoSoporte(m.texto)===m.texto)||!fecha(m.creadoAt))return null
+  anterior=m.seq;mensajes.push({seq:m.seq,autor:m.autor,texto:m.texto,creadoAt:m.creadoAt,...(has?{adjunto:imagen?{tipo:'imagen' as const,mime:'image/webp' as const}:null}:{})})
  }
  if(antes===null&&(!mensajes.length||mensajes.at(-1)?.seq!==r.ultimoSeq))return null
  return {...r,mensajes,hayMasAntiguos:x.hayMasAntiguos}

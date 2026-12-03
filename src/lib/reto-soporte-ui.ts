@@ -4,7 +4,8 @@ export const ESTADOS_CONSULTA = { pendiente:'Pendiente', respondida:'Respondida'
 export type EstadoConsulta = keyof typeof ESTADOS_CONSULTA
 export type ResumenConsulta = {id:string;estado:EstadoConsulta;revision:number;actualizadoAt:string;ultimoSeq:number;sinLeer:number}
 export type ResumenConsultaAdmin = ResumenConsulta & {nombre:string}
-export type MensajeConsulta = {seq:number;autor:'alumna'|'equipo';texto:string;creadoAt:string}
+export type AdjuntoConsulta={tipo:'imagen';mime:'image/webp'}
+export type MensajeConsulta = {seq:number;autor:'alumna'|'equipo';texto:string;creadoAt:string;adjunto?:AdjuntoConsulta|null}
 export type ConversacionConsulta = ResumenConsulta & {mensajes:MensajeConsulta[];hayMasAntiguos:boolean}
 export type ConversacionConsultaAdmin = ConversacionConsulta & {nombre:string}
 export type BandejaConsultas = {conversaciones:ResumenConsultaAdmin[];total:number;pendientes:number;sinLeer:number;pagina:number;tamano:50}
@@ -20,14 +21,31 @@ export function normalizarTextoConsulta(x:unknown):string|null{
  return texto.length>0&&texto.length<=2000&&!/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(texto)?texto:null
 }
 export const textoConsultaValido=(x:unknown):x is string=>normalizarTextoConsulta(x)!==null
+export const adjuntoConsultaValido=(archivo:File|null):archivo is File=>!!archivo&&Number.isSafeInteger(archivo.size)&&archivo.size>0&&archivo.size<=3*1024*1024&&['image/jpeg','image/png','image/webp'].includes(archivo.type)
+export function normalizarMensajeConsulta(texto:unknown,archivo:File|null):string|null{
+ const normal=normalizarTextoConsulta(texto)
+ if(archivo!==null&&!adjuntoConsultaValido(archivo))return null
+ if(normal!==null)return normal
+ return adjuntoConsultaValido(archivo)&&typeof texto==='string'&&texto.length<=2000&&!/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(texto.replace(/\r\n?/g,'\n'))&&texto.trim()===''?'':null
+}
+export const mensajeConsultaValido=(texto:unknown,archivo:File|null)=>normalizarMensajeConsulta(texto,archivo)!==null
+const leerAdjuntoConsulta=(x:unknown):AdjuntoConsulta|null=>objeto(x)&&exacto(x,'mime,tipo')&&x.tipo==='imagen'&&x.mime==='image/webp'?{tipo:'imagen',mime:'image/webp'}:null
+/** Only these fixed origin-relative paths may be used for private images. */
+export function enlaceAdjuntoConsultaUI(admin:boolean,id:unknown,seq:unknown):string|null{
+ if(!uuid(id)||!entero(seq,1))return null
+ return (admin?'/api/admin/notificaciones/consultas':'/api/reto-diciembre/soporte')+'/'+id+'/'+String(seq)+'/adjunto'
+}
 const estadoConsulta=(x:unknown):x is EstadoConsulta=>typeof x==='string'&&Object.hasOwn(ESTADOS_CONSULTA,x)
 function resumen(x:Record<string,unknown>):ResumenConsulta|null{
  if(!uuid(x.id)||!estadoConsulta(x.estado)||!entero(x.revision,1,999999999)||!fecha(x.actualizadoAt)||!entero(x.ultimoSeq,1)||x.revision<x.ultimoSeq||!entero(x.sinLeer,0,x.ultimoSeq))return null
  return {id:x.id,estado:x.estado,revision:x.revision,actualizadoAt:x.actualizadoAt,ultimoSeq:x.ultimoSeq,sinLeer:x.sinLeer}
 }
 function mensaje(x:unknown):MensajeConsulta|null{
- if(!objeto(x)||!exacto(x,'autor,creadoAt,seq,texto')||!entero(x.seq,1)||!(x.autor==='alumna'||x.autor==='equipo')||!textoConsultaValido(x.texto)||normalizarTextoConsulta(x.texto)!==x.texto||!fecha(x.creadoAt))return null
- return {seq:x.seq,autor:x.autor,texto:x.texto,creadoAt:x.creadoAt}
+ if(!objeto(x)||(!exacto(x,'autor,creadoAt,seq,texto')&&!exacto(x,'adjunto,autor,creadoAt,seq,texto'))||!entero(x.seq,1)||!(x.autor==='alumna'||x.autor==='equipo')||!fecha(x.creadoAt))return null
+ const tieneAdjunto=Object.hasOwn(x,'adjunto'),adjunto=tieneAdjunto&&x.adjunto!==null?leerAdjuntoConsulta(x.adjunto):null
+ if(tieneAdjunto&&x.adjunto!==null&&!adjunto)return null
+ if(!(adjunto&&x.texto===''||textoConsultaValido(x.texto)&&normalizarTextoConsulta(x.texto)===x.texto))return null
+ return {seq:x.seq,autor:x.autor,texto:x.texto as string,creadoAt:x.creadoAt,...(tieneAdjunto?{adjunto}:{})}
 }
 function conversacion(x:unknown,admin:false,antes:number|null):ConversacionConsulta|null
 function conversacion(x:unknown,admin:true,antes:number|null):ConversacionConsultaAdmin|null
