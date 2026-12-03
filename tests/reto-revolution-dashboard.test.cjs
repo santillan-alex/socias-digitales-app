@@ -9,7 +9,7 @@ function loadPure(relative,deps={}){
  return m.exports
 }
 const sequence=loadPure('lib/reto-class-sequence.ts'),catalog=loadPure('lib/catalogo-personal.ts',{'./reto-catalogo':{},'./test-accounts':{}})
-const mocks={'@/lib/reto-class-sequence':sequence,'@/lib/catalogo-personal':catalog,'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')}}
+const mocks={'@/components/reto/RetoRedes':{default:()=>React.createElement('div',{'data-redes':'own'},'Para redes.')},'@/lib/reto-class-sequence':sequence,'@/lib/catalogo-personal':catalog,'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')}}
 const mod={exports:{}}
 new Function('require','module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(name=>mocks[name]??require(name),mod,mod.exports)
 const Classroom=mod.exports.default
@@ -142,4 +142,9 @@ test('immersive route keeps responsive two-step columns, one-column business too
  assert.match(css,/@media\(max-width:639px\)[^\n]*\.businessTools\{grid-template-columns:minmax\(0,1fr\)/)
  assert.match(css,/\.journeySteps li\{min-width:0\}/);assert.match(css,/\.journeyStep>span:nth-child\(2\)\{min-width:0;overflow-wrap:anywhere\}/)
  assert.match(css,/\.communityPhotos figure:nth-child\(3\)\{display:block\}/);assert.match(css,/\.welcomeRetry\{grid-column:1\/-1/)
+})
+
+test('Para redes is available only with verified own affiliation',()=>{
+ assert.match(html({onboarding:{estado:'activa'}}),/data-redes="own"/)
+ for(const estado of ['sin_conectar','pendiente','verificando','error'])assert.doesNotMatch(html({onboarding:{estado}}),/data-redes="own"/)
 })

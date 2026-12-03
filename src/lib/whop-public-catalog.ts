@@ -4,6 +4,7 @@ import type {InventoryRow,InventoryResult} from './whop-inventory'
 export const WHOP_MIRROR_KEY='mujerblack'
 export const WHOP_MIRROR_MAX=160
 export const WHOP_MIRROR_TTL=48*60*60*1000
+const RETO_INTERNAL_PRODUCT_IDS=new Set(['prod_ocZucfjy5TLeg','prod_ufavRQrOYmJtU','prod_CVDSrvtvYOYRs','prod_D3PDJodboUoiV','prod_hv5UZJkjKHjYu','prod_uzYf4BbPX5Ncg'])
 const PROD=/^prod_[A-Za-z0-9]{1,80}$/,PLAN=/^plan_[A-Za-z0-9]{1,80}$/,PRICE=/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2}0{0,4})?$/
 const textSafe=(s:unknown):s is string=>typeof s==='string'&&s.length>0&&s.length<=160&&s.trim()===s&&!/[\u0000-\u001f\u007f-\u009f]/.test(s)
 const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
@@ -180,7 +181,7 @@ export function parseMirrorSelection(input:unknown):{revision:number|null;ids:st
 export function mirrorSelection(inventory:InventoryResult,ids:string[]):MirrorPrivate[]|null{
  if(inventory.estado!=='lista'||inventory.cuenta!==WHOP_EXPECTED_BUSINESS||!ids.length||ids.length>WHOP_MIRROR_MAX||new Set(ids).size!==ids.length)return null
  const byId=new Map(inventory.productos.map(p=>[p.productoId,p]))
- const rows=ids.map(id=>{const p=byId.get(id) as InventoryRow|undefined;return p&&p.varianteId&&p.precioARS?{productId:p.productoId,variantId:p.varianteId,title:p.titulo,priceARS:p.precioARS,...(p.fotoUrl?{fotoUrl:p.fotoUrl}:{}),...(p.productoUrl?{productoUrl:p.productoUrl}:{})}:null})
+ const rows=ids.map(id=>{const p=byId.get(id) as InventoryRow|undefined;return p&&p.varianteId&&p.precioARS&&!RETO_INTERNAL_PRODUCT_IDS.has(p.productoId)&&!/^\s*(?:prueba interna|socias digitales vinculaci[oó]n)\b/i.test(p.titulo)?{productId:p.productoId,variantId:p.varianteId,title:p.titulo,priceARS:p.precioARS,...(p.fotoUrl?{fotoUrl:p.fotoUrl}:{}),...(p.productoUrl?{productoUrl:p.productoUrl}:{})}:null})
  return rows.every(privateRow)&&distinct(rows)?rows:null
 }
 // Display-only corrections verified against exact product, plan and provider title.

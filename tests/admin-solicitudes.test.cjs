@@ -91,7 +91,7 @@ test('dashboard and invitations contain discoverable unified entry and exact cou
 test('Reto readiness uses only pending selected identity IDs, verifies survey and active state, never exposes email',async()=>{
  const surveys=[{usuaria_id:id(1),completado_at:fecha}]
  const r=reader({rows:{bienvenida_perfiles:surveys}}),g=await r.prep(await r.read())
- assert.deepEqual(g['reto-diciembre'].filas[0].preparacion,{cuentaActiva:true,correoConfirmado:true,encuestaCompleta:true})
+ assert.deepEqual(g['reto-diciembre'].filas[0].preparacion,{cuentaActiva:true,correoConfirmado:true,encuestaCompleta:true,flujoWhop:false})
  assert.equal(reglas.listaParaAprobar('reto-diciembre',g['reto-diciembre'].filas[0].preparacion),true)
  assert.equal(reglas.listaParaAprobar('farmasi',g['reto-diciembre'].filas[0].preparacion),false)
  assert.deepEqual(r.calls.filter(x=>x.auth),[{auth:id(1)}]);assert.ok(!JSON.stringify(g).includes('synthetic@example.invalid'))

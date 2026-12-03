@@ -82,7 +82,7 @@ function uiFixture() {
   const cells = []; let cursor = 0; const refreshed = []
   const hooks = { useState: initial => { const i = cursor++; if (!(i in cells)) cells[i] = initial; return [cells[i], value => { cells[i] = typeof value === 'function' ? value(cells[i]) : value }] }, useRef: initial => { const i = cursor++; if (!(i in cells)) cells[i] = { current: initial }; return cells[i] } }
   const dashboard = load('src/app/admin/AdminDashboard.tsx', {
-    react: hooks, './alumnas/FarmaciAccessControl': { default: () => null }, 'next/navigation': { useRouter: () => ({ refresh: () => refreshed.push(true) }) },
+    react: hooks, './AdminWorkflowOverview': { default: () => null }, './alumnas/FarmaciAccessControl': { default: () => null }, 'next/navigation': { useRouter: () => ({ refresh: () => refreshed.push(true) }) },
     '@/lib/supabase/client': { createClient: () => ({}) }, '@/lib/admin-profile-update': logic,
     '@/components/NavigationIcon': { default: () => null }, '@/components/AdminSectionMenu': { default: () => null },
     '@/lib/admin-sections': { ADMIN_SECTIONS: [] }, '@/lib/admin-usuarias': { TIPOS_ACCESO_PANEL: [{ id: 'gratuito', etiqueta: 'Gratuitas' }, { id: 'desafio', etiqueta: 'Desafío Socias' }, { id: 'socia', etiqueta: 'Socias' }], tipoAcceso: p => p.tipo_usuario || 'gratuito', estadoFarmasiPanel: () => 'sin_acceso', contarTiposPanel: () => ({ gratuito: 1, desafio: 0, socia: 0 }), filtrarUsuariasPanel: rows => rows },

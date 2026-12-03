@@ -20,9 +20,9 @@ function frame(options = {}) {
   dialog.props.ref.current = { open: false, showModal() { this.open = true; opened++ }, close() { this.open = false; closed++; dialog.props.onClose() } }
   return { api, render, refs, effects, events, pushes, media, open: () => opened, close: () => closed, route: p => { pathname = p } }
 }
-test('veintiocho secciones únicas y activos correctos sin colisiones ni raíces duplicadas', () => {
+test('treinta y una secciones únicas y activos correctos sin colisiones ni raíces duplicadas', () => {
   const grouped = navigation.ADMIN_NAVIGATION_GROUPS.flatMap(g => navigation.seccionesGrupoAdmin(g.rutas)).map(s => s.href)
-  const all = ['/admin', '/admin/pedidos', ...grouped, '/admin/configuracion']; assert.equal(all.length, 28); assert.equal(new Set(all).size, 28); assert.deepEqual([...all].sort(), sections.ADMIN_SECTIONS.map(s => s.href).sort())
+  const all = ['/admin', '/admin/pedidos', ...grouped, '/admin/configuracion']; assert.equal(all.length, 31); assert.equal(new Set(all).size, 31); assert.deepEqual([...all].sort(), sections.ADMIN_SECTIONS.map(s => s.href).sort())
   for (const [ruta, esperado] of [['/admin', '/admin'], ['/admin/?x=1', '/admin'], ['/admin/afiliadas/accesos?x=1', '/admin/afiliadas'], ['/admin/afiliadas/productos', '/admin/afiliadas/productos'], ['/admin/afiliadas/productos/whop', '/admin/afiliadas/productos/whop'], ['/admin/catalogos-personales', '/admin/catalogos-personales'], ['/admin/pedidos','/admin/pedidos'], ['/admin/alumnas?tipo=socia', '/admin/alumnas'], ['/admin/alumnas/', '/admin/alumnas'], ['/admin/alumnas-ajenas', null], ['/admin/classroom/editar/', '/admin/classroom'], ['/admin/checklist', '/admin/checklist'], ['/admin/reto-catalogo', '/admin/reto-catalogo'], ['/admin/modulos-accesos','/admin/modulos-accesos'], ['/admin/afiliadas-ajeno', null], ['/inicio', null], ['/administracion', null]]) assert.equal(navigation.seccionAdminActiva(ruta), esperado)
 })
 test('Todas las alumnas encabeza Alumnas y accesos sin reemplazar Vista general o Afiliadas', () => {
@@ -35,10 +35,10 @@ test('Todas las alumnas encabeza Alumnas y accesos sin reemplazar Vista general 
   assert.equal((html.match(/<details open=""/g) ?? []).length, 1)
   assert.equal(navigation.seccionAdminActiva('/admin/afiliadas/accesos'), '/admin/afiliadas'); assert.equal(navigation.seccionAdminActiva('/admin'), '/admin')
 })
-test('sidebar conserva veintiocho links, iconos, grupo activo abierto y badge real en todas las secciones', () => {
+test('sidebar conserva treinta y un links, iconos, grupo activo abierto y badge real en todas las secciones', () => {
   for (const s of sections.ADMIN_SECTIONS) {
     const Sidebar = sidebar(s.href), html = renderToStaticMarkup(React.createElement(Sidebar, { datos }))
-    assert.equal((html.match(/href=/g) ?? []).length, 28); assert.equal((html.match(/data-icon=/g) ?? []).length, 32); assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1)
+    assert.equal((html.match(/href=/g) ?? []).length, 31); assert.equal((html.match(/data-icon=/g) ?? []).length, 35); assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1)
     assert.ok(html.includes(`href="${s.href}" aria-current="page"`)); assert.ok(html.includes('4 solicitudes pendientes')); assert.ok(html.includes('2 solicitudes pendientes Farmasi')); assert.ok(html.includes('Gestión de Desafío')); assert.ok(html.includes('Invitaciones y Farmasi')); assert.ok(html.includes('Solicitudes de acceso')); assert.ok(!html.includes('group-open:hidden')); assert.ok(!html.includes('<select')); assert.ok(!html.includes('overflow-x'))
     const grupo = navigation.ADMIN_NAVIGATION_GROUPS.find(g => g.rutas.includes(s.href)); assert.equal((html.match(/<details open=""/g) ?? []).length, grupo ? 1 : 0)
     for (const section of sections.ADMIN_SECTIONS) assert.ok(html.includes(`href="${section.href}"`))

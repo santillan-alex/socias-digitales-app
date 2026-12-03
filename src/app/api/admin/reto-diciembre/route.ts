@@ -3,7 +3,7 @@ import {autorizarAdmin} from '@/lib/admin-auth'
 import {createAdminClient} from '@/lib/supabase/admin'
 import {retoDiciembreHabilitado,retoAprendizajeHabilitado,fichaReto,claveVideoReto} from '@/lib/reto-diciembre-server'
 import {esUuid} from '@/lib/class-management'
-import {encuestaRetoPara,leerCompletitudEncuestaReto} from '@/lib/reto-encuesta-access'
+import {encuestaRetoPara} from '@/lib/reto-encuesta-access'
 const json=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 function filaVideo(value:unknown):value is {id:string;video_key:string|null;tipo?:'bienvenida'|'clase'}{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
@@ -21,16 +21,14 @@ export async function POST(request:Request){
   const db=createAdminClient()
   if(input.action==='aprobar'||input.action==='revocar'){
    if(!esUuid(input.id))return json({error:'Solicitud no válida.'},400)
+   const flujoWhop=encuestaRetoPara(input.id)
+   if(input.action==='aprobar'&&flujoWhop)return json({error:'La inscripción de este Reto se completa con la vinculación verificada a Whop. Revisá Vinculaciones Whop para continuar.'},409)
    if(input.action==='aprobar'){
     const identidad=await db.auth.admin.getUserById(input.id)
     if(identidad.error||!identidad.data.user||identidad.data.user.is_anonymous||!identidad.data.user.email_confirmed_at)return json({error:'El correo de esta cuenta no está confirmado.'},409)
-    if(encuestaRetoPara(input.id)){
-     const encuesta=await leerCompletitudEncuestaReto(db,input.id)
-     if(encuesta!=='completa')return json({error:encuesta==='pendiente'?'Falta completar la encuesta de esta edición.':'No pudimos comprobar la encuesta de esta edición.'},encuesta==='pendiente'?409:503)
-    }
    }
    const estado=input.action==='aprobar'?'aprobada':'revocada'
-   const {data,error}=await db.rpc(encuestaRetoPara(input.id)?'revisar_reto_diciembre_con_encuesta_reto':'revisar_reto_diciembre',{p_usuaria_id:input.id,p_estado:estado})
+   const {data,error}=await db.rpc(flujoWhop?'revisar_reto_diciembre_con_encuesta_reto':'revisar_reto_diciembre',{p_usuaria_id:input.id,p_estado:estado})
    if(error||data!==estado)return json({error:'No se confirmó el cambio. Recargá y revisá.'},409)
    return json({estado})
   }

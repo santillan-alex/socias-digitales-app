@@ -157,3 +157,10 @@ test('all approved photos are exact public selected provider pairs, no cross-pro
  const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
  const html=render(React.createElement(cards,{productos:snapshot.publico.productos,comprasGenerales:true}));rows.forEach(r=>assert.ok(html.includes('src="'+r.path+'"')))
 })
+
+test('internal and non-Reto Whop records cannot enter the public retail mirror',()=>{
+ for(const id of ['prod_ocZucfjy5TLeg','prod_ufavRQrOYmJtU','prod_CVDSrvtvYOYRs','prod_D3PDJodboUoiV','prod_hv5UZJkjKHjYu','prod_uzYf4BbPX5Ncg']){
+  const row={...product(1),productoId:id};assert.equal(domain.mirrorSelection({...inventory,productos:[row]},[id]),null)
+ }
+ const row={...product(1),titulo:'PRUEBA INTERNA NUEVA'};assert.equal(domain.mirrorSelection({...inventory,productos:[row]},[row.productoId]),null)
+})

@@ -4,6 +4,7 @@ import {retoDiciembreHabilitado,retoAprendizajeHabilitado,claveVideoReto} from '
 import {createAdminClient} from '@/lib/supabase/admin'
 import {encuestaRetoHabilitada,encuestaRetoPara,leerCompletitudEncuestaReto} from '@/lib/reto-encuesta-access'
 import RetoAdmin from './RetoAdmin'
+import {esCuentaPrueba} from '@/lib/test-accounts'
 type ClaseAdmin={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;video_key:string|null;tipo?:'bienvenida'|'clase'}
 function claseAdmin(value:unknown,tipada:boolean):value is ClaseAdmin{
  if(!value||typeof value!=='object'||Array.isArray(value))return false
@@ -46,13 +47,31 @@ export default async function AdminReto(){
    if(!encuestasComprobadas)break
   }catch{encuestasComprobadas=false;break}
  }
+ // Only the known edition roster is read, never buyer or provider IDs.
+ const estadosWhop=new Map<string,'pendiente'|'revisada'|'rechazada'|'retirada'>()
+ let whopComprobado=process.env.SOCIAS_WHOP_SINGLE_CODE_SCHEMA_READY==='true'
+ const usuariosWhop=idsNuevos
+ if(whopComprobado)for(let i=0;i<usuariosWhop.length;i+=100){
+  const lote=usuariosWhop.slice(i,i+100)
+  try{
+   const r=await db.from('whop_single_affiliate_connections').select('owner_id,state',{count:'exact'}).in('owner_id',lote).range(0,lote.length-1)
+   if(r.error||!Array.isArray(r.data)||r.count!==r.data.length||r.data.length>lote.length){whopComprobado=false;break}
+   for(const x of r.data){
+    if(!lote.includes(x.owner_id)||estadosWhop.has(x.owner_id)||!['pendiente','revisada','rechazada','retirada'].includes(x.state)){whopComprobado=false;break}
+    estadosWhop.set(x.owner_id,x.state as 'pendiente'|'revisada'|'rechazada'|'retirada')
+   }
+   if(!whopComprobado)break
+  }catch{whopComprobado=false;break}
+ }
  const filas=[]
  for(let i=0;i<miembros.data.length;i+=10){
   const lote=await Promise.all(miembros.data.slice(i,i+10).map(async m=>{
    const identidad=await db.auth.admin.getUserById(m.usuaria_id).catch(()=>null)
    const perfil=Array.isArray(m.perfil)?m.perfil[0]:m.perfil
    const user=identidad&&!identidad.error&&identidad.data.user?.id===m.usuaria_id?identidad.data.user:null
-   return {id:m.usuaria_id,estado:m.estado,nombre:perfil?.nombre||'Alumna',
+   const flujoWhop=encuestaRetoPara(m.usuaria_id)
+   const whopEstado:'pendiente'|'revisada'|'rechazada'|'retirada'|'sin_vincular'|null=flujoWhop&&whopComprobado?estadosWhop.get(m.usuaria_id)??'sin_vincular':null
+   return {id:m.usuaria_id,estado:m.estado,nombre:perfil?.nombre||'Alumna',esPrueba:esCuentaPrueba(m.usuaria_id),flujoWhop,whopEstado,
      email:user?.email||'Correo no disponible',
      confirmada:user?Boolean(user.email&&user.email_confirmed_at&&!user.is_anonymous):null,
      encuestaCompleta:encuestaRetoPara(m.usuaria_id)?nuevas.get(m.usuaria_id)??null:encuestasComprobadas?encuestas.get(m.usuaria_id)??false:null,

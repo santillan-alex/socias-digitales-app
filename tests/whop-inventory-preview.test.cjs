@@ -34,7 +34,7 @@ test('reject wrong account, hidden/invalid IDs, credential text and bad cursor r
  assert.equal(domain.proyectarPaginaInventario(page([], 'next'),key),null)
 })
 test('duplicate row, variant, cursor, changing total or page cap invalidates whole inventory',async()=>{
- for(const pages of [[page([product(1)],'a'),page([product(1)])],[page([product(1)],'a'),page([product(2,{default_variant:product(1).default_variant})])],[page([product(1)],'a'),page([product(2)],'a')],[page([product(1)],'a',2),page([product(2)],null,3)],[page([product(1)],null,2)],Array.from({length:12},(_,i)=>page([product(i+1)],'next'+i))]){
+ for(const pages of [[page([product(1)],'a'),page([product(1)])],[page([product(1)],'a'),page([product(2,{default_variant:product(1).default_variant})])],[page([product(1)],'a'),page([product(2)],'a')],[page([product(1)],'a',2),page([product(2)],null,3)],[page([product(1)],null,2)],Array.from({length:domain.INVENTORY_MAX_PAGES},(_,i)=>page([product(i+1)],'next'+i))]){
   const {out}=await run(pages);assert.equal(out.estado,'incompleto');assert.deepEqual(out.productos,[])
  }
 })
@@ -69,7 +69,7 @@ test('synthetic component render: Demo visible unselected, unsupported ARS varia
 test('minimum query shape and specific safe diagnostics, no partial rows',async()=>{
  const ok=await run([page([product(1,{title:'  Mochila sintética 1  '})])])
  assert.equal(ok.out.estado,'lista');assert.equal(ok.out.productos[0].titulo,'Mochila sintética 1')
- const u=new URL(ok.calls[1][0]);assert.deepEqual([...u.searchParams.keys()].sort(),['account_id','first','visibilities'])
+ const u=new URL(ok.calls[1][0]);assert.deepEqual([...u.searchParams.keys()].sort(),['account_id','first','include_total_count','visibilities'])
  for(const [value,state] of [[{},'estructura_invalida'],[page([product(1,{account:{id:'biz_other'}})]),'cuenta_inconsistente'],[page([product(1,{title:'abc\nxyz'})]),'fila_invalida']]){
   const {out}=await run([value]);assert.equal(out.estado,state);assert.deepEqual(out.productos,[])
  }
@@ -104,4 +104,11 @@ test('official public merchant and product routes produce a bounded direct produ
  }
  assert.equal(domain.proyectarPaginaInventario(page([{...raw,account:{id,route:'otra'}}]),key).rows[0].productoUrl,undefined)
  assert.equal(domain.proyectarPaginaInventario(page([{...raw,default_variant:null}]),key).rows[0].productoUrl,undefined)
+})
+
+
+test('known test, OAuth, shipping and unrelated records are excluded; current catalogue status is explicit',()=>{
+ const retail=domain.proyectarPaginaInventario(page([product(1)])).rows[0];assert.equal(domain.esProductoComercialReto(retail),true);assert.equal(domain.estadoInventarioReto(retail,new Set()),'pendiente');assert.equal(domain.estadoInventarioReto(retail,new Set([retail.productoId])),'publicado');
+ for(const productoId of ['prod_ocZucfjy5TLeg','prod_ufavRQrOYmJtU','prod_CVDSrvtvYOYRs','prod_D3PDJodboUoiV','prod_hv5UZJkjKHjYu','prod_uzYf4BbPX5Ncg'])assert.equal(domain.estadoInventarioReto({...retail,productoId},new Set()),'excluido');
+ assert.equal(domain.estadoInventarioReto({...retail,titulo:'PRUEBA INTERNA — NUEVA'},new Set()),'excluido');
 })

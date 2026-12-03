@@ -2,6 +2,7 @@ import type {ReactNode} from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import RetoVideo from './RetoVideo'
+import RetoRedes from '@/components/reto/RetoRedes'
 import {clasesDesbloqueadasReto} from '@/lib/reto-class-sequence'
 import {aliasCatalogoPersonal} from '@/lib/catalogo-personal'
 import styles from './RetoClassroom.module.css'
@@ -117,6 +118,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
      <div className={styles.goalTop}><span>Meta {String(index+1).padStart(2,'0')}</span><IconoReto tipo={alcanzada?'check':'estrella'}/></div><p className={styles.goalNumber}>{puntosTexto(meta.puntos)} <span>puntos</span></p><h4>{meta.premio}</h4><p className={styles.goalEquivalent}>ARS {meta.pesos} de facturación</p>{puntos===null?<div aria-label="Avance todavía no disponible" className={styles.progressUnavailable}/>:<progress aria-label={'Avance hacia '+meta.puntos+' puntos'} max={meta.puntos} value={Math.min(puntos,meta.puntos)}/>}<p className={styles.goalProgress}>{alcanzada?'¡Meta alcanzada!':puntos===null?'Tu avance se actualizará con tus ventas.':puntosTexto(puntos)+' de '+puntosTexto(meta.puntos)+' puntos'}</p>
     </article>})}</div>
     {conectada&&(ranking??<div className={styles.rankingPending}><IconoReto tipo="meta"/><div><h3>Tu lugar en el ranking.</h3><p>La clasificación aparecerá cuando esté disponible. Tus puntos se calculan sobre la facturación verificada.</p></div></div>)}
+    {conectada&&<RetoRedes/>}
    </section>
 
    {calendario&&<div className={styles.calendar}>{calendario}</div>}

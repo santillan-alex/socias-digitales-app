@@ -27,6 +27,8 @@ import RetoVideo from './RetoVideo'
 import type {ClaseRetoPublica,OnboardingReto} from './RetoClassroom'
 export const metadata={title:'Reto Diciembre · Socias Digitales',robots:{index:false,follow:false}}
 export const dynamic='force-dynamic'
+// Server snapshot only: client then maintains the clock for upcoming events.
+function fechaAgendaServidor(){return Date.now()}
 async function leerClasesReto(aprendizaje:boolean):Promise<ClaseRetoPublica[]|null>{
  try{
   const db=createAdminClient()
@@ -53,7 +55,7 @@ async function aulaAnterior(usuariaId:string){
  const exclusivo=!perfil.error&&esPerfilBaseReto(perfil.data)&&!afiliadas.habilitada&&!afiliadas.error
  let calendario=null
  if(perfil.data&&process.env.SOCIAS_MODULE_ACCESS_ENABLED==='true'){
-  try{const {data:{user}}=await supabase.auth.getUser();if(user?.id===usuariaId){const agenda=await leerAgendaParaPerfil(supabase,user,perfil.data);if(agenda.habilitada)calendario=<AgendaSegmento hitos={agenda.hitos} error={false}/>}}
+  try{const {data:{user}}=await supabase.auth.getUser();if(user?.id===usuariaId){const agenda=await leerAgendaParaPerfil(supabase,user,perfil.data);if(agenda.habilitada)calendario=<AgendaSegmento hitos={agenda.hitos} error={false} desde={fechaAgendaServidor()}/>}}
   catch(e){unstable_rethrow(e);calendario=<p role="alert" className="mt-5 text-sm">No pudimos comprobar tu calendario. Volvé a intentar.</p>}
  }
  return <LegacyRetoClassroom clases={clases} error={Boolean(error)} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} calendario={calendario}/>
@@ -88,7 +90,7 @@ export default async function RetoPage(){
    try { const {data:{user}}=await supabase.auth.getUser(); if(user?.id===usuariaId)agenda=await leerAgendaParaPerfil(supabase,user,perfil.data) }
    catch(e){unstable_rethrow(e);agendaError=true}
  }
- const calendario=agendaError?<p role="alert" className="mt-5 text-sm">No pudimos comprobar tu calendario. Volvé a intentar.</p>:agenda?.habilitada?<AgendaSegmento hitos={agenda.hitos} error={false}/>:null
+ const calendario=agendaError?<p role="alert" className="mt-5 text-sm">No pudimos comprobar tu calendario. Volvé a intentar.</p>:agenda?.habilitada?<AgendaSegmento hitos={agenda.hitos} error={false} desde={fechaAgendaServidor()}/>:null
  const [actual,afiliacionActual]=await Promise.all([estadoRetoDiciembre(),leerMiAfiliacionReto()])
  if((actual.estado!=='aprobada'&&actual.estado!=='pendiente')||actual.usuariaId!==usuariaId||!retoExperienciaNuevaPara(usuariaId)||actual.estado==='pendiente'&&!await soyInscriptaRetoDiciembreValida(usuariaId))return <SolicitarReto inicial={actual.estado}/>
  const activa=actual.estado==='aprobada'&&afiliacionActual.estado==='verificada'

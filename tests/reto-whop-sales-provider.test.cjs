@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
 const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/lib/reto-whop-sales-provider.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
 const SELLER='biz_wCQ2aqZn3wJXuV',PAY='pay_Fixture',MEM='mem_Fixture',PROD='prod_Fixture',PLAN='plan_Fixture',BUYER='user_Buyer',AFF='aff_Fixture',OWNER='user_Affiliate'
+const OTHER_PAY='pay_DiagOther',OTHER_MEM='mem_DiagOther'
 const now=new Date('2026-12-03T15:00:00.000Z'),env={VERCEL_ENV:'production',WHOP_ENVIRONMENT:'production',WHOP_API_KEY:'fixture-api-key-never-projected'}
 const money=(amount,currency='ars',decimals=2)=>({amount,currency,decimals,display_decimals:2})
 const pay=opts=>({id:PAY,account_id:SELLER,product_id:PROD,variant_id:PLAN,membership_id:MEM,user:{id:BUYER,name:'PRIVATE BUYER'},status:'paid',substatus:'succeeded',currency:'ars',presentment_total:money('12345.67'),refunded_amount:money('0.00'),presentment_refunded_amount:money('0.00'),tax_refunded_amount:money('0.00'),auto_refunded:false,refunded_at:null,dispute_alerted_at:null,dispute_created_at:null,created_at:'2026-12-02T02:59:00.000Z',paid_at:'2026-12-02T03:01:00.000Z',updated_at:'2026-12-02T03:02:00.000Z',customer_email:'private@example.invalid',metadata:{secret:'PRIVATE'},...opts})
@@ -17,6 +18,9 @@ function fixture(opts={}){
  const f=async(raw,req)=>{
   const u=new URL(raw);assert.equal(u.origin,'https://api.whop.com');assert.equal(req.method,'GET');assert.equal(req.redirect,'error');assert.equal(req.cache,'no-store');assert.equal(req.headers.Authorization,'Bearer '+env.WHOP_API_KEY);assert.equal(req.headers['Api-Version-Date'],'2026-11-30')
   paths.push(u.pathname+u.search)
+  if(opts.diag&&u.pathname==='/api/v1/payments/'+OTHER_PAY)return json(pay({id:OTHER_PAY,membership_id:OTHER_MEM}))
+  if(opts.diag&&u.pathname==='/api/v1/memberships/'+OTHER_MEM)return json(membership({id:OTHER_MEM,affiliate:{id:AFF,user_id:BUYER,enabled:true,commission_source:'global'}}))
+  if(opts.diag&&u.pathname==='/api/v1/payments/'+OTHER_PAY+'/fees')return json(fees([]))
   if(u.pathname==='/api/v1/payments'){pages++;return json(opts.pages?.[pages-1]??opts.list??list())}
   if(u.pathname==='/api/v1/payments/'+PAY){payReads++;return opts.payStatus?json({private:'private'},opts.payStatus):json(payReads>1&&opts.again?opts.again:opts.pay??pay({}))}
   if(u.pathname==='/api/v1/memberships/'+MEM)return opts.memberStatus?json({private:'private'},opts.memberStatus):json(opts.member??membership({}))
@@ -33,6 +37,14 @@ test('exact paid proof returns only sanitized authoritative merchant/affiliate i
  assert.deepEqual(result,{estado:'verificada',venta:proof});assert.equal(f.identities,1);assert.equal(f.payReads,2)
  assert.deepEqual(f.paths.sort(),['/api/v1/memberships/'+MEM,'/api/v1/payments/'+PAY,'/api/v1/payments/'+PAY,'/api/v1/payments/'+PAY+'/fees'].sort())
  assert.doesNotMatch(JSON.stringify(result),/PRIVATE|private@|BUYER|Buyer|commission_percentage|fixture-api-key/)
+})
+test('the documented signed affiliate fee represents a positive exact payout magnitude, never mixed sign or negative gross',async()=>{
+ const signed=fees([fee({amount:money('-321.98'),settlement_amount:money('-321.98')})])
+ assert.deepEqual(await exact(fixture({fees:signed})),{estado:'verificada',venta:proof})
+ for(const feeLine of [fee({amount:money('-321.98'),settlement_amount:money('321.98')}),fee({amount:money('321.98'),settlement_amount:money('-321.98')}),fee({amount:money('-0.00'),settlement_amount:money('-0.00')}),fee({amount:money('-321.99'),settlement_amount:money('-321.98')}),fee({amount:money('-321.98'),settlement_amount:money('-321.98','usd')})]){
+  const r=await exact(fixture({fees:fees([feeLine])}));assert.equal(r.estado,'revisar');assert.equal(r.venta,undefined)
+ }
+ assert.equal((await exact(fixture({pay:pay({presentment_total:money('-12345.67')})}))).reason,'payment_incomplete')
 })
 test('exact proof supports USD and Córdoba-local paid date, not creation date or provider rounding',async()=>{
  const f=fixture({pay:pay({currency:'usd',presentment_total:money('19.01','usd'),refunded_amount:money('0','usd'),presentment_refunded_amount:money('0','usd'),tax_refunded_amount:money('0','usd'),paid_at:'2026-12-02T02:59:59.000Z'}),fees:fees([fee({amount:money('5.03','usd'),settlement_amount:money('5.03','usd')})])})
@@ -90,4 +102,42 @@ test('listing refuses incomplete pagination, duplicate/foreign/out-of-filter rec
  assert.deepEqual(await scan(duplicate),{estado:'incompleto',ventas:[],revisar:[]});assert.equal(duplicate.paths.length,2)
  const denied=fixture({memberStatus:403});assert.deepEqual(await scan(denied),{estado:'denegado',ventas:[],revisar:[]})
  const f=fixture();for(const ids of [[],[PROD,PROD],['prod_/bad']])assert.deepEqual(await scan(f,env,ids),{estado:'incompleto',ventas:[],revisar:[]});assert.deepEqual(f.paths,[])
+})
+
+
+const diagEnv={...env,SOCIAS_RETO_WHOP_SYNC_ENABLED:'true',SOCIAS_RETO_WHOP_SYNC_SCHEMA_READY:'true',SOCIAS_RETO_WHOP_SYNC_LIVE_ENABLED:'false',SOCIAS_WHOP_SINGLE_CODE_PROVIDER_READ_ENABLED:'true',SOCIAS_RETO_WHOP_SYNC_PILOT_PAYMENT_IDS:PAY+','+OTHER_PAY}
+test('pilot diagnostics reads two configured exact IDs only, aggregates fee shapes by eligible membership, and reveals no IDs, amounts, buyer or fee text',async()=>{
+ const f=fixture({diag:true,fees:fees([fee({amount:money('-321.98'),settlement_amount:money('-321.98')})])}),r=await f.m.diagnosticarComisionesPilotoWhopReto(diagEnv,f.f,now)
+ assert.deepEqual(r,{estado:'lista',checked:2,affiliateVerified:{payments:1,shapes:{fee_lista_completa:1,fee_afiliada_unica:1,fee_familia_afiliada:1,fee_origen_directo:1,amount_negativo:1,settlement_negativo:1,fecha_valida:1,monedas_coinciden:1,signos_coinciden:1,magnitudes_coinciden:1,comision_verificada:1}},notVerified:{payments:1,shapes:{affiliate_no_verificada:1,fee_lista_completa:1,fee_afiliada_ausente:1}}})
+ assert.equal(f.paths.length,6);assert.deepEqual(f.paths.sort(),['/api/v1/payments/'+PAY,'/api/v1/memberships/'+MEM,'/api/v1/payments/'+PAY+'/fees','/api/v1/payments/'+OTHER_PAY,'/api/v1/memberships/'+OTHER_MEM,'/api/v1/payments/'+OTHER_PAY+'/fees'].sort())
+ assert.doesNotMatch(JSON.stringify(r),/pay_Fixture|mem_|user_|aff_|321\.98|PRIVATE|private@|fixture-api-key/)
+})
+test('fee diagnostic distinguishes actual malformed/foreign sign/time evidence without expanding any import rule',async()=>{
+ for(const [raw,shape] of [
+  [fees([fee({collected_at:null})]),'fecha_ausente'],
+  [fees([fee({collected_at:'2026-12-02T03:01:01.123456Z'})]),'fecha_precision_extendida'],
+  [fees([fee({collected_at:'2026-12-01T03:00:00Z'})]),'fecha_antes_del_pago'],
+  [fees([fee({origin:'marketplace_affiliate_fee'})]),'fee_origen_marketplace'],
+  [fees([fee({amount:money('-321.98'),settlement_amount:money('321.98')})]),'signos_distintos'],
+  [fees([fee({amount:money('1.234','ars',3)})]),'amount_precision_no_dos'],
+  [fees([fee()],{has_previous_page:true}),'fee_lista_incompleta'],
+  [fees([fee(),fee()]),'fee_afiliada_multiple'],
+ ]){
+  const f=fixture({diag:true,fees:raw}),r=await f.m.diagnosticarComisionesPilotoWhopReto(diagEnv,f.f,now)
+  assert.equal(r.affiliateVerified.shapes[shape],1,shape);assert.equal(r.affiliateVerified.payments,1)
+ }
+})
+test('pilot fee diagnosis is disabled unless exact two distinct IDs and explicit production pilot flags, never arbitrary scan',async()=>{
+ for(const patch of [{VERCEL_ENV:'preview'},{SOCIAS_RETO_WHOP_SYNC_LIVE_ENABLED:'true'},{SOCIAS_RETO_WHOP_SYNC_LIVE_ENABLED:undefined},{SOCIAS_RETO_WHOP_SYNC_SCHEMA_READY:'false'},{SOCIAS_RETO_WHOP_SYNC_ENABLED:'false'},{SOCIAS_WHOP_SINGLE_CODE_PROVIDER_READ_ENABLED:'false'},{SOCIAS_RETO_WHOP_SYNC_PILOT_PAYMENT_IDS:PAY},{SOCIAS_RETO_WHOP_SYNC_PILOT_PAYMENT_IDS:PAY+','+PAY},{SOCIAS_RETO_WHOP_SYNC_PILOT_PAYMENT_IDS:PAY+','+OTHER_PAY+',pay_Third'},{SOCIAS_RETO_WHOP_SYNC_PILOT_PAYMENT_IDS:'pay_../unsafe,'+PAY}]){
+  const f=fixture({diag:true});assert.equal((await f.m.diagnosticarComisionesPilotoWhopReto({...diagEnv,...patch},f.f,now)).estado,'deshabilitado');assert.deepEqual(f.paths,[]);assert.equal(f.identities,0)
+ }
+})
+test('admin fee diagnostic route is read-only, requires verified admin authorization and accepts no supplied IDs',async()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../src/app/api/admin/reto-whop-sales-sync/diagnostico/route.ts'),'utf8'),js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+ let allowed=false,calls=0;const m={exports:{}},deps={'@/lib/reto-business-sales-server':{autorizarVentasReto:async scope=>{assert.equal(scope,'admin');return allowed?{admin:true}:{error:Response.json({error:'denied'},{status:403})}},ventasRetoJson:(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})},'@/lib/reto-whop-sales-provider':{diagnosticarComisionesPilotoWhopReto:async()=>{calls++;return {estado:'lista',checked:2,affiliateVerified:{payments:1,shapes:{}},notVerified:{payments:1,shapes:{}}}}}}
+ new Function('require','module','exports',js)(n=>deps[n]??require(n),m,m.exports)
+ const req=(query='')=>new Request('https://app.sociasdigitales.com/api/admin/reto-whop-sales-sync/diagnostico'+query)
+ assert.equal((await m.exports.GET(req())).status,403);assert.equal(calls,0)
+ allowed=true;assert.equal((await m.exports.GET(req('?paymentId=pay_other'))).status,400);assert.equal(calls,0)
+ const r=await m.exports.GET(req());assert.equal(r.status,200);assert.equal(calls,1);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(m.exports.POST,undefined)
 })

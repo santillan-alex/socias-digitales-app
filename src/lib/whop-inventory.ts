@@ -8,6 +8,16 @@ export const INVENTORY_STATES=['lista','deshabilitado','cuenta_no_verificada','n
 export type InventoryState=typeof INVENTORY_STATES[number]
 export type InventoryRow={productoId:string;titulo:string;varianteId:string|null;precioARS:string|null;foto:'informada'|'faltante'|'sin_comprobar';fotoUrl?:string;fotoHost?:string;productoUrl?:string}
 export type InventoryResult={estado:InventoryState;cuenta:typeof WHOP_EXPECTED_BUSINESS;productos:InventoryRow[];consultadoEn:string}
+// Exact non-retail records confirmed in the MujerBlack account. No price/stock change.
+const RETO_EXCLUDED_IDS=new Set(['prod_ocZucfjy5TLeg','prod_ufavRQrOYmJtU','prod_CVDSrvtvYOYRs','prod_D3PDJodboUoiV','prod_hv5UZJkjKHjYu','prod_uzYf4BbPX5Ncg'])
+export function esProductoComercialReto(p:Pick<InventoryRow,'productoId'|'titulo'|'varianteId'|'precioARS'>){
+ return !RETO_EXCLUDED_IDS.has(p.productoId)&&!/^\s*(?:prueba interna|socias digitales vinculaci[oó]n)\b/i.test(p.titulo)&&!!p.varianteId&&!!p.precioARS
+}
+export function estadoInventarioReto(p:InventoryRow,publicados:ReadonlySet<string>){
+ if(!esProductoComercialReto(p))return 'excluido' as const
+ return publicados.has(p.productoId)?'publicado' as const:'pendiente' as const
+}
+
 
 // Exact public store and provider-returned product route; no affiliate code is guessed.
 const PRODUCT_ROUTE=/^[a-z0-9][a-z0-9-]{0,159}$/

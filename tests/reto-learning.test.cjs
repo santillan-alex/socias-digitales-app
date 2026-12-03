@@ -65,7 +65,7 @@ test('player permits retry after failure and completed prop survives reload; leg
  const legacy=player({});await legacy.find(legacy.render(),'button','Ver clase').props.onClick();legacy.find(legacy.render(),'video').props.onEnded();await legacy.settle();assert.equal(legacy.calls.length,1)
 })
 test('Flor can select welcome and reuse the existing private upload; empty class list contains no invented class/video',()=>{
- const Comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'./RetoUpload':{default:({claseId})=>React.createElement('div',{'data-upload-class':claseId})},'./RetoRegistroLink':{default:()=>null}}).default
+ const Comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'./RetoUpload':{default:({claseId})=>React.createElement('div',{'data-upload-class':claseId})},'./RetoRegistroLink':{default:()=>null},'./RetoWorkflowNav':load('src/app/admin/reto-diciembre/RetoWorkflowNav.tsx')}).default
  const empty=html(React.createElement(Comp,{miembros:[],clases:[],aprendizajeHabilitado:true}));assert.match(empty,/Bienvenida al Reto/);assert.match(empty,/Todavía no hay videos/);assert.doesNotMatch(empty,/data-upload-class/)
  const filled=html(React.createElement(Comp,{miembros:[],clases:[{id,titulo:'Video real',descripcion:'',orden:0,activo:false,tieneVideo:false,tipo:'bienvenida'}],aprendizajeHabilitado:true,encuestaRetoActiva:true}));assert.match(filled,/data-upload-class=/);assert.match(filled,/Bienvenida · Borrador/);assert.match(filled,/href="\/admin\/reto-diciembre\/encuesta"/)
  const legacy=html(React.createElement(Comp,{miembros:[],clases:[]}));assert.doesNotMatch(legacy,/Bienvenida al Reto/)

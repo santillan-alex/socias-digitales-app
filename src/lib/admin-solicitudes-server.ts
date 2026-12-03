@@ -88,12 +88,14 @@ export async function leerPreparacionSolicitudes(auth: Admin, grupos: BandejaSol
       }))
     }
     const encuestas = new Map<string, boolean>()
+    const flujos = new Map<string, boolean|null>()
     const retoIds = grupos['reto-diciembre'].filas.map(fila => fila.id)
     let encuestaVerificada = false
     if (retoIds.length) {
       try {
         const nueva=process.env.RETO_DICIEMBRE_ENABLED==='true'&&process.env.RETO_ENCUESTA_ENABLED==='true'&&process.env.RETO_ENCUESTA_SCHEMA_READY==='true'
         const scope=nueva?(await import('./reto-encuesta-access')).encuestaRetoPara:()=>false
+        for(const id of retoIds)flujos.set(id,scope(id))
         const grupos=[{propia:false,ids:retoIds.filter(id=>!scope(id))},{propia:true,ids:retoIds.filter(id=>scope(id))}]
         encuestaVerificada=true
         for(const grupo of grupos){
@@ -117,6 +119,7 @@ export async function leerPreparacionSolicitudes(auth: Admin, grupos: BandejaSol
         cuentaActiva: fila.preparacion?.cuentaActiva ?? null,
         correoConfirmado: correos.get(fila.id) ?? null,
         encuestaCompleta: encuestaVerificada ? encuestas.get(fila.id) ?? false : null,
+        flujoWhop: flujos.get(fila.id) ?? null,
       }})) }
     }
     return { ...grupos, 'reto-diciembre': enriquecer() }

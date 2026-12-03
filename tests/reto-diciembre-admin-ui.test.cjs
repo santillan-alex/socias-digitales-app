@@ -10,7 +10,7 @@ function rows(n,overrides={}){return{id:id(n),nombre:`Alumna ${n}`,email:`alumna
 test('Flor distingue estados y bloquea aprobar mientras falte correo, encuesta o cuenta activa',()=>{
  const Comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{
   'next/navigation':{useRouter:()=>({refresh(){}})},
-  './RetoUpload':{default:()=>null},'./RetoRegistroLink':{default:()=>null},
+  './RetoUpload':{default:()=>null},'./RetoRegistroLink':{default:()=>null},'./RetoWorkflowNav':{default:()=>null},
  })
  const markup=renderToStaticMarkup(React.createElement(Comp,{miembros:[rows(1),rows(2,{confirmada:false}),rows(3,{encuestaCompleta:false}),rows(4,{cuentaActiva:false}),rows(5,{encuestaCompleta:null}),rows(6,{estado:'aprobada'}),rows(7,{estado:'revocada'})],clases:[]}))
  assert.match(markup,/Socias Reto Diciembre/)
@@ -23,7 +23,7 @@ test('Invitación directa visible con URL oficial, copia explícita y destino de
  const markup=renderToStaticMarkup(React.createElement(Comp,{mostrarGestion:true}))
  assert.match(markup,/https:\/\/app\.sociasdigitales\.com\/registro\/reto-diciembre/)
  assert.match(markup,/Copiar enlace/);assert.match(markup,/Abrir enlace/);assert.match(markup,/href="\/admin\/reto-diciembre"/)
- assert.match(markup,/confirmar el correo y completar la encuesta/)
+ assert.match(markup,/confirmar el correo y completar los pasos de inscripción/)
 })
 test('servidor entrega únicamente la identidad del miembro y completitud de encuesta, sin habilitar ante lecturas inciertas',async()=>{
  const members=[{usuaria_id:id(1),estado:'pendiente',perfil:{nombre:'Uno',estado:'activa',rol:'alumna'}},{usuaria_id:id(2),estado:'pendiente',perfil:{nombre:'Dos',estado:'pausada',rol:'alumna'}}]
@@ -39,7 +39,7 @@ test('servidor entrega únicamente la identidad del miembro y completitud de enc
    },
    auth:{admin:{getUserById:async uid=>({data:{user:{id:uid,email:`a${uid}@example.invalid`,email_confirmed_at:uid===id(1)?'2026-11-30T00:00:00Z':null,is_anonymous:false,metadata:'no-serializar'}},error:null})}}
   })},
-  './RetoAdmin':{default:()=>null}
+  '@/lib/test-accounts':{esCuentaPrueba:()=>false},'./RetoAdmin':{default:()=>null}
  })
  const page=load('src/app/admin/reto-diciembre/page.tsx',deps())
  const result=await page(),rows=result.props.miembros
@@ -49,11 +49,12 @@ test('servidor entrega únicamente la identidad del miembro y completitud de enc
  const failed=await load('src/app/admin/reto-diciembre/page.tsx',deps(true))()
  assert.ok(failed.props.miembros.every(m=>m.encuestaCompleta===null))
 })
-test('admin approval chooses the survey and RPC for the target member, preserving real accounts outside the pilot',async()=>{
+test('new Reto denies outdated manual approval; legacy approval and new revocation preserve correct RPC',async()=>{
  const target=id(1),legacy=id(2),calls=[],surveyReads=[]
  const routeSource=fs.readFileSync(path.resolve(__dirname,'..','src/app/api/admin/reto-diciembre/route.ts'),'utf8'),mod={exports:{}}
  const deps={'next/server':{NextResponse:Response},'@/lib/admin-auth':{autorizarAdmin:async()=>({user:{id:id(10)}})},'@/lib/supabase/admin':{createAdminClient:()=>({auth:{admin:{getUserById:async uid=>({data:{user:{id:uid,email_confirmed_at:'confirmed',is_anonymous:false}},error:null})}},rpc:async(name,args)=>{calls.push([name,args.p_usuaria_id]);return {data:args.p_estado,error:null}}})},'@/lib/reto-diciembre-server':{retoDiciembreHabilitado:()=>true,retoAprendizajeHabilitado:()=>false},'@/lib/class-management':{esUuid:x=>[target,legacy].includes(x)},'@/lib/reto-encuesta-access':{encuestaRetoPara:uid=>uid===target,leerCompletitudEncuestaReto:async(_db,uid)=>{surveyReads.push(uid);return'completa'}}}
  new Function('require','module','exports',ts.transpileModule(routeSource,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>deps[n]??require(n),mod,mod.exports)
- for(const uid of [target,legacy]){const r=await mod.exports.POST(new Request('https://example.invalid/api/admin/reto-diciembre',{method:'POST',body:JSON.stringify({action:'aprobar',id:uid})}));assert.equal(r.status,200)}
- assert.deepEqual(surveyReads,[target]);assert.deepEqual(calls,[['revisar_reto_diciembre_con_encuesta_reto',target],['revisar_reto_diciembre',legacy]])
+ const send=(action,id)=>mod.exports.POST(new Request('https://example.invalid/api/admin/reto-diciembre',{method:'POST',body:JSON.stringify({action,id})}))
+ assert.equal((await send('aprobar',target)).status,409);assert.deepEqual(calls,[]);assert.equal((await send('aprobar',legacy)).status,200);assert.equal((await send('revocar',target)).status,200)
+ assert.deepEqual(surveyReads,[]);assert.deepEqual(calls,[['revisar_reto_diciembre',legacy],['revisar_reto_diciembre_con_encuesta_reto',target]])
 })

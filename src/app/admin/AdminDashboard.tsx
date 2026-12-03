@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { TIPOS_ACCESO_PANEL, tipoAcceso, estadoFarmasiPanel, contarTiposPanel, filtrarUsuariasPanel, type TipoFiltroAcceso } from '@/lib/admin-usuarias'
 import FarmaciAccessControl from './alumnas/FarmaciAccessControl'
+import AdminWorkflowOverview from './AdminWorkflowOverview'
 import { versionFicha } from '@/lib/admin-profile-update'
 
 interface Alumna {
@@ -194,12 +195,14 @@ export default function AdminDashboard({ alumnas, stats, errorDirectorio = false
             <a href="/admin/pedidos" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Consultar ventas y envíos Whop</a>
           </div>
 
+          <AdminWorkflowOverview retoHabilitado={stats.solicitudesRetoHabilitada}/>
+
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {[
               { label: 'Usuarias', value: stats.totalAlumnas, note: `+${stats.nuevasMes} este mes`, tone: 'bg-[#F4CAD8] border-transparent' },
               { label: 'Alumnas activas', value: stats.activas, note: `${activasPct}% del total`, tone: 'bg-[#EC9BB6] border-transparent' },
               { label: 'Solicitudes de acceso', value: stats.solicitudesTotal, note: stats.solicitudesTotal == null ? 'Sin comprobar' : 'Todas las inscripciones pendientes', tone: 'bg-[#F4EFEA] border-[#EC9BB6]/55', href: '/admin/solicitudes' },
-              { label: 'Ventas registradas', value: stats.ventasMes, note: 'Este mes · registro interno, no incluye las ventas Whop', tone: 'bg-[#294A38] text-white border-transparent' },
+              { label: 'Ventas internas de afiliadas', value: stats.ventasMes, note: 'Este mes · no incluye el Reto ni ventas Whop', tone: 'bg-[#294A38] text-white border-transparent' },
             ].map(kpi => {
               const contenido = <><p className="text-[10px] font-semibold uppercase tracking-[0.16em] opacity-65">{kpi.label}</p><p className="mt-3 font-impact text-4xl font-semibold tracking-[-0.04em]">{kpi.value ?? '—'}</p><p className="mt-2 text-xs font-medium opacity-65">{kpi.note}</p></>
               const clase = `rounded-[22px] border p-5 ${kpi.tone}`

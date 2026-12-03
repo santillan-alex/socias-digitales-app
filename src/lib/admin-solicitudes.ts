@@ -4,13 +4,13 @@ export type FiltroSolicitud = 'todas' | TipoSolicitud
 export const TAMANO_SOLICITUDES = 20
 export const SOLICITUDES_META = {
   farmasi: { nombre: 'Farmasi', href: '/admin/invitar#solicitudes-farmasi', requisito: 'Cuenta activa y correo confirmado.' },
-  'reto-diciembre': { nombre: 'Reto Diciembre', href: '/admin/reto-diciembre', requisito: 'Cuenta activa, correo confirmado y encuesta completa.' },
+  'reto-diciembre': { nombre: 'Reto Diciembre', href: '/admin/reto-diciembre', requisito: 'Cuenta activa, correo confirmado y encuesta completa. El recorrido nuevo continúa con Whop.' },
   desafio: { nombre: 'Desafío Socias', href: '/admin/desafio', requisito: 'Revisión de la inscripción desde Desafío Socias.' },
 } as const
-export type PreparacionSolicitud = { cuentaActiva: boolean | null; correoConfirmado: boolean | null; encuestaCompleta: boolean | null }
+export type PreparacionSolicitud = { cuentaActiva: boolean | null; correoConfirmado: boolean | null; encuestaCompleta: boolean | null; flujoWhop?: boolean | null }
 export type FilaSolicitud = { id: string; nombre: string; fecha: string; preparacion?: PreparacionSolicitud }
 export function listaParaAprobar(tipo: TipoSolicitud, datos?: PreparacionSolicitud): boolean {
-  return tipo === 'reto-diciembre' && datos?.cuentaActiva === true && datos.correoConfirmado === true && datos.encuestaCompleta === true
+  return tipo === 'reto-diciembre' && datos?.flujoWhop !== true && datos?.flujoWhop !== null && datos?.cuentaActiva === true && datos.correoConfirmado === true && datos.encuestaCompleta === true
 }
 export type GrupoSolicitud =
   | { estado: 'lista'; total: number; filas: FilaSolicitud[] }

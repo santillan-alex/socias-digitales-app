@@ -36,6 +36,14 @@ function money(raw:unknown,zeroAllowed=false):{currency:MonedaReto;minor:number}
  const cents=BigInt(m[1])*BigInt(100)+BigInt((m[2]??'').padEnd(2,'0')||'0')
  return cents<=(BigInt(RETO_BUSINESS_MAX_MINOR))&&(zeroAllowed?cents>=BigInt(0):cents>BigInt(0))?{currency:curr,minor:Number(cents)}:null
 }
+// Provider Money supports signed decimal strings; affiliate payout may be
+// represented as a merchant deduction. Convert only exact collected affiliate
+// fee amounts, never gross/refund fields, to their positive magnitude.
+function affiliateFeeMoney(raw:unknown):{currency:MonedaReto;minor:number;sign:1|-1}|null{
+ if(!obj(raw)||typeof raw.amount!=='string'||raw.amount.length>20)return null
+ const negative=raw.amount.startsWith('-'),parsed=money(negative?{...raw,amount:raw.amount.slice(1)}:raw)
+ return parsed?{...parsed,sign:negative?-1:1}:null
+}
 function stamp(raw:unknown,now:Date):string|null{
  if(typeof raw!=='string'||raw.length>35)return null
  const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|[+-]\d{2}:\d{2})$/.exec(raw)
@@ -82,10 +90,10 @@ function collectedCommission(raw:unknown,base:Base,now:Date):{commissionCurrency
  if(affiliates.length!==1)return {reason:'commission_unverified'}
  const fee=affiliates[0]
  if(fee.type!=='affiliate_program_fee'||fee.origin!=='affiliate_fee')return {reason:'commission_unverified'}
- const collected=stamp(fee.collected_at,now),amount=money(fee.amount),settled=money(fee.settlement_amount)
+ const collected=stamp(fee.collected_at,now),amount=affiliateFeeMoney(fee.amount),settled=affiliateFeeMoney(fee.settlement_amount)
  if(!collected||collected<base.paidAt||!amount||!settled)return {reason:'commission_unverified'}
  if(amount.currency!==base.grossCurrency||settled.currency!==amount.currency)return {reason:'currency_mismatch'}
- if(amount.minor!==settled.minor||amount.minor>base.grossMinor)return {reason:'commission_unverified'}
+ if(amount.sign!==settled.sign||amount.minor!==settled.minor||amount.minor>base.grossMinor)return {reason:'commission_unverified'}
  return {commissionCurrency:amount.currency,commissionMinor:amount.minor}
 }
 async function reader(env:Env,transport:typeof fetch):Promise<{get:(path:string)=>Promise<Read>}|null>{
@@ -102,6 +110,80 @@ async function reader(env:Env,transport:typeof fetch):Promise<{get:(path:string)
  }
  return {get}
 }
+type MoneyShape='positivo'|'negativo'|'cero'|'tipo_invalido'|'precision_no_dos'|'moneda_no_admitida'|'decimal_invalido'
+type FeeDiagnosticShape=
+ 'payment_no_elegible'|'membership_no_verificada'|'affiliate_no_verificada'|
+ 'fee_no_disponible'|'fee_lista_incompleta'|'fee_lista_invalida'|'fee_lista_completa'|
+ 'fee_afiliada_ausente'|'fee_afiliada_multiple'|'fee_afiliada_unica'|
+ 'fee_familia_afiliada'|'fee_familia_distinta'|'fee_origen_directo'|'fee_origen_marketplace'|'fee_origen_distinto'|
+ 'fecha_ausente'|'fecha_invalida'|'fecha_precision_extendida'|'fecha_futura'|'fecha_antes_del_pago'|'fecha_valida'|
+ `amount_${MoneyShape}`|`settlement_${MoneyShape}`|
+ 'monedas_coinciden'|'monedas_distintas'|'signos_coinciden'|'signos_distintos'|'magnitudes_coinciden'|'magnitudes_distintas'|'magnitud_supera_pago'|
+ 'comision_verificada'|'comision_en_revision'
+type Bucket={payments:number;shapes:Partial<Record<FeeDiagnosticShape,number>>}
+type PilotDiagnostics={estado:'lista'|'deshabilitado'|'denegado'|'incompleto'|'error';checked:number;affiliateVerified:Bucket;notVerified:Bucket}
+const newBucket=():Bucket=>({payments:0,shapes:{}})
+const count=(bucket:Bucket,shape:FeeDiagnosticShape)=>{bucket.shapes[shape]=(bucket.shapes[shape]??0)+1}
+function moneyShape(raw:unknown):MoneyShape{
+ if(!obj(raw)||typeof raw.amount!=='string'||raw.amount.length>20)return 'tipo_invalido'
+ if(raw.decimals!==2)return 'precision_no_dos'
+ if(!currency(raw.currency))return 'moneda_no_admitida'
+ const negative=raw.amount.startsWith('-'),parsed=money(negative?{...raw,amount:raw.amount.slice(1)}:raw,true)
+ return !parsed?'decimal_invalido':parsed.minor===0?'cero':negative?'negativo':'positivo'
+}
+function diagnoseFeeShape(raw:unknown,base:Base,now:Date,bucket:Bucket){
+ if(!obj(raw)||!Array.isArray(raw.data)||raw.data.length>MAX_FEES||raw.data.some(f=>!obj(f)||typeof f.type!=='string'||typeof f.origin!=='string')){count(bucket,'fee_lista_invalida');return}
+ if(!obj(raw.page_info)||raw.page_info.has_next_page!==false||raw.page_info.has_previous_page!==false){count(bucket,'fee_lista_incompleta');return}
+ count(bucket,'fee_lista_completa')
+ const candidates=raw.data.filter(f=>f.type==='affiliate_program_fee'||f.origin==='affiliate_fee'||f.origin==='marketplace_affiliate_fee')
+ if(candidates.length!==1){count(bucket,candidates.length?'fee_afiliada_multiple':'fee_afiliada_ausente');return}
+ count(bucket,'fee_afiliada_unica');const fee=candidates[0]
+ count(bucket,fee.type==='affiliate_program_fee'?'fee_familia_afiliada':'fee_familia_distinta')
+ count(bucket,fee.origin==='affiliate_fee'?'fee_origen_directo':fee.origin==='marketplace_affiliate_fee'?'fee_origen_marketplace':'fee_origen_distinto')
+ count(bucket,`amount_${moneyShape(fee.amount)}`);count(bucket,`settlement_${moneyShape(fee.settlement_amount)}`)
+ const collected=stamp(fee.collected_at,now)
+ if(fee.collected_at===null||fee.collected_at===undefined)count(bucket,'fecha_ausente')
+ else if(typeof fee.collected_at!=='string')count(bucket,'fecha_invalida')
+ else if(!collected){
+  if(Number.isFinite(Date.parse(fee.collected_at))&&Date.parse(fee.collected_at)>now.getTime())count(bucket,'fecha_futura')
+  else if(/\.\d{4,}(?:Z|[+-]\d{2}:\d{2})$/.test(fee.collected_at))count(bucket,'fecha_precision_extendida')
+  else count(bucket,'fecha_invalida')
+ }else count(bucket,collected<base.paidAt?'fecha_antes_del_pago':'fecha_valida')
+ const amount=affiliateFeeMoney(fee.amount),settled=affiliateFeeMoney(fee.settlement_amount)
+ if(amount&&settled){
+  count(bucket,amount.currency===base.grossCurrency&&settled.currency===amount.currency?'monedas_coinciden':'monedas_distintas')
+  count(bucket,amount.sign===settled.sign?'signos_coinciden':'signos_distintos')
+  count(bucket,amount.minor===settled.minor?'magnitudes_coinciden':'magnitudes_distintas')
+  if(amount.minor>base.grossMinor)count(bucket,'magnitud_supera_pago')
+ }
+ count(bucket,'reason' in collectedCommission(raw,base,now)?'comision_en_revision':'comision_verificada')
+}
+/** Temporary read-only pilot diagnosis, no arbitrary IDs, no raw response,
+ * payment IDs, buyer data, amounts, labels or timestamps leave this function.
+ * Only aggregated, fixed shape enums separated by verified membership. */
+export async function diagnosticarComisionesPilotoWhopReto(env:Env=process.env,transport:typeof fetch=fetch,now=new Date()):Promise<PilotDiagnostics>{
+ const out:PilotDiagnostics={estado:'deshabilitado',checked:0,affiliateVerified:newBucket(),notVerified:newBucket()}
+ const raw=env.SOCIAS_RETO_WHOP_SYNC_PILOT_PAYMENT_IDS,ids=typeof raw==='string'&&raw.length<=170?raw.split(','):[]
+ if(env.VERCEL_ENV!=='production'||env.SOCIAS_RETO_WHOP_SYNC_ENABLED!=='true'||env.SOCIAS_RETO_WHOP_SYNC_SCHEMA_READY!=='true'||env.SOCIAS_RETO_WHOP_SYNC_LIVE_ENABLED!=='false'||env.SOCIAS_WHOP_SINGLE_CODE_PROVIDER_READ_ENABLED!=='true'||ids.length!==2||new Set(ids).size!==2||ids.some(x=>!id(x,PAY))||!Number.isFinite(now.getTime()))return out
+ try{
+  const client=await reader(env,transport);if(!client){out.estado='denegado';return out}
+  for(const paymentId of ids){
+   const payment=await client.get('/payments/'+paymentId)
+   if(payment.estado!=='lista'){out.estado=payment.estado==='missing'?'incompleto':payment.estado;return out}
+   const parsed=paymentBase(payment.raw,paymentId,now)
+   if(!parsed||'reason' in parsed){out.notVerified.payments++;count(out.notVerified,'payment_no_elegible');out.checked++;continue}
+   const base=parsed.base,[membership,fees]=await Promise.all([client.get('/memberships/'+base.membershipId),client.get('/payments/'+paymentId+'/fees')])
+   const affiliate=membership.estado==='lista'?membershipIdentity(membership.raw,base):{reason:'membership_unverified' as const}
+   const bucket='reason' in affiliate?out.notVerified:out.affiliateVerified
+   bucket.payments++;out.checked++
+   if('reason' in affiliate)count(bucket,affiliate.reason==='affiliate_unverified'?'affiliate_no_verificada':'membership_no_verificada')
+   if(fees.estado==='lista')diagnoseFeeShape(fees.raw,base,now,bucket)
+   else count(bucket,'fee_no_disponible')
+  }
+  out.estado='lista';return out
+ }catch{out.estado='error';return out}
+}
+
 type Getter=NonNullable<Awaited<ReturnType<typeof reader>>>['get']
 const sameBase=(a:Base,b:Base)=>Object.entries(a).every(([k,v])=>b[k as keyof Base]===v)
 

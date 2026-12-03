@@ -60,9 +60,9 @@ export default function InvitarCliente({ solicitudes, mostrarReto=false }: { sol
           <div><h2 className="font-serif text-2xl">Solicitudes de acceso</h2><p className="mt-1 text-sm text-[#655B56]">Farmasi, Reto Diciembre y Desafío en una misma bandeja.</p></div>
           <a href="/admin/solicitudes" className="inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-4 py-2 text-sm font-semibold text-white">Ver todas las solicitudes</a>
         </section>
-        <FarmasiSolicitudes solicitudes={solicitudes} />
         {mostrarReto&&<RetoRegistroLink mostrarGestion/>}
         <InvitationLinks />
+        <FarmasiSolicitudes solicitudes={solicitudes} />
         <details className="rounded-2xl border border-[#EC9BB6]/50 bg-white p-5 sm:p-6">
           <summary className="cursor-pointer text-sm font-semibold text-[#294A38]">Enviar invitaciones al Desafío por email</summary>
           <p className="mt-3 text-sm leading-6 text-[#655B56]">Pegá los emails y les llegará una invitación para crear su cuenta del Desafío Socias.</p>
