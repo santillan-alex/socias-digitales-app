@@ -10,6 +10,47 @@ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Ar
 // Approved source-referenced square photos for exact immutable provider product/variant pairs only.
 // Prefer these for consistent public framing without altering the native private photo.
 const FOTOS_CATALOGO=[
+ // Reto Diciembre: original photographs of individually verified celeste rows.
+ {productId:'prod_kjjWuUdS3AByX',variantId:'plan_OnaW4RIX5wK6v',path:'/catalogo/mujerblack/reto-2026-row-55-studio.webp'},
+ {productId:'prod_gmFo2RWQsF9XG',variantId:'plan_pJMsx5X59te0E',path:'/catalogo/mujerblack/reto-2026-row-78-studio.webp'},
+ {productId:'prod_WANBGJe2DP9dj',variantId:'plan_SZALUsiELBqBs',path:'/catalogo/mujerblack/reto-2026-row-349-studio.webp'},
+ {productId:'prod_2CQtAH9A4XXMC',variantId:'plan_MIANvahP2YbqG',path:'/catalogo/mujerblack/reto-2026-row-356-studio.webp'},
+ {productId:'prod_hvatVIaJR0cR3',variantId:'plan_bjtFBmzbKMR54',path:'/catalogo/mujerblack/reto-2026-row-357-studio.webp'},
+ {productId:'prod_T1Bwy3lChwXbs',variantId:'plan_kGVzv8suPvy51',path:'/catalogo/mujerblack/reto-2026-row-358-studio.webp'},
+ {productId:'prod_yHjTvE8nusyQd',variantId:'plan_xGS1qU6UEQeFC',path:'/catalogo/mujerblack/reto-2026-row-359-studio.webp'},
+ {productId:'prod_6cS0CkoDlpL9V',variantId:'plan_gdNxCG6JIMXLs',path:'/catalogo/mujerblack/reto-2026-row-360-studio.webp'},
+ {productId:'prod_bYJEaZbZkhJg7',variantId:'plan_BHLV2zK4q6MWD',path:'/catalogo/mujerblack/reto-2026-row-378-studio.webp'},
+ {productId:'prod_JdIGT9fXZUnqv',variantId:'plan_h8zGUQgtnb0RM',path:'/catalogo/mujerblack/reto-2026-row-381-studio.webp'},
+ {productId:'prod_sMOtaMLixgcJ9',variantId:'plan_GJIGDQGIqEt8R',path:'/catalogo/mujerblack/reto-2026-row-391-studio.webp'},
+ {productId:'prod_nsVS5OVKA0OxR',variantId:'plan_jsd6TbkP5b22v',path:'/catalogo/mujerblack/reto-2026-row-393-studio.webp'},
+ {productId:'prod_bGVXvMdXS1CDu',variantId:'plan_4Epp37kbVnti6',path:'/catalogo/mujerblack/reto-2026-row-396-studio.webp'},
+ {productId:'prod_QsCghz7akJ2b5',variantId:'plan_medVpUAYYgl0T',path:'/catalogo/mujerblack/reto-2026-row-397-studio.webp'},
+ {productId:'prod_guf3sAd1iQPUy',variantId:'plan_EW9K2vZHi2Sgl',path:'/catalogo/mujerblack/reto-2026-row-400-studio.webp'},
+ {productId:'prod_5xdpmdb0LGK0k',variantId:'plan_zYxKk8x2RWLZo',path:'/catalogo/mujerblack/reto-2026-row-402-studio.webp'},
+ {productId:'prod_IbxPx4aib5Eov',variantId:'plan_VxDMRaCsNXXXn',path:'/catalogo/mujerblack/reto-2026-row-403-studio.webp'},
+ {productId:'prod_oDdf8QZR6qGtq',variantId:'plan_joonLoP8Jgs1O',path:'/catalogo/mujerblack/reto-2026-row-404-studio.webp'},
+ {productId:'prod_iodKVWI5I7k4t',variantId:'plan_NVV7FqVxoHce2',path:'/catalogo/mujerblack/reto-2026-row-405-studio.webp'},
+ {productId:'prod_M2OH7LqigzH8Q',variantId:'plan_jDS2F6ubV9z2T',path:'/catalogo/mujerblack/reto-2026-row-406-studio.webp'},
+ {productId:'prod_Q5JzuGWtV5tzE',variantId:'plan_ye1BiauhvKEON',path:'/catalogo/mujerblack/reto-2026-row-412-studio.webp'},
+ {productId:'prod_z0ecaQb8STHws',variantId:'plan_aNcPXfI1IWZWP',path:'/catalogo/mujerblack/reto-2026-row-418-studio.webp'},
+ {productId:'prod_3IBM9iEDeejwi',variantId:'plan_SMV2m0J1mbsjK',path:'/catalogo/mujerblack/reto-2026-row-419-studio.webp'},
+ {productId:'prod_wbtcOw5J5pj0Y',variantId:'plan_1NBeWunawVY8m',path:'/catalogo/mujerblack/reto-2026-row-422-studio.webp'},
+ {productId:'prod_zd2L17SrN3Z8F',variantId:'plan_BhpF7U53AB1hI',path:'/catalogo/mujerblack/reto-2026-row-425-studio.webp'},
+ {productId:'prod_zi6eWXrDlTcU7',variantId:'plan_DwkzzEVrvneoX',path:'/catalogo/mujerblack/reto-2026-row-426-studio.webp'},
+ {productId:'prod_zGsxh9dgytH4w',variantId:'plan_f8WZT3miANXcr',path:'/catalogo/mujerblack/reto-2026-row-427-studio.webp'},
+ {productId:'prod_eff1x8h7SQ5AF',variantId:'plan_KEgFTcfrKyACh',path:'/catalogo/mujerblack/reto-2026-row-435-studio.webp'},
+ {productId:'prod_46d2o7Cf2Qhpc',variantId:'plan_eHzxIhuIQcz23',path:'/catalogo/mujerblack/reto-2026-row-436-studio.webp'},
+ {productId:'prod_1p7X3si3IszGe',variantId:'plan_7H6YExBjjf06B',path:'/catalogo/mujerblack/reto-2026-row-440-studio.webp'},
+ {productId:'prod_VWPIlinupL0JE',variantId:'plan_SPdWIY0fLo3Hf',path:'/catalogo/mujerblack/reto-2026-row-442-studio.webp'},
+ {productId:'prod_WKMNrOlukG8I5',variantId:'plan_dtdtirLBl30do',path:'/catalogo/mujerblack/reto-2026-row-447-studio.webp'},
+ {productId:'prod_AZWGxFBPSoZXk',variantId:'plan_D00AFesxmXtiu',path:'/catalogo/mujerblack/reto-2026-row-448-studio.webp'},
+ {productId:'prod_rhTVj6lsEJ2xr',variantId:'plan_k5tfcklX43uFL',path:'/catalogo/mujerblack/reto-2026-row-453-studio.webp'},
+ {productId:'prod_XHjxI42xCivEb',variantId:'plan_rarUdXFDh9kPd',path:'/catalogo/mujerblack/reto-2026-row-454-studio.webp'},
+ {productId:'prod_g33Q6pmTyDh9j',variantId:'plan_ieMUMcsYKzBbC',path:'/catalogo/mujerblack/reto-2026-row-455-studio.webp'},
+ {productId:'prod_uoisTJxvZfWhZ',variantId:'plan_WCrSQZ9h8Y4x4',path:'/catalogo/mujerblack/reto-2026-row-456-studio.webp'},
+ {productId:'prod_pgLdtS43h2a1v',variantId:'plan_NIoqfP5gQ1nL8',path:'/catalogo/mujerblack/reto-2026-row-458-studio.webp'},
+ {productId:'prod_cWUnqouK4dkka',variantId:'plan_NQ8Twtem8CWFw',path:'/catalogo/mujerblack/reto-2026-row-459-studio.webp'},
+ {productId:'prod_XA1pZKP4At70K',variantId:'plan_ZydCa68XVeKxV',path:'/catalogo/mujerblack/reto-2026-row-460-studio.webp'},
  // Exact Whop pairs with verified studio framing and original supplier images.
  {productId:'prod_K6YgNvmZt8nRT',variantId:'plan_HrGKWQsNkYkju',path:'/catalogo/mujerblack/prod_K6YgNvmZt8nRT-studio.webp'},
  {productId:'prod_5bnQAP4B2but4',variantId:'plan_4k5CvSISqRllu',path:'/catalogo/mujerblack/prod_5bnQAP4B2but4-studio.webp'},
@@ -157,9 +198,11 @@ const normalizeCategory=(s:string)=>s.trim().normalize('NFD').replace(/\p{Diacri
 // Exact product identities corroborated by SKU/title reconciliation despite shorter provider labels.
 const VERIFIED_SHORT_BAG_IDS=new Set(['prod_urZ5UZXxanAaC','prod_qpaNcBxqRgpTv','prod_F9RjUgBXPeFKs'])
 const VERIFIED_SHORT_MAKEUP_IDS=new Set(['prod_CoxsvFBRzl9uy'])
-const VERIFIED_LINGERIE_IDS=new Set(['prod_FgZitY5ZxNjv0','prod_qO7vMGcgH1KKG','prod_GN9Uy6SkF8VCl','prod_JFQPZqWj27ENC','prod_qM1TuTJKtgrai'])
+const VERIFIED_LINGERIE_IDS=new Set(['prod_FgZitY5ZxNjv0','prod_qO7vMGcgH1KKG','prod_GN9Uy6SkF8VCl','prod_JFQPZqWj27ENC','prod_qM1TuTJKtgrai','prod_sMOtaMLixgcJ9','prod_nsVS5OVKA0OxR','prod_bGVXvMdXS1CDu','prod_QsCghz7akJ2b5','prod_guf3sAd1iQPUy','prod_5xdpmdb0LGK0k','prod_IbxPx4aib5Eov','prod_oDdf8QZR6qGtq','prod_iodKVWI5I7k4t','prod_M2OH7LqigzH8Q','prod_Q5JzuGWtV5tzE','prod_z0ecaQb8STHws','prod_3IBM9iEDeejwi','prod_wbtcOw5J5pj0Y','prod_zd2L17SrN3Z8F','prod_zi6eWXrDlTcU7','prod_zGsxh9dgytH4w','prod_eff1x8h7SQ5AF','prod_46d2o7Cf2Qhpc','prod_1p7X3si3IszGe','prod_VWPIlinupL0JE','prod_WKMNrOlukG8I5','prod_AZWGxFBPSoZXk','prod_rhTVj6lsEJ2xr','prod_XHjxI42xCivEb','prod_g33Q6pmTyDh9j','prod_uoisTJxvZfWhZ','prod_pgLdtS43h2a1v','prod_cWUnqouK4dkka','prod_XA1pZKP4At70K'])
 const VERIFIED_PERFUME_IDS=new Set(['prod_OU4tFQW2tVVOS','prod_2e60K7Xp3PBXR','prod_Doj8EOR4H9stb'])
+const VERIFIED_JEWELRY_IDS=new Set(['prod_2CQtAH9A4XXMC','prod_hvatVIaJR0cR3','prod_T1Bwy3lChwXbs','prod_yHjTvE8nusyQd','prod_6cS0CkoDlpL9V','prod_bYJEaZbZkhJg7'])
 export function mirrorCategory(title:string,productId?:string):WhopMirrorCategory{
+ if(productId!==undefined&&VERIFIED_JEWELRY_IDS.has(productId))return 'otras'
  const t=normalizeCategory(title)
  if(productId!==undefined&&VERIFIED_PERFUME_IDS.has(productId)||/\b(perfumes?|parfum|fragrance|fragancia|colonia|eau de toilette)\b/.test(t))return 'perfumes'
  if(/\b(labial(?:es)?|labios|makeup|lip|mascara|complexion|gloss|cosmeticos?|maquillaje)\b/.test(t)||productId!==undefined&&VERIFIED_SHORT_MAKEUP_IDS.has(productId))return 'maquillaje'
