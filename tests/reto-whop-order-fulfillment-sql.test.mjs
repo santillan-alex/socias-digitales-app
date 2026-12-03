@@ -123,3 +123,51 @@ test('verified canonical import resolves exact affiliate contact and only own ph
  assert.equal((await informar(owner,ownSession,10)).status,'review');assert.equal((await recent(db,[pay]))[0].bloqueado,true);assert.equal((await recent(db,[pay]))[0].afiliada_nombre,null);assert.equal((await recent(db,[pay]))[0].enlace_pago_envio,null)
  assert.deepEqual(await own(db),[]);assert.equal((await history(db))[0].estado,'envio_pago_pendiente');assert.equal(await countCredits(db),credits)
 }))
+
+test('private shipping receipt CAS from received or pending, exact retry, staff review gate and persistent history without changing ledger',{skip},async()=>fixture(async db=>{
+ const proofMigration='20261203153000_reto_shipping_receipt.sql'
+ await db.exec('create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);alter table storage.objects enable row level security')
+ await applyMigration(db,proofMigration)
+ assert.equal(await one(db,"select public from storage.buckets where id='reto-envio-comprobantes'"),false)
+ assert.equal(Number(await one(db,"select file_size_limit from storage.buckets where id='reto-envio-comprobantes'")),3145728)
+ for(const role of ['anon','authenticated','service_role']){
+  assert.equal(await one(db,"select has_table_privilege($1,'public.reto_whop_envio_comprobantes','SELECT')",[role]),false)
+  assert.equal(await one(db,"select has_function_privilege($1,'public.leer_reto_envio_comprobante_admin(uuid,uuid,text)','EXECUTE')",[role]),role==='service_role')
+ }
+ assert.equal(await enqueue(db,'msg_ReceiptFixture',pay),'queued');const b=await claim(db,1);assert.equal(await complete(db,b,b.jobs[0]),'imported');assert.equal(await finish(db,b.syncLease),true);await cooldown(db)
+ const before=await financial(db),credits=await countCredits(db),saleId=(await own(db))[0].id
+ const target=(actor=owner,sess=ownSession,rev=0)=>svc(db,'select public.leer_reto_envio_pago_target($1,$2,$3,$4)',[actor,sess,saleId,rev])
+ const digest='a'.repeat(64),key=owner+'/'+saleId+'/1/'+digest+'.webp'
+ const report=(actor=owner,sess=ownSession,rev=0,hash=digest,k=key,pairs=[pair])=>svc(db,'select public.informar_reto_pago_envio_comprobante($1,$2,$3,$4,$5,$6::text[],$7,$8)',[actor,sess,saleId,rev,paid,pairs,hash,k])
+ const save2=(rev,state,revisar=false,payment=pay,pairs=[pair])=>svc(db,'select public.guardar_reto_pedido_seguimiento_v2($1,$2,$3,$4,$5,$6,$7::text[],$8,$9,$10)',[admin,adminSession,payment,rev,state,paid,pairs,false,null,revisar])
+ assert.equal((await target()).status,'ready');assert.equal((await target(other,otherSession)).status,'denied');assert.equal((await target(owner,otherSession)).status,'denied')
+ assert.equal((await report()).status,'proof_missing')
+ assert.equal((await report(other,otherSession)).status,'invalid') // owner path does not match
+ await db.query("insert into storage.objects(bucket_id,name) values('reto-envio-comprobantes',$1)",[key])
+ assert.equal((await report(owner,ownSession,0,digest,key,['prod_Wrong:plan_Wrong'])).status,'review')
+ const informed=await report();assert.equal(informed.status,'saved');assert.equal(informed.estado,'envio_pago_informado');assert.equal(informed.revision,1);assert.equal(informed.comprobanteDisponible,true);assert.doesNotMatch(JSON.stringify(informed),/pay_|\.webp|digest/)
+ assert.deepEqual(await report(),informed);assert.equal(Number(await one(db,'select count(*) from public.reto_whop_envio_comprobantes')),1)
+ assert.equal((await target()).existing_digest,digest)
+ const ownv2=await rows(db,'select * from public.leer_reto_mis_pedidos_v2($1,$2,$3::text[])',[owner,ownSession,[pair]])
+ assert.equal(ownv2[0].comprobante_disponible,true);assert.doesNotMatch(JSON.stringify(ownv2),/pay_|\.webp|digest|Afiliada Fixture/)
+ const adminv2=await rows(db,'select * from public.leer_reto_pedidos_seguimiento_admin_v2($1,$2,$3::jsonb)',[admin,adminSession,JSON.stringify([{payment_id:pay,pairs:[pair]}])])
+ assert.equal(adminv2[0].comprobante_disponible,true);assert.equal(adminv2[0].comprobante_revisado,false);assert.equal(adminv2[0].afiliada_nombre,'Afiliada Fixture')
+ const lookup=(actor=admin,sess=adminSession)=>svc(db,'select public.leer_reto_envio_comprobante_admin($1,$2,$3)',[actor,sess,pay])
+ assert.equal((await lookup()).key,key);assert.equal((await lookup(owner,ownSession)).status,'denied')
+ assert.equal((await save2(1,'preparando')).status,'review')
+ await assert.rejects(save(db,pay,1,'preparando'),/review required/i) // old client cannot skip
+ assert.equal((await save2(0,'preparando',true)).status,'stale')
+ assert.equal((await save2(1,'preparando',true,pay,['prod_Wrong:plan_Wrong'])).status,'review');assert.equal(await one(db,'select reviewed_at is null from public.reto_whop_envio_comprobantes'),true)
+ const prepared=await save2(1,'preparando',true);assert.equal(prepared.status,'saved');assert.equal(prepared.comprobanteRevisado,true);assert.equal(prepared.comprobanteDisponible,true);assert.equal((await lookup()).key,key)
+ assert.equal((await save2(2,'envio_pago_pendiente')).status,'saved')
+ const newDigest='b'.repeat(64),newKey=owner+'/'+saleId+'/4/'+newDigest+'.webp'
+ await db.query("insert into storage.objects(bucket_id,name) values('reto-envio-comprobantes',$1)",[newKey])
+ assert.equal((await report(owner,ownSession,3,newDigest,newKey)).status,'saved');assert.equal((await lookup()).key,newKey);assert.equal(Number(await one(db,'select count(*) from public.reto_whop_envio_comprobantes')),2)
+ assert.equal((await save2(4,'preparando')).status,'review')
+ assert.equal((await save2(4,'preparando',true)).status,'saved')
+ assert.equal((await svc(db,'select public.informar_reto_pago_envio($1,$2,$3,$4)',[owner,ownSession,saleId,5])).status,'review')
+ assert.deepEqual(await financial(db),before);assert.equal(await countCredits(db),credits)
+ await enqueue(db,'msg_ReceiptRefund',pay,'refund.created')
+ assert.equal((await save2(5,'entregado')).status,'review')
+ assert.equal((await lookup()).key,newKey) // durable operational history, admin only
+}))

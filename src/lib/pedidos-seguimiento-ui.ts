@@ -12,8 +12,8 @@ export const ESTADOS_SEGUIMIENTO_PEDIDO = {
   incidencia: 'Incidencia',
 } as const
 export type EstadoSeguimientoPedido = keyof typeof ESTADOS_SEGUIMIENTO_PEDIDO
-type BaseSeguimiento = { id: string; estado: EstadoSeguimientoPedido; revision: number; actualizadoAt: string | null; enlacePagoEnvio: string | null }
-export type SeguimientoAdminPedido = BaseSeguimiento & { editable: boolean; afiliada: { nombre: string; whatsapp: string | null } | null }
+type BaseSeguimiento = { id: string; estado: EstadoSeguimientoPedido; revision: number; actualizadoAt: string | null; enlacePagoEnvio: string | null; comprobanteDisponible: boolean }
+export type SeguimientoAdminPedido = BaseSeguimiento & { editable: boolean; comprobanteRevisado: boolean; afiliada: { nombre: string; whatsapp: string | null } | null }
 export type PedidoGuardadoAdmin = SeguimientoAdminPedido & { fecha: string; producto: { titulo: string | null } }
 export type PedidoPropio = BaseSeguimiento & { fecha: string; producto: { titulo: string | null } }
 
@@ -45,8 +45,8 @@ function base(raw: unknown, admin: boolean): BaseSeguimiento | null {
     typeof x.revision !== 'number' || !Number.isSafeInteger(x.revision) || x.revision < 0 || x.revision > 1_000_000_000 ||
     (x.revision === 0 ? x.actualizadoAt !== null || x.estado !== 'recibido' || x.enlacePagoEnvio !== null : !timestamp(x.actualizadoAt))) return null
   const link = x.enlacePagoEnvio === null ? null : enlacePagoEnvioUI(x.enlacePagoEnvio)
-  if ((x.enlacePagoEnvio !== null && !link) || (x.estado !== 'envio_pago_pendiente' && link !== null)) return null
-  return { id: x.id as string, estado: x.estado, revision: x.revision, actualizadoAt: x.actualizadoAt as string | null, enlacePagoEnvio: link }
+  if (typeof x.comprobanteDisponible !== 'boolean' || (x.revision === 0 && x.comprobanteDisponible) || (x.enlacePagoEnvio !== null && !link) || (x.estado !== 'envio_pago_pendiente' && link !== null)) return null
+  return { id: x.id as string, estado: x.estado, revision: x.revision, actualizadoAt: x.actualizadoAt as string | null, enlacePagoEnvio: link, comprobanteDisponible: x.comprobanteDisponible }
 }
 function afiliada(raw: unknown): SeguimientoAdminPedido['afiliada'] | undefined {
   if (raw === null) return null
@@ -60,17 +60,17 @@ function producto(raw: unknown): {titulo: string | null} | null {
 }
 export function leerSeguimientoAdminUI(raw: unknown, esperado?: string): SeguimientoAdminPedido | null {
   const x = obj(raw), b = base(raw, true)
-  if (!x || !b || esperado && b.id !== esperado || typeof x.editable !== 'boolean') return null
+  if (!x || !b || esperado && b.id !== esperado || typeof x.editable !== 'boolean' || typeof x.comprobanteRevisado !== 'boolean' || x.comprobanteRevisado && !b.comprobanteDisponible) return null
   const a = afiliada(x.afiliada)
-  return a === undefined ? null : {...b, editable: x.editable, afiliada: a}
+  return a === undefined ? null : {...b, editable: x.editable, comprobanteRevisado: x.comprobanteRevisado, afiliada: a}
 }
 /** Save response contains persisted status/revision. Attribution always comes
  * from the separately read admin projection, only replaced if new verified DTO. */
-export function confirmarSeguimientoAdminUI(raw: unknown, previo: SeguimientoAdminPedido, deseado: EstadoSeguimientoPedido, enlaceDeseado: string | null): SeguimientoAdminPedido | null {
+export function confirmarSeguimientoAdminUI(raw: unknown, previo: SeguimientoAdminPedido, deseado: EstadoSeguimientoPedido, enlaceDeseado: string | null, confirmarComprobante = false): SeguimientoAdminPedido | null {
   const x = obj(raw), b = base(raw, true)
-  if (!x || !b || b.id !== previo.id || b.estado !== deseado || b.revision !== previo.revision + 1 || !b.actualizadoAt || b.enlacePagoEnvio !== enlaceDeseado) return null
+  if (!x || !b || b.id !== previo.id || b.estado !== deseado || b.revision !== previo.revision + 1 || !b.actualizadoAt || b.enlacePagoEnvio !== enlaceDeseado || b.comprobanteDisponible !== previo.comprobanteDisponible || typeof x.comprobanteRevisado !== 'boolean' || x.comprobanteRevisado !== (previo.comprobanteRevisado || confirmarComprobante)) return null
   if (Object.hasOwn(x, 'editable') || Object.hasOwn(x,'afiliada')) return leerSeguimientoAdminUI(x, previo.id)
-  return {...previo, ...b}
+  return {...previo, ...b, comprobanteRevisado:x.comprobanteRevisado}
 }
 export function leerSeguimientosGuardadosUI(raw: unknown): PedidoGuardadoAdmin[] | null {
   const x = obj(raw)
@@ -91,16 +91,20 @@ export function leerPedidosPropiosUI(raw: unknown): PedidoPropio[] | null {
   const seen = new Set<string>(), rows: PedidoPropio[] = []
   for (const row of x.pedidos) {
     const y = obj(row), b = base(row, false), p = producto(y?.producto)
-    if (!y || !exactas(y, 'actualizadoAt,enlacePagoEnvio,estado,fecha,id,producto,revision') || !b || !p || !fechaPedido(y.fecha) || seen.has(b.id)) return null
+    if (!y || !exactas(y, 'actualizadoAt,comprobanteDisponible,enlacePagoEnvio,estado,fecha,id,producto,revision') || !b || !p || !fechaPedido(y.fecha) || seen.has(b.id)) return null
     seen.add(b.id); rows.push({...b, fecha: y.fecha, producto: p})
   }
   return rows
 }
-/** The student may report a customer's claim only; never infer payment from it. */
+export function puedeInformarPagoEnvioUI(p: PedidoPropio): boolean { return p.estado === 'recibido' || p.estado === 'envio_pago_pendiente' }
+export const comprobanteEnvioValidoUI = (x: File | null): x is File => !!x && x.size > 0 && x.size <= 3 * 1024 * 1024 && ['image/jpeg','image/png','image/webp'].includes(x.type)
+const posterioresEnvio = new Set<EstadoSeguimientoPedido>(['preparando','listo_para_retirar','enviado','en_camino','entregado'])
+export const requiereRevisionComprobanteUI = (p: SeguimientoAdminPedido, estado: EstadoSeguimientoPedido) => posterioresEnvio.has(estado) && !p.comprobanteRevisado && (p.estado === 'envio_pago_informado' || p.comprobanteDisponible)
+/** A receipt is evidence for Flor's review, not verified payment. */
 export function confirmarPagoInformadoUI(raw: unknown, previo: PedidoPropio): PedidoPropio | null {
   const x = obj(raw), y = obj(x?.seguimiento), b = base(y,false)
-  if (!x || !exactas(x,'seguimiento') || !y || !exactas(y,'actualizadoAt,enlacePagoEnvio,estado,id,revision') || !b ||
-    previo.estado !== 'envio_pago_pendiente' || !previo.enlacePagoEnvio || b.id !== previo.id || b.estado !== 'envio_pago_informado' ||
+  if (!x || !exactas(x,'seguimiento') || !y || !exactas(y,'actualizadoAt,comprobanteDisponible,enlacePagoEnvio,estado,id,revision') || !b ||
+    !puedeInformarPagoEnvioUI(previo) || b.comprobanteDisponible !== true || b.id !== previo.id || b.estado !== 'envio_pago_informado' ||
     b.revision !== previo.revision + 1 || b.enlacePagoEnvio !== null || !b.actualizadoAt) return null
   return {...previo,...b}
 }

@@ -112,3 +112,9 @@ test('exact physical line remains reviewable with incomplete auxiliary details, 
  const mixed=domain.proyectarPedidoWhop({...pay,line_items:[incomplete,{...line,id:'li_Unknown',product_id:'prod_No',variant_id:'plan_No'}]},[model])
  assert.ok(mixed.blocks.includes('items_review'));assert.equal(mixed.lines.length,1)
 })
+test('missing SKU alone does not block a proven paid physical line with quantity and subtotal',()=>{
+ const noSku=domain.proyectarPedidoWhop({...pay,line_items:[{...line,sku:null}]},known)
+ assert.equal(noSku.lines[0].sku,null);assert.ok(!noSku.blocks.includes('items_review'))
+ const malformedContact=domain.proyectarPedidoWhop({...pay,customer_phone:'not a number'},known);assert.equal(malformedContact.phone,null);assert.ok(malformedContact.blocks.includes('contact_missing'))
+ for(const bad of [{...line,quantity:null},{...line,subtotal:null}])assert.ok(domain.proyectarPedidoWhop({...pay,line_items:[bad]},known).blocks.includes('items_review'))
+})

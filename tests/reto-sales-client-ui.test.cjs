@@ -24,9 +24,9 @@ const fixture=(opts={})=>{
    if(opts.pending){await opts.pending;return{ok:true,json:async()=>({ok:true,venta:{id:'sale-123'}})}}
    return opts.fail?{ok:false,json:async()=>({error:'Revisá el comprobante.'})}:{ok:true,json:async()=>({ok:true,venta:{id:'sale-123'}})}
   }
-  return{ok:true,json:async()=>payload}
+  return{ok:true,json:async()=>opts.payload??payload}
  }
- const deps={react,'next/navigation':{useRouter:()=>({refresh(){refreshes++}})},'@/components/SuccessCelebration':{SuccessCelebration:()=>null,useSuccessCelebration:()=>({celebration:null,celebrate(){celebrated++}})},'@/lib/reto-business':{NOMBRES_PLATAFORMA_RETO:{whop:'Whop'}},'./RetoVentas.module.css':{default:new Proxy({},{get:(_,key)=>String(key)})}}
+ const deps={react,'next/navigation':{useRouter:()=>({refresh(){refreshes++}})},'@/components/SuccessCelebration':{SuccessCelebration:()=>null,useSuccessCelebration:()=>({celebration:null,celebrate(){celebrated++}})},'@/lib/reto-business':{NOMBRES_PLATAFORMA_RETO:{whop:'Whop'}},'@/components/pedidos/MisPedidos':{usePedidosPropios:enabled=>({pedidos:opts.pedidos??[],cargando:false,error:'',deshabilitado:!enabled,ocupado:false,actualizar:()=>{},tarjeta:(p,compacto)=>React.createElement('section',{className:'shipping-fixture','data-id':p.id},compacto&&'Envío de esta venta')})},'./RetoVentas.module.css':{default:new Proxy({},{get:(_,key)=>String(key)})}}
  class FormDataFixture extends Map{constructor(target){super(Object.entries(target.values??{}))}}
  const m={exports:{}}
  new Function('require','module','exports','fetch','FormData','crypto',compiled)(n=>deps[n]??require(n),m,m.exports,fetch,FormDataFixture,{randomUUID(){generated++;return 'generated-sale-id'}})
@@ -92,4 +92,12 @@ test('failed submission retains open form and idempotent retry while loading blo
  const running=form(pending.render()).props.onSubmit({preventDefault(){},currentTarget:{values}})
  tree=pending.render();assert.equal(button(tree,'Cancelar').props.disabled,true);assert.equal(button(tree,'Cerrar formulario').props.disabled,true)
  finish();await running;assert.equal(form(pending.render()).props.hidden,true)
+})
+
+test('historial integra el envío una única vez por UUID de venta real aprobada, no por importe o comprador',async()=>{
+ const one='00000000-0000-4000-8000-000000000001',two='00000000-0000-4000-8000-000000000002',three='00000000-0000-4000-8000-000000000003',four='00000000-0000-4000-8000-000000000004'
+ const base={provider:'whop',origin:'whop',saleDate:'2026-12-02',state:'approved',isTest:false,grossMinor:10000,currency:'ARS',verifiedGrossMinor:10000,verifiedCommissionMinor:null}
+ const data={...payload,ventas:[{...base,id:one},{...base,id:two},{...base,id:three,providerReview:true},{...base,id:four,origin:'manual'}]}
+ const ui=fixture({props:{seguimientoHabilitado:true},payload:data,pedidos:[{id:one},{id:three},{id:four}]});ui.render();await settle();const tree=ui.render()
+ const cards=all(tree).filter(n=>typeof n.type==='function'&&n.type.name==='TarjetaVentaReto');assert.equal(cards.length,4);assert.equal(cards[0].props.children.props['data-id'],one);assert.equal(cards[1].props.children,null);assert.equal(cards[2].props.children,null);assert.equal(cards[3].props.children,null)
 })

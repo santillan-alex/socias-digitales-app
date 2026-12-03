@@ -72,7 +72,7 @@ export function proyectarPedidoWhop(raw:unknown,physical:readonly PhysicalProduc
  // No recipient PII for a payment without at least one independently mapped physical line.
  if(!lines.length)return null
  const blocks:OrderReview[]=[]
- if(unknownItems||lines.some(x=>x.sku===null||x.subtotal===null)||lines.some(x=>esProductoInternoWhop(x.productId)))blocks.push('items_review')
+ if(unknownItems||lines.some(x=>x.quantity===null||x.subtotal===null)||lines.some(x=>esProductoInternoWhop(x.productId)))blocks.push('items_review')
  const charged=money(p.amount_charged),refund=money(p.refunded_amount)
  const paymentStatus:OrderDto['paymentStatus']=p.substatus==='refunded'||p.substatus==='auto_refunded'?'reembolsado':p.substatus==='partially_refunded'?'reembolso_parcial':p.substatus==='succeeded'&&p.auto_refunded===false&&zero(refund)&&charged!==null&&!zero(charged)&&p.dispute_alerted_at===null&&p.dispute_created_at===null?'pagado':'revision'
  if(paymentStatus==='reembolsado'||paymentStatus==='reembolso_parcial'||refund!==null&&!zero(refund)||p.auto_refunded===true)blocks.push('refund_review')
@@ -80,7 +80,8 @@ export function proyectarPedidoWhop(raw:unknown,physical:readonly PhysicalProduc
  const destination=address(p.shipping_address) // Never billing_address or user profile fallback.
  if(!destination||!destination.name||!destination.line1||!destination.city||!destination.state||!destination.postalCode||!destination.country)blocks.push('destination_missing')
  else if(destination.country!=='AR')blocks.push('destination_unsupported')
- const phone=text(p.customer_phone,40)
+ const rawPhone=text(p.customer_phone,40),digits=rawPhone?.replace(/\D/g,'').length??0
+ const phone=rawPhone&&/^\+?[0-9(][0-9 ().-]*$/.test(rawPhone)&&digits>=8&&digits<=15?rawPhone:null
  if(!phone)blocks.push('contact_missing')
  return {paymentId:p.id,paidAt:p.paid_at,updatedAt:p.updated_at,paymentStatus,destination,phone,lines,charged,refund,checkoutConfigurationId:isId(p.checkout_configuration_id,'ch')?p.checkout_configuration_id:null,shipmentId:isId(p.shipment_id,'ship')?p.shipment_id:null,blocks}
 }

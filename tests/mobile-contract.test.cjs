@@ -56,11 +56,11 @@ test('barra inferior deriva máximo cinco destinos operativos del perfil y no pr
 test('Flor dispone de menú compacto y entrada única de programas desde el lateral y el diálogo móvil', () => {
   const sections = cargar('src/lib/admin-sections.ts')
   const navigation = cargar('src/lib/admin-navigation.ts', { './admin-sections': sections })
-  const Sidebar = cargar('src/components/AdminSidebar.tsx', { 'next/link': link, 'next/navigation': { usePathname: () => '/admin/checklist' }, './NavigationIcon': icon, '@/lib/admin-sections': sections, '@/lib/admin-navigation': navigation }).default
+  const Sidebar = cargar('src/components/AdminSidebar.tsx', { 'next/link': link, 'next/navigation': { usePathname: () => '/admin/checklist' }, './NavigationIcon': icon, './soporte/AdminConsultasAvisos': {useAdminConsultasAvisos:()=>({resumen:null,desactualizada:false}),CantidadConsultasAdmin:()=>null}, '@/lib/admin-sections': sections, '@/lib/admin-navigation': navigation }).default
   const html = renderToStaticMarkup(React.createElement(Sidebar, { datos: { nombre: 'Flor', solicitudesPendientes: 2, solicitudesFarmasiPendientes: 0 } }))
   const rutasMenu = [...navigation.ADMIN_NAVIGATION_MAIN, ...navigation.ADMIN_NAVIGATION_GROUPS.flatMap(g => g.rutas)]
-  assert.equal(navigation.ADMIN_NAVIGATION_MAIN.length, 6)
-  assert.equal(navigation.ADMIN_NAVIGATION_GROUPS[0].id,'programas')
+  assert.equal(navigation.ADMIN_NAVIGATION_MAIN.length, 3)
+  assert.deepEqual(navigation.ADMIN_NAVIGATION_GROUPS.slice(0,3).map(g=>g.nombre),['Alumnas y solicitudes','Programas','Ventas y catálogo'])
   assert.equal(new Set([...rutasMenu, ...navigation.ADMIN_PROGRAM_SECTIONS]).size, sections.ADMIN_SECTIONS.length)
   for (const href of rutasMenu) assert.ok(html.includes(`href="${navigation.destinoSeccionAdmin(href)}"`))
   for (const href of navigation.ADMIN_PROGRAM_SECTIONS) assert.ok(!html.includes(`href="${navigation.destinoSeccionAdmin(href)}"`))

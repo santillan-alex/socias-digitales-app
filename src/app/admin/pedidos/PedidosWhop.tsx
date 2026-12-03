@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import type {OrderDto} from '@/lib/whop-orders'
 import EstadoPedido from '@/components/pedidos/EstadoPedido'
-import { ESTADOS_SEGUIMIENTO_PEDIDO, estadoSeguimientoPedido, enlacePagoEnvioUI, leerSeguimientoAdminUI, leerSeguimientosGuardadosUI, confirmarSeguimientoAdminUI, fechaSeguimientoUI, fechaHoraSeguimientoUI, urlWhatsappAfiliadaUI, type EstadoSeguimientoPedido, type SeguimientoAdminPedido, type PedidoGuardadoAdmin } from '@/lib/pedidos-seguimiento-ui'
+import { ESTADOS_SEGUIMIENTO_PEDIDO, estadoSeguimientoPedido, enlacePagoEnvioUI, leerSeguimientoAdminUI, leerSeguimientosGuardadosUI, confirmarSeguimientoAdminUI, requiereRevisionComprobanteUI, fechaSeguimientoUI, fechaHoraSeguimientoUI, urlWhatsappAfiliadaUI, type EstadoSeguimientoPedido, type SeguimientoAdminPedido, type PedidoGuardadoAdmin } from '@/lib/pedidos-seguimiento-ui'
 
 type PedidoReciente = Omit<OrderDto,'seguimiento'> & { seguimiento: SeguimientoAdminPedido | null }
 type Feedback = { mensaje: string; error: boolean }
@@ -15,21 +15,23 @@ function AfiliadaPedido({seguimiento}:{seguimiento:SeguimientoAdminPedido|null})
  return <div className="min-w-0 rounded-xl border border-[#D7E4D9] bg-[#EAF0E9] p-3"><p className="text-xs font-semibold text-[#294A38]">Afiliada de esta venta</p>{afiliada?<><p className="mt-2 text-sm font-semibold [overflow-wrap:anywhere]">{afiliada.nombre}</p><p className="mt-1 text-sm leading-5 text-[#294A38] [overflow-wrap:anywhere]">{afiliada.whatsapp??'Sin teléfono registrado'}</p>{whatsapp&&<a href={whatsapp} target="_blank" rel="noopener noreferrer" className={`${boton} mt-2 bg-white`}>Abrir WhatsApp ↗</a>}</>:<p className="mt-2 text-sm leading-5 text-[#655B56]">Sin afiliada comprobada</p>}</div>
 }
 
-function SeguimientoControl({s,elegido,enlaceElegido,onElegir,onEnlace,onGuardar,busy,saving,bloqueado,feedback}:{s:SeguimientoAdminPedido|null;elegido?:EstadoSeguimientoPedido;enlaceElegido?:string;onElegir:(v:EstadoSeguimientoPedido)=>void;onEnlace:(v:string)=>void;onGuardar:()=>void;busy:boolean;saving:boolean;bloqueado:boolean;feedback?:Feedback}){
+function SeguimientoControl({s,elegido,enlaceElegido,onElegir,onEnlace,onGuardar,revisionConfirmada,onRevisar,busy,saving,bloqueado,feedback}:{s:SeguimientoAdminPedido|null;elegido?:EstadoSeguimientoPedido;enlaceElegido?:string;onElegir:(v:EstadoSeguimientoPedido)=>void;onEnlace:(v:string)=>void;onGuardar:()=>void;revisionConfirmada:boolean;onRevisar:(v:boolean)=>void;busy:boolean;saving:boolean;bloqueado:boolean;feedback?:Feedback}){
  if(!s)return <div className="mt-3 rounded-xl border border-[#E7DDD5] bg-[#F4EFEA] p-3 text-sm text-[#655B56]">Estado sin comprobar. Verificá este pedido en Whop antes de actualizar el envío.</div>
  const actual=elegido??s.estado
  const raw=enlaceElegido??s.enlacePagoEnvio??''
  const enlace=actual==='envio_pago_pendiente'&&raw.trim()?enlacePagoEnvioUI(raw.trim()):null
  const invalido=actual==='envio_pago_pendiente'&&!!raw.trim()&&!enlace
  const cambio=actual!==s.estado||enlace!==s.enlacePagoEnvio
+ const exigeRevision=requiereRevisionComprobanteUI(s,actual)
  return <div className="mt-3 min-w-0 rounded-xl border border-[#E7DDD5] bg-[#FAF7F3] p-3">
   <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-semibold text-[#294A38]">Estado informado por Flor</p><p className="mt-1 text-xs leading-5 text-[#746A64]">{s.actualizadoAt?'Último cambio: '+fechaHoraSeguimientoUI(s.actualizadoAt):'Recibido · todavía no hay una actualización guardada.'}</p></div><EstadoPedido estado={s.estado}/></div>
-  {s.estado==='envio_pago_informado'&&<p role="status" className="mt-3 rounded-xl border border-[#E6C6A0] bg-[#FFFAF2] p-3 text-xs font-semibold leading-5 text-[#774917]">Pago informado · comprobalo antes de preparar o despachar. Este aviso no confirma el cobro.</p>}
+  {(s.comprobanteDisponible||s.estado==='envio_pago_informado')&&<div role="status" className="mt-3 min-w-0 rounded-xl border border-[#E6C6A0] bg-[#FFFAF2] p-3"><p className="text-xs font-semibold leading-5 text-[#774917]">{s.comprobanteRevisado?'Comprobante de envío revisado por Flor':s.comprobanteDisponible?'Envío pagado informado · comprobante pendiente de revisión':'Pago informado · sin comprobante adjunto'}</p><p className="mt-1 text-xs leading-5 text-[#655B56]">{s.comprobanteRevisado?'El comprobante ya fue revisado.':s.comprobanteDisponible?'Comprobá el pago antes de preparar o despachar. Este aviso no confirma el cobro.':'Volvé a solicitar el comprobante antes de preparar o despachar.'}</p>{s.comprobanteDisponible&&<a href={'/api/admin/pedidos/seguimiento/'+encodeURIComponent(s.id)+'/comprobante'} target="_blank" rel="noopener noreferrer" className={`${boton} mt-2 bg-white`}>Ver comprobante de envío ↗</a>}</div>}
   {s.editable?<div className="mt-3 space-y-3">
-   <label className="block min-w-0 text-xs font-medium text-[#655B56]">Cambiar estado <select value={actual} disabled={busy||bloqueado} onChange={e=>{if(estadoSeguimientoPedido(e.target.value))onElegir(e.target.value)}} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-[#E7DDD5] bg-white px-3 py-2 text-base text-[#211C19] focus-visible:outline-2 focus-visible:outline-[#294A38] disabled:opacity-50">{Object.entries(ESTADOS_SEGUIMIENTO_PEDIDO).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+   <label className="block min-w-0 text-xs font-medium text-[#655B56]">Cambiar estado <select value={actual} disabled={busy||bloqueado} onChange={e=>{if(estadoSeguimientoPedido(e.target.value))onElegir(e.target.value)}} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-[#E7DDD5] bg-white px-3 py-2 text-base text-[#211C19] focus-visible:outline-2 focus-visible:outline-[#294A38] disabled:opacity-50">{Object.entries(ESTADOS_SEGUIMIENTO_PEDIDO).filter(([id])=>id!=='envio_pago_informado'||s.estado===id).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
    {actual==='envio_pago_pendiente'&&<label className="block min-w-0 text-xs font-medium text-[#655B56]">Enlace de pago del envío (opcional)<input type="url" inputMode="url" value={raw} maxLength={500} placeholder="https://www.andreani.com/…" disabled={busy||bloqueado} aria-invalid={invalido} onChange={e=>onEnlace(e.target.value)} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-[#E7DDD5] bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-[#294A38] disabled:opacity-50"/><span className="mt-1 block text-xs leading-5">Pegá el enlace de Andreani que ya comprobaste. La afiliada podrá copiarlo y reenviarlo a su clienta. No se genera un cobro ni se envía automáticamente.</span>{invalido&&<span role="alert" className="mt-1 block text-[#7C1D2A]">Ingresá un enlace admitido de Andreani o dejá el campo vacío.</span>}</label>}
    {actual!=='envio_pago_pendiente'&&!!s.enlacePagoEnvio&&<p className="text-xs leading-5 text-[#655B56]">Al cambiar el estado, se retira este enlace del seguimiento.</p>}
-   <button type="button" disabled={busy||bloqueado||!cambio||invalido} onClick={onGuardar} className={`${boton} border-transparent bg-[#294A38] !text-white`}>{saving?'Guardando…':'Guardar seguimiento'}</button>
+   {exigeRevision&&<div className="rounded-xl border border-[#E6C6A0] bg-[#FFFAF2] p-3">{s.comprobanteDisponible?<label className="flex min-h-11 items-start gap-2 text-xs font-semibold leading-5 text-[#774917]"><input type="checkbox" checked={revisionConfirmada} disabled={busy||bloqueado} onChange={e=>onRevisar(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#294A38]"/><span>Revisé el comprobante y confirmé el pago del envío.</span></label>:<p role="alert" className="text-xs leading-5 text-[#774917]">Falta un comprobante. Solicitá el pago nuevamente antes de continuar con el despacho.</p>}</div>}
+   <button type="button" disabled={busy||bloqueado||!cambio||invalido||exigeRevision&&(!s.comprobanteDisponible||!revisionConfirmada)} onClick={onGuardar} className={`${boton} border-transparent bg-[#294A38] !text-white`}>{saving?'Guardando…':'Guardar seguimiento'}</button>
   </div>:<><p className="mt-3 text-xs leading-5 text-[#7C1D2A]">No se puede editar: el pago o los datos de este pedido requieren comprobación.</p>{s.estado==='envio_pago_pendiente'&&s.enlacePagoEnvio&&<label className="mt-2 block text-xs font-medium text-[#655B56]">Enlace guardado<input readOnly value={s.enlacePagoEnvio} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-[#E7DDD5] bg-white px-3 text-sm"/></label>}</>}
   {feedback&&<p role={feedback.error?'alert':'status'} className={`mt-3 break-words text-xs leading-5 ${feedback.error?'text-[#7C1D2A]':'text-[#294A38]'}`}>{feedback.mensaje}</p>}
  </div>
@@ -39,7 +41,7 @@ export default function PedidosWhop({habilitado,seguimientoHabilitado=false}:{ha
  const [pedidos,setPedidos]=useState<PedidoReciente[]|null>(null),[estado,setEstado]=useState(''),[unknown,setUnknown]=useState(0),[cargando,setCargando]=useState(false)
  const [guardados,setGuardados]=useState<PedidoGuardadoAdmin[]|null>(null),[cargandoGuardados,setCargandoGuardados]=useState(false),[errorGuardados,setErrorGuardados]=useState('')
  const [filtro,setFiltro]=useState<'todos'|EstadoSeguimientoPedido|'sin_comprobar'>('todos')
- const [elegidos,setElegidos]=useState<Record<string,EstadoSeguimientoPedido>>({}),[enlaces,setEnlaces]=useState<Record<string,string>>({}),[feedback,setFeedback]=useState<Record<string,Feedback>>({}),[bloqueados,setBloqueados]=useState<Record<string,boolean>>({}),[guardando,setGuardando]=useState<string|null>(null)
+ const [elegidos,setElegidos]=useState<Record<string,EstadoSeguimientoPedido>>({}),[enlaces,setEnlaces]=useState<Record<string,string>>({}),[feedback,setFeedback]=useState<Record<string,Feedback>>({}),[bloqueados,setBloqueados]=useState<Record<string,boolean>>({}),[guardando,setGuardando]=useState<string|null>(null),[revisados,setRevisados]=useState<Record<string,boolean>>({})
  const enCurso=useRef(false),guardandoRef=useRef(false),historiaRef=useRef<AbortController|null>(null),versionAcceso=useRef(0)
  const denegar=useCallback(()=>{versionAcceso.current++;setPedidos(null);setGuardados(null);setEstado('No pudimos comprobar tu acceso. Ingresá nuevamente.');setErrorGuardados('')},[])
  const cargarGuardados=useCallback(async()=>{
@@ -70,27 +72,28 @@ export default function PedidosWhop({habilitado,seguimientoHabilitado=false}:{ha
  }
  async function actualizar(){
   if(guardandoRef.current||enCurso.current||historiaRef.current)return
-  setFeedback({});setBloqueados({});setElegidos({});setEnlaces({})
+  setFeedback({});setBloqueados({});setElegidos({});setEnlaces({});setRevisados({})
   await Promise.all([consultarWhop(),cargarGuardados()])
  }
- function elegir(id:string,v:EstadoSeguimientoPedido){setElegidos(prev=>({...prev,[id]:v}));setFeedback(prev=>{const next={...prev};delete next[id];return next})}
+ function elegir(id:string,v:EstadoSeguimientoPedido){setRevisados(prev=>({...prev,[id]:false}));setElegidos(prev=>({...prev,[id]:v}));setFeedback(prev=>{const next={...prev};delete next[id];return next})}
  function elegirEnlace(id:string,v:string){setEnlaces(prev=>({...prev,[id]:v}));setFeedback(prev=>{const next={...prev};delete next[id];return next})}
  async function guardar(s:SeguimientoAdminPedido){
   const deseado=elegidos[s.id]??s.estado,raw=(enlaces[s.id]??s.enlacePagoEnvio??'').trim()
   const enlace=deseado==='envio_pago_pendiente'&&raw?enlacePagoEnvioUI(raw):null
-  if(!seguimientoHabilitado||!s.editable||(deseado==='envio_pago_pendiente'&&!!raw&&!enlace)||(s.estado===deseado&&s.enlacePagoEnvio===enlace)||bloqueados[s.id]||guardandoRef.current||enCurso.current||historiaRef.current)return
+  const exigeRevision=requiereRevisionComprobanteUI(s,deseado),confirmarRevision=exigeRevision&&s.comprobanteDisponible&&revisados[s.id]===true
+  if(!seguimientoHabilitado||!s.editable||(deseado==='envio_pago_pendiente'&&!!raw&&!enlace)||(s.estado===deseado&&s.enlacePagoEnvio===enlace)||exigeRevision&&!confirmarRevision||bloqueados[s.id]||guardandoRef.current||enCurso.current||historiaRef.current)return
   guardandoRef.current=true;setGuardando(s.id)
   try{
-   const r=await fetch('/api/admin/pedidos/seguimiento',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.id,revision:s.revision,estado:deseado,enlacePagoEnvio:enlace}),signal:AbortSignal.timeout(40000)})
+   const r=await fetch('/api/admin/pedidos/seguimiento',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.id,revision:s.revision,estado:deseado,enlacePagoEnvio:enlace,...(confirmarRevision?{comprobanteRevisado:true}:{})}),signal:AbortSignal.timeout(40000)})
    const d=await r.json()
    if(r.status===401||r.status===403){denegar();return}
    if(r.status===409){setFeedback(p=>({...p,[s.id]:{error:true,mensaje:'El pedido cambió. Actualizá los pedidos antes de volver a guardar.'}}));setBloqueados(p=>({...p,[s.id]:true}));return}
-   const actualizado=r.ok?confirmarSeguimientoAdminUI(d.seguimiento,s,deseado,enlace):null
+   const actualizado=r.ok?confirmarSeguimientoAdminUI(d.seguimiento,s,deseado,enlace,confirmarRevision):null
    if(!actualizado)throw Error()
    setPedidos(prev=>prev?.map(p=>p.paymentId===s.id?{...p,seguimiento:actualizado}:p)??null)
    setGuardados(prev=>prev?.map(p=>p.id===s.id?{...p,...actualizado}:p)??null)
    setElegidos(prev=>({...prev,[s.id]:actualizado.estado}));setEnlaces(prev=>({...prev,[s.id]:actualizado.enlacePagoEnvio??''}))
-   setFeedback(p=>({...p,[s.id]:{error:false,mensaje:'Seguimiento guardado. Ya se refleja en el seguimiento.'}}))
+   setRevisados(prev=>({...prev,[s.id]:false}));setFeedback(p=>({...p,[s.id]:{error:false,mensaje:'Seguimiento guardado. Ya se refleja en el seguimiento.'}}))
   }catch{
    setFeedback(p=>({...p,[s.id]:{error:true,mensaje:'No pudimos confirmar que se guardó. Actualizá los pedidos antes de reintentar.'}}));setBloqueados(p=>({...p,[s.id]:true}))
   }finally{guardandoRef.current=false;setGuardando(null)}
@@ -104,7 +107,7 @@ export default function PedidosWhop({habilitado,seguimientoHabilitado=false}:{ha
  }
  const recientesFiltrados=(pedidos??[]).filter(p=>coincide(seguimientoReciente(p))),guardadosFiltrados=resto.filter(coincide)
  const ocupado=cargando||cargandoGuardados||guardando!==null
- const control=(s:SeguimientoAdminPedido|null)=><SeguimientoControl s={s} elegido={s?elegidos[s.id]:undefined} enlaceElegido={s?enlaces[s.id]:undefined} onElegir={v=>{if(s)elegir(s.id,v)}} onEnlace={v=>{if(s)elegirEnlace(s.id,v)}} onGuardar={()=>{if(s)void guardar(s)}} busy={ocupado} saving={!!s&&guardando===s.id} bloqueado={!!(s&&bloqueados[s.id])} feedback={s?feedback[s.id]:undefined}/>
+ const control=(s:SeguimientoAdminPedido|null)=><SeguimientoControl s={s} elegido={s?elegidos[s.id]:undefined} enlaceElegido={s?enlaces[s.id]:undefined} onElegir={v=>{if(s)elegir(s.id,v)}} onEnlace={v=>{if(s)elegirEnlace(s.id,v)}} onGuardar={()=>{if(s)void guardar(s)}} revisionConfirmada={!!(s&&revisados[s.id])} onRevisar={value=>{if(s)setRevisados(prev=>({...prev,[s.id]:value}))}} busy={ocupado} saving={!!s&&guardando===s.id} bloqueado={!!(s&&bloqueados[s.id])} feedback={s?feedback[s.id]:undefined}/>
  return <section aria-labelledby="pedidos-whop-titulo" className="mt-8 min-w-0">
   <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><h2 id="pedidos-whop-titulo" className="font-serif text-2xl font-semibold">Pedidos de Whop</h2><p className="mt-2 text-xs leading-5 text-[#746A64]">{seguimientoHabilitado?'Consultá las ventas recientes y registrá el estado de entrega. Los seguimientos guardados se conservan después de siete días.':'Consulta acotada a pagos de los últimos siete días. Solo lectura. No realiza cobros ni despachos.'}</p></div>{(habilitado||seguimientoHabilitado)&&<button type="button" disabled={ocupado} onClick={()=>void actualizar()} className={`${boton} bg-[#294A38] !text-white`}>{cargando||cargandoGuardados?'Consultando…':pedidos===null&&habilitado?'Consultar ventas':'Actualizar pedidos'}</button>}</div>
   {!habilitado&&<p role="status" className="mt-4 rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-4 text-sm leading-6 text-[#655B56]">La consulta de ventas recientes todavía no está disponible. Verificá los pedidos en Whop.</p>}

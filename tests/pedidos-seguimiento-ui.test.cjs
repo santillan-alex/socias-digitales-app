@@ -6,9 +6,9 @@ const ui=load('src/lib/pedidos-seguimiento-ui.ts')
 const Badge=load('src/components/pedidos/EstadoPedido.tsx',{'@/lib/pedidos-seguimiento-ui':ui}).default
 const id='pay_Example123',oldId='pay_ExampleOlder',own='00000000-0000-4000-8000-000000000001',day='2026-12-02',stamp='2026-12-03T15:01:00Z'
 const afiliada={nombre:'Afiliada ejemplo',whatsapp:'+54 9 341 1111111'}
-const stored={id, estado:'preparando',revision:1,actualizadoAt:stamp,enlacePagoEnvio:null,afiliada,editable:true}
+const stored={id, estado:'preparando',revision:1,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:false,comprobanteRevisado:false,afiliada,editable:true}
 const oldStored={...stored,id:oldId,estado:'en_camino',revision:2,fecha:'2026-12-01',producto:{titulo:'Cartera anterior'}}
-const ownRow={id:own,estado:'enviado',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null,fecha:day,producto:{titulo:'Cartera de muestra'}}
+const ownRow={id:own,estado:'enviado',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:false,fecha:day,producto:{titulo:'Cartera de muestra'}}
 const r=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data})
 const tick=()=>new Promise(r=>setImmediate(r))
 test('contrato UI distingue estado inicial no guardado, revisión exacta, estado editable y WhatsApp explícito',()=>{
@@ -16,8 +16,8 @@ test('contrato UI distingue estado inicial no guardado, revisión exacta, estado
  assert.deepEqual(ui.leerSeguimientoAdminUI(stored,id),stored)
  assert.equal(ui.leerSeguimientoAdminUI({...stored,estado:'recibido',revision:0,actualizadoAt:null},id).revision,0)
  for(const bad of [{...stored,id:oldId},{...stored,estado:'falso'},{...stored,revision:0},{...stored,afiliada:{...afiliada,buyer_phone:'private'}},{...stored,editable:undefined}])assert.equal(ui.leerSeguimientoAdminUI(bad,id),null)
- assert.equal(ui.confirmarSeguimientoAdminUI({id,estado:'enviado',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null},stored,'enviado',null).estado,'enviado')
- for(const bad of [{id,estado:'enviado',revision:1,actualizadoAt:stamp},{id:oldId,estado:'enviado',revision:2,actualizadoAt:stamp},{id,estado:'en_camino',revision:2,actualizadoAt:stamp},{id,estado:'enviado',revision:2,actualizadoAt:null}])assert.equal(ui.confirmarSeguimientoAdminUI({...bad,enlacePagoEnvio:null},stored,'enviado',null),null)
+ assert.equal(ui.confirmarSeguimientoAdminUI({id,estado:'enviado',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:false,comprobanteRevisado:false},stored,'enviado',null).estado,'enviado')
+ for(const bad of [{id,estado:'enviado',revision:1,actualizadoAt:stamp},{id:oldId,estado:'enviado',revision:2,actualizadoAt:stamp},{id,estado:'en_camino',revision:2,actualizadoAt:stamp},{id,estado:'enviado',revision:2,actualizadoAt:null}])assert.equal(ui.confirmarSeguimientoAdminUI({...bad,enlacePagoEnvio:null,comprobanteDisponible:false,comprobanteRevisado:false},stored,'enviado',null),null)
  assert.equal(ui.urlWhatsappAfiliadaUI(afiliada.whatsapp),'https://wa.me/5493411111111');assert.equal(ui.urlWhatsappAfiliadaUI('3411111111'),null);assert.equal(ui.urlWhatsappAfiliadaUI(null),null)
 })
 test('proyección afiliada propia rechaza pago raw, buyer PII, filas duplicadas y estados dudosos',()=>{
@@ -58,7 +58,7 @@ test('Flor ve contacto de afiliada separado de la compradora, consulta históric
  global.fetch=async(url,opts={})=>{
   calls.push([url,opts])
   if(url==='/api/admin/pedidos/whop')return r({estado:'lista',pedidos:[recent],sinClasificar:0})
-  if(opts.method==='POST')return r(saveStatus===200?{seguimiento:{id,estado:'enviado',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null}}:{error:'conflict'},saveStatus)
+  if(opts.method==='POST')return r(saveStatus===200?{seguimiento:{id,estado:'enviado',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:false,comprobanteRevisado:false}}:{error:'conflict'},saveStatus)
   return r({estado:'lista',pedidos:[overlap,oldStored]})
  }
  const props={habilitado:true,seguimientoHabilitado:true}
@@ -80,7 +80,7 @@ test('Flor ve contacto de afiliada separado de la compradora, consulta históric
 })
 test('el Reto solo monta el mismo componente en Mi negocio con afiliación activa; no tracking carrier ni acceso buyer en alumna',()=>{
  const page=read('src/app/reto-diciembre/page.tsx'),classroom=read('src/app/reto-diciembre/RetoClassroom.tsx'),ownComponent=read('src/components/pedidos/MisPedidos.tsx')
- assert.match(page,/pedidos=\{activa&&process\.env\.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process\.env\.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'\?<MisPedidos\/>:undefined\}/)
+ assert.match(page,/ventas=\{activa\?<RetoVentasCliente[^>]+seguimientoHabilitado=\{process\.env\.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process\.env\.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'\}/);assert.doesNotMatch(page,/<MisPedidos\s*\//)
  assert.match(classroom,/\{pedidos\}\s*\{ventas\}/)
  assert.match(ownComponent,/\/api\/afiliadas\/pedidos/);assert.doesNotMatch(ownComponent,/paymentId|destination|phone|whatsapp|\/api\/admin\//)
 })
@@ -93,7 +93,7 @@ test('enlaces de pago opcionales: solo ruta HTTPS exacta de Andreani, sin expone
  const p={...ownRow,estado:'envio_pago_pendiente',enlacePagoEnvio:enlaceEjemplo}
  assert.deepEqual(ui.leerPedidosPropiosUI({estado:'lista',pedidos:[p]}),[p])
  assert.equal(ui.leerPedidosPropiosUI({estado:'lista',pedidos:[{...p,enlacePagoEnvio:'http://example.invalid/pago'}]}),null)
- assert.equal(ui.confirmarSeguimientoAdminUI({id,estado:'envio_pago_pendiente',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null},stored,'envio_pago_pendiente',enlaceEjemplo),null)
+ assert.equal(ui.confirmarSeguimientoAdminUI({id,estado:'envio_pago_pendiente',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:false,comprobanteRevisado:false},stored,'envio_pago_pendiente',enlaceEjemplo),null)
 })
 test('Flor puede registrar pago de envío pendiente, cambiar solo enlace y retirarlo con cambio de estado; no envío automático',async()=>{
  const original=global.fetch,calls=[];let state={...stored,estado:'envio_pago_pendiente'}
@@ -127,26 +127,44 @@ test('afiliada acreditada ve solo el enlace pendiente de su propio pedido, con b
 
 test('confirmar aviso de afiliada exige respuesta exacta, revisión nueva, mismo pedido y sin enlace; nunca lo marca pagado',()=>{
  const p={...ownRow,estado:'envio_pago_pendiente',enlacePagoEnvio:enlaceEjemplo}
- const s={id:own,estado:'envio_pago_informado',revision:p.revision+1,actualizadoAt:stamp,enlacePagoEnvio:null}
+ const s={id:own,estado:'envio_pago_informado',revision:p.revision+1,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:true}
  assert.deepEqual(ui.confirmarPagoInformadoUI({seguimiento:s},p),{...p,...s})
- for(const bad of [{...s,estado:'entregado'},{...s,revision:p.revision},{...s,id:'00000000-0000-4000-8000-000000000002'},{...s,enlacePagoEnvio:enlaceEjemplo},{...s,actualizadoAt:null},{...s,phone:'privado'}])assert.equal(ui.confirmarPagoInformadoUI({seguimiento:bad},p),null)
+ for(const bad of [{...s,comprobanteDisponible:false},{...s,estado:'entregado'},{...s,revision:p.revision},{...s,id:'00000000-0000-4000-8000-000000000002'},{...s,enlacePagoEnvio:enlaceEjemplo},{...s,actualizadoAt:null},{...s,phone:'privado'}])assert.equal(ui.confirmarPagoInformadoUI({seguimiento:bad},p),null)
  assert.equal(ui.confirmarPagoInformadoUI({seguimiento:s,compradora:'privado'},p),null)
  assert.equal(ui.confirmarPagoInformadoUI({seguimiento:s},ownRow),null)
+ assert.deepEqual(ui.confirmarPagoInformadoUI({seguimiento:{...s,revision:1}}, {...ownRow,estado:'recibido',revision:0,actualizadoAt:null}),{...ownRow,...s,revision:1})
 })
-test('afiliada avisa a Flor tras confirmación explícita, no acredita el pago ni activa el envío; respuesta comprobada oculta el enlace',async()=>{
+test('afiliada adjunta comprobante de una venta propia desde recibido; exige archivo válido y confirma solo revisión',async()=>{
  const original=global.fetch,calls=[];const h=harness('src/components/pedidos/MisPedidos.tsx')
- let row={...ownRow,estado:'envio_pago_pendiente',enlacePagoEnvio:enlaceEjemplo},status=200
- global.fetch=async(url,opts)=>{calls.push([url,opts]);if(opts.method==='POST'){if(status!==200)return r({error:'private'},status);const s={id:row.id,estado:'envio_pago_informado',revision:row.revision+1,actualizadoAt:stamp,enlacePagoEnvio:null};row={...row,...s};return r({seguimiento:s})}return r({estado:'lista',pedidos:[row]})}
+ let row={...ownRow,estado:'recibido',revision:0,actualizadoAt:null},status=200
+ const proof=new File([new Uint8Array([1,2,3])],'recibo.png',{type:'image/png'})
+ global.fetch=async(url,opts)=>{calls.push([url,opts]);if(opts.method==='POST'){if(status!==200)return r({error:'private'},status);const s={id:row.id,estado:'envio_pago_informado',revision:row.revision+1,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:true};row={...row,...s};return r({seguimiento:s})}return r({estado:'lista',pedidos:[row]})}
  const card=tree=>h.all(tree,n=>typeof n.type==='function'&&n.type.name==='TarjetaPedido')[0]
  try{
-  h.render();h.effects[0]();await tick();let tree=h.render(),html=h.html(tree);assert.match(html,/La clienta informó el pago/);assert.doesNotMatch(html,/Informar pago a Flor/)
+  h.render();h.effects[0]();await tick();let tree=h.render(),html=h.html(tree);assert.match(html,/Envío pagado/);assert.doesNotMatch(html,/Enviar comprobante a Flor/)
   card(tree).props.onInformar();await tick();assert.equal(calls.filter(([,o])=>o.method==='POST').length,0)
-  card(tree).props.onSolicitar();tree=h.render();html=h.html(tree);assert.match(html,/Informar pago a Flor/);assert.match(html,/Flor lo comprobará antes de despachar/)
-  card(tree).props.onCancelar();tree=h.render();assert.doesNotMatch(h.html(tree),/Informar pago a Flor/)
-  card(tree).props.onSolicitar();tree=h.render();card(tree).props.onInformar();await tick();tree=h.render();html=h.html(tree)
-  assert.match(html,/Informado a Flor · pendiente de verificación/);assert.doesNotMatch(html,/Copiar enlace|andreani|Enviado|Entregado/)
-  assert.deepEqual(calls.filter(([,o])=>o.method==='POST').map(([,o])=>JSON.parse(o.body)),[{id:own,revision:ownRow.revision}]);assert.ok(calls.every(([u])=>u==='/api/afiliadas/pedidos'))
-  h.button(tree,'Actualizar').props.onClick();await tick();assert.match(h.html(h.render()),/pendiente de verificación/)
-  row={...ownRow,estado:'envio_pago_pendiente',enlacePagoEnvio:enlaceEjemplo};status=409;tree=h.render();h.button(tree,'Actualizar').props.onClick();await tick();tree=h.render();card(tree).props.onSolicitar();tree=h.render();card(tree).props.onInformar();await tick();html=h.html(h.render());assert.match(html,/No pudimos confirmar el aviso/);assert.doesNotMatch(html,/pendiente de verificación|Copiar enlace|private/)
+  card(tree).props.onSolicitar();tree=h.render();html=h.html(tree);assert.match(html,/Enviar comprobante a Flor/);assert.match(html,/Flor lo revise antes del despacho/);assert.match(html,/accept="image\/jpeg,image\/png,image\/webp"/)
+  card(tree).props.onInformar();await tick();assert.equal(calls.filter(([,o])=>o.method==='POST').length,0)
+  card(tree).props.onArchivo(new File(['wrong'],'receipt.pdf',{type:'application/pdf'}));tree=h.render();assert.match(h.html(tree),/Usá una imagen JPG/);card(tree).props.onInformar();await tick();assert.equal(calls.filter(([,o])=>o.method==='POST').length,0)
+  card(tree).props.onCancelar();tree=h.render();assert.doesNotMatch(h.html(tree),/Enviar comprobante a Flor/)
+  card(tree).props.onSolicitar();tree=h.render();card(tree).props.onArchivo(proof);tree=h.render();card(tree).props.onInformar();await tick();tree=h.render();html=h.html(tree)
+  assert.match(html,/Comprobante enviado · pendiente de revisión por Flor/);assert.doesNotMatch(html,/Copiar enlace|andreani|Enviado|Entregado/)
+  const writes=calls.filter(([,o])=>o.method==='POST');assert.equal(writes.length,1);assert.equal(writes[0][1].headers,undefined);assert.equal(writes[0][1].body.get('id'),own);assert.equal(writes[0][1].body.get('revision'),'0');assert.equal(writes[0][1].body.get('comprobante').name,'recibo.png');assert.ok(calls.every(([u])=>u==='/api/afiliadas/pedidos'))
+  h.button(tree,'Actualizar').props.onClick();await tick();assert.match(h.html(h.render()),/pendiente de revisión por Flor/)
+  row={...ownRow,estado:'envio_pago_pendiente',enlacePagoEnvio:null};status=409;tree=h.render();h.button(tree,'Actualizar').props.onClick();await tick();tree=h.render();card(tree).props.onSolicitar();tree=h.render();card(tree).props.onArchivo(proof);tree=h.render();card(tree).props.onInformar();await tick();html=h.html(h.render());assert.match(html,/No pudimos confirmar el comprobante/);assert.doesNotMatch(html,/pendiente de revisión por Flor|Copiar enlace|private/)
+ }finally{global.fetch=original}
+})
+test('Flor recibe el comprobante privado y debe confirmar su revisión antes de preparar; el documento no acredita el cobro automáticamente', async()=>{
+ const original=global.fetch,calls=[];let state={...stored,estado:'envio_pago_informado',comprobanteDisponible:true};const h=harness('src/app/admin/pedidos/PedidosWhop.tsx'),props={habilitado:true,seguimientoHabilitado:true}
+ global.fetch=async(url,opts={})=>{calls.push([url,opts]);if(url==='/api/admin/pedidos/whop')return r({estado:'lista',pedidos:[{...recent,seguimiento:state}],sinClasificar:0});if(opts.method==='POST'){const payload=JSON.parse(opts.body);state={...state,estado:payload.estado,revision:state.revision+1,enlacePagoEnvio:payload.enlacePagoEnvio,comprobanteRevisado:payload.comprobanteRevisado===true};return r({seguimiento:state})}return r({estado:'lista',pedidos:[{...overlap,...state}]})}
+ const control=tree=>h.all(tree,n=>typeof n.type==='function'&&n.type.name==='SeguimientoControl'&&n.props.s?.id===id)[0]
+ try{
+  h.render(props);h.effects[0]();await tick();let tree=h.render(props),html=h.html(tree)
+  assert.match(html,/Envío pagado informado · comprobante pendiente de revisión/);assert.match(html,/\/api\/admin\/pedidos\/seguimiento\/pay_Example123\/comprobante/)
+  control(tree).props.onElegir('preparando');tree=h.render(props);html=h.html(tree);assert.match(html,/Revisé el comprobante y confirmé el pago del envío/);control(tree).props.onGuardar();await tick();assert.equal(calls.filter(([,o])=>o.method==='POST').length,0)
+  control(tree).props.onRevisar(true);tree=h.render(props);control(tree).props.onGuardar();await tick();tree=h.render(props);html=h.html(tree)
+  assert.match(html,/Comprobante de envío revisado por Flor/);assert.equal(control(tree).props.s.estado,'preparando');assert.equal(control(tree).props.s.comprobanteRevisado,true)
+  assert.deepEqual(calls.filter(([,o])=>o.method==='POST').map(([,o])=>JSON.parse(o.body)),[{id,revision:1,estado:'preparando',enlacePagoEnvio:null,comprobanteRevisado:true}])
+  assert.equal(ui.leerSeguimientoAdminUI({...state,comprobanteDisponible:false},id),null)
  }finally{global.fetch=original}
 })

@@ -40,7 +40,7 @@ test('configured Whop ingestion cannot read totals through an absent quarantine 
 })
 test('held history cards disclose no original amounts or false approval; admin fixed reason displayed',async()=>{
  const f=fixture({reason:'refund_or_dispute',admin:true}),[v]=await f.m.proyectarVentasReto(f.auth,[row])
- const C=load('src/components/reto/RetoVentasCliente.tsx',{'next/navigation':{},'@/components/SuccessCelebration':{},'@/lib/reto-business':business,'./RetoVentas.module.css':{default:new Proxy({},{get:(_,k)=>String(k)})}}).TarjetaVentaReto
+ const C=load('src/components/reto/RetoVentasCliente.tsx',{'next/navigation':{},'@/components/SuccessCelebration':{},'@/lib/reto-business':business,'@/components/pedidos/MisPedidos':{},'./RetoVentas.module.css':{default:new Proxy({},{get:(_,k)=>String(k)})}}).TarjetaVentaReto
  const h=renderToStaticMarkup(React.createElement(C,{venta:v}));assert.match(h,/En revisión/);assert.match(h,/Devolución o disputa/);assert.match(h,/No se incluye en facturación/);assert.doesNotMatch(h,/Facturado|Comisión ganada|1.700|510/)
 })
 test('migration requires private baseline ACL/hashes and filters every existing total without touching ledger or activating worker',()=>{

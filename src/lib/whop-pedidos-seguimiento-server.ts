@@ -1,4 +1,6 @@
 import 'server-only'
+import {createHash} from 'node:crypto'
+import {normalizarPruebaUsd} from './ranking-usd-server'
 import {createClient} from './supabase/server'
 import {createAdminClient,isAdminSupabaseConfigured} from './supabase/admin'
 import {leerMiAfiliacionReto} from './reto-affiliate-gate-server'
@@ -35,19 +37,20 @@ async function authorize(role:'admin'|'alumna',testReadUnavailable=false):Promis
  }catch{return {status:503}}
 }
 const pairs=(p:OrderDto)=>[...new Set(p.lines.map(x=>x.productId+':'+x.variantId))].sort()
+function mostrarAfiliada(p:OrderDto){return p.paymentStatus==='pagado'&&!p.blocks.some(x=>x==='payment_review'||x==='refund_review')&&p.lines.length>0&&!p.lines.some(x=>internal.has(x.productId))}
 function eligible(p:OrderDto){
  return p.paymentStatus==='pagado'&&!p.blocks.some(x=>['payment_review','refund_review','items_review'].includes(x))&&p.lines.length>0&&!p.lines.some(x=>internal.has(x.productId))
 }
 function parsedState(x:Record<string,unknown>,id:unknown):SeguimientoPedido|null{
- if(typeof id!=='string'||!estadoSeguimientoPedido(x.estado)||typeof x.revision!=='number'||!Number.isSafeInteger(x.revision)||x.revision<0||x.revision>999999999||x.revision===0&&(x.actualizado_at!==null||x.estado!=='recibido')||x.revision>0&&!fecha(x.actualizado_at))return null
+ if(typeof x.comprobante_disponible!=='boolean'||typeof id!=='string'||!estadoSeguimientoPedido(x.estado)||typeof x.revision!=='number'||!Number.isSafeInteger(x.revision)||x.revision<0||x.revision>999999999||x.revision===0&&(x.actualizado_at!==null||x.estado!=='recibido')||x.revision>0&&!fecha(x.actualizado_at))return null
  if(x.enlace_pago_envio!==null&&(x.estado!=='envio_pago_pendiente'||!enlacePagoEnvioValido(x.enlace_pago_envio)))return null
- return {id,estado:x.estado,revision:x.revision,actualizadoAt:x.actualizado_at as string|null,enlacePagoEnvio:x.enlace_pago_envio as string|null}
+ return {id,estado:x.estado,revision:x.revision,actualizadoAt:x.actualizado_at as string|null,enlacePagoEnvio:x.enlace_pago_envio as string|null,comprobanteDisponible:x.comprobante_disponible}
 }
 function adminRow(x:unknown):{base:SeguimientoPedidoAdmin;fecha:string|null;producto:{titulo:string|null}}|null{
- if(!obj(x)||!whopPaymentId(x.payment_id)||typeof x.bloqueado!=='boolean'||x.fecha!==null&&!fecha(x.fecha))return null
+ if(!obj(x)||!whopPaymentId(x.payment_id)||typeof x.bloqueado!=='boolean'||typeof x.comprobante_revisado!=='boolean'||x.comprobante_revisado&&!x.comprobante_disponible||x.fecha!==null&&!fecha(x.fecha))return null
  const base=parsedState(x,x.payment_id),nombre=x.afiliada_nombre===null?null:texto(x.afiliada_nombre,120),wa=x.afiliada_whatsapp===null?null:telefono(x.afiliada_whatsapp),titulo=x.producto_titulo===null?null:texto(x.producto_titulo,160)
  if(!base||x.afiliada_nombre!==null&&!nombre||x.afiliada_whatsapp!==null&&!wa||!nombre&&wa||x.producto_titulo!==null&&!titulo)return null
- return {base:{...base,enlacePagoEnvio:x.bloqueado?null:base.enlacePagoEnvio,editable:!x.bloqueado,afiliada:nombre?{nombre,whatsapp:wa}:null},fecha:x.fecha as string|null,producto:{titulo}}
+ return {base:{...base,enlacePagoEnvio:x.bloqueado?null:base.enlacePagoEnvio,editable:!x.bloqueado,comprobanteRevisado:x.comprobante_revisado,afiliada:nombre?{nombre,whatsapp:wa}:null},fecha:x.fecha as string|null,producto:{titulo}}
 }
 const failed=(status:number)=>({status,error:status===401?'Iniciá sesión nuevamente.':status===403?'Acceso no disponible.':status===404?'Seguimiento no habilitado.':'No pudimos comprobar los pedidos.'})
 const adminArgs=(a:Extract<Auth,{status:200}>,orders:unknown)=>({p_actor:a.actor,p_session:a.session,p_orders:orders})
@@ -59,17 +62,17 @@ export async function agregarSeguimientoPedidosAdmin(pedidos:OrderDto[]):Promise
  if(pedidos.length>60||new Set(pedidos.map(p=>p.paymentId)).size!==pedidos.length)return {estado:'error',pedidos}
  const a=await authorize('admin');if(a.status!==200)return {estado:'error',pedidos}
  try{
-  const r=await a.db.rpc('leer_reto_pedidos_seguimiento_admin',adminArgs(a,pedidos.map(p=>({payment_id:p.paymentId,pairs:pairs(p)}))))
+  const r=await a.db.rpc('leer_reto_pedidos_seguimiento_admin_v2',adminArgs(a,pedidos.map(p=>({payment_id:p.paymentId,pairs:pairs(p)}))))
   if(r.error||!Array.isArray(r.data)||r.data.length!==pedidos.length)return {estado:'error',pedidos}
   const rows=new Map<string,SeguimientoPedidoAdmin>()
   for(const raw of r.data){const v=adminRow(raw);if(!v||rows.has(v.base.id)||!pedidos.some(p=>p.paymentId===v.base.id))return {estado:'error',pedidos};rows.set(v.base.id,v.base)}
-  return {estado:'lista',pedidos:pedidos.map(p=>{const row=rows.get(p.paymentId)!;return {...p,seguimiento:{...row,editable:row.editable&&eligible(p),afiliada:eligible(p)?row.afiliada:null,enlacePagoEnvio:row.editable&&eligible(p)?row.enlacePagoEnvio:null}}})}
+  return {estado:'lista',pedidos:pedidos.map(p=>{const row=rows.get(p.paymentId)!;return {...p,seguimiento:{...row,editable:row.editable&&eligible(p),afiliada:mostrarAfiliada(p)?row.afiliada:null,enlacePagoEnvio:row.editable&&eligible(p)?row.enlacePagoEnvio:null}}})}
  }catch{return {estado:'error',pedidos}}
 }
 export async function leerHistorialSeguimientoAdmin():Promise<{status:200;estado:'lista';pedidos:PedidoSeguimientoAdminHistorico[]}|{status:number;error:string}>{
  const a=await authorize('admin');if(a.status!==200)return failed(a.status)
  try{
-  const r=await a.db.rpc('leer_reto_pedidos_seguimiento_admin',adminArgs(a,null))
+  const r=await a.db.rpc('leer_reto_pedidos_seguimiento_admin_v2',adminArgs(a,null))
   if(r.error||!Array.isArray(r.data)||r.data.length>500)return failed(503)
   const out:PedidoSeguimientoAdminHistorico[]=[],seen=new Set<string>()
   for(const raw of r.data){const v=adminRow(raw);if(!v||!v.fecha||v.base.revision===0||seen.has(v.base.id))return failed(503);seen.add(v.base.id);out.push({...v.base,fecha:v.fecha,producto:v.producto})}
@@ -83,20 +86,20 @@ export async function guardarSeguimientoPedidoAdmin(raw:unknown){
   const p=await leerPedidoWhopPorId(input.id)
   if(p.estado!=='lista')return p.estado==='no_comprobado'?{status:409,error:'No pudimos comprobar el pago físico. Revisalo en Whop.'}:failed(503)
   if(p.pedido.paymentId!==input.id||!eligible(p.pedido)||((input.estado==='enviado'||input.estado==='en_camino')&&p.pedido.blocks.some(x=>x==='destination_missing'||x==='destination_unsupported'||x==='contact_missing')))return {status:409,error:'El pago, los artículos o el destino requieren revisión. No se guardó el estado.'}
-  const r=await a.db.rpc('guardar_reto_pedido_seguimiento',{p_actor:a.actor,p_session:a.session,p_payment:input.id,p_expected:input.revision,p_estado:input.estado,p_paid_at:p.pedido.paidAt,p_pairs:pairs(p.pedido),p_link_supplied:Object.hasOwn(input,'enlacePagoEnvio'),p_enlace:input.enlacePagoEnvio??null})
+  const r=await a.db.rpc('guardar_reto_pedido_seguimiento_v2',{p_actor:a.actor,p_session:a.session,p_payment:input.id,p_expected:input.revision,p_estado:input.estado,p_paid_at:p.pedido.paidAt,p_pairs:pairs(p.pedido),p_link_supplied:Object.hasOwn(input,'enlacePagoEnvio'),p_enlace:input.enlacePagoEnvio??null,p_reviewed:input.comprobanteRevisado===true})
   if(r.error||!obj(r.data))return failed(503)
   if(r.data.status==='denied')return failed(403)
   if(r.data.status==='stale'||r.data.status==='review')return {status:409,error:r.data.status==='stale'?'El estado cambió. Actualizá antes de guardar.':'El pedido requiere revisión. No se guardó el estado.'}
   if(r.data.status==='invalid')return {status:400,error:'Revisá el estado del pedido.'}
-  if(r.data.status!=='saved'||r.data.id!==input.id||r.data.estado!==input.estado||r.data.revision!==input.revision+1||!fecha(r.data.actualizadoAt)||r.data.enlacePagoEnvio!==null&&(input.estado!=='envio_pago_pendiente'||!enlacePagoEnvioValido(r.data.enlacePagoEnvio))||Object.hasOwn(input,'enlacePagoEnvio')&&r.data.enlacePagoEnvio!==input.enlacePagoEnvio)return failed(503)
-  return {status:200,seguimiento:{id:input.id,estado:input.estado,revision:input.revision+1,actualizadoAt:r.data.actualizadoAt,enlacePagoEnvio:r.data.enlacePagoEnvio as string|null}}
+  if(r.data.status!=='saved'||r.data.id!==input.id||r.data.estado!==input.estado||r.data.revision!==input.revision+1||typeof r.data.comprobanteDisponible!=='boolean'||typeof r.data.comprobanteRevisado!=='boolean'||r.data.comprobanteRevisado&&!r.data.comprobanteDisponible||input.comprobanteRevisado===true&&r.data.comprobanteRevisado!==true||!fecha(r.data.actualizadoAt)||r.data.enlacePagoEnvio!==null&&(input.estado!=='envio_pago_pendiente'||!enlacePagoEnvioValido(r.data.enlacePagoEnvio))||Object.hasOwn(input,'enlacePagoEnvio')&&r.data.enlacePagoEnvio!==input.enlacePagoEnvio)return failed(503)
+  return {status:200,seguimiento:{id:input.id,estado:input.estado,revision:input.revision+1,actualizadoAt:r.data.actualizadoAt,enlacePagoEnvio:r.data.enlacePagoEnvio as string|null,comprobanteDisponible:r.data.comprobanteDisponible,comprobanteRevisado:r.data.comprobanteRevisado}}
  }catch{return failed(503)}
 }
 export async function leerMisPedidosSeguimiento():Promise<{status:200;estado:'lista';pedidos:PedidoSeguimientoAfiliada[]}|{status:number;error:string}>{
  const a=await authorize('alumna',true);if(a.status!==200)return failed(a.status)
  const mapa=await leerMapaFisicoActual(process.env,a.db);if(!mapa)return failed(503)
  try{
-  const r=await a.db.rpc('leer_reto_mis_pedidos',{p_actor:a.actor,p_session:a.session,p_pairs:mapa.map(p=>p.productId+':'+p.variantId).sort()})
+  const r=await a.db.rpc('leer_reto_mis_pedidos_v2',{p_actor:a.actor,p_session:a.session,p_pairs:mapa.map(p=>p.productId+':'+p.variantId).sort()})
   if(r.error||!Array.isArray(r.data)||r.data.length>500)return failed(r.error?.code==='42501'?403:503)
   const out:PedidoSeguimientoAfiliada[]=[],seen=new Set<string>()
   for(const raw of r.data){if(!obj(raw)||!idReto(raw.id)||typeof raw.fecha!=='string'||!/^2026-12-\d{2}$/.test(raw.fecha)||!fecha(raw.fecha)||seen.has(raw.id))return failed(503)
@@ -111,18 +114,72 @@ export async function leerMisPedidosSeguimiento():Promise<{status:200;estado:'li
  }catch{return failed(503)}
 }
 
-/** Explicit report from the same attributed affiliate, never a payment
- * confirmation or carrier instruction. The only write is one state CAS. */
-export async function informarPagoEnvioAfiliada(raw:unknown){
- if(!obj(raw)||Object.keys(raw).sort().join(',')!=='id,revision'||!idReto(raw.id)||typeof raw.revision!=='number'||!Number.isInteger(raw.revision)||raw.revision<1||raw.revision>999999998)return {status:400,error:'Solicitud no válida.'}
+const bucketComprobanteEnvio='reto-envio-comprobantes'
+const MAX_COMPROBANTE_ENVIO=3*1024*1024
+const digestEnvio=(d:unknown):d is string=>typeof d==='string'&&/^[a-f0-9]{64}$/.test(d)
+const keyEnvio=(owner:string,sale:string,revision:number,digest:string)=>owner+'/'+sale+'/'+revision+'/'+digest+'.webp'
+const sameAuth=(a:Extract<Auth,{status:200}>,b:Auth)=>b.status===200&&a.actor===b.actor&&a.session===b.session
+const estadoEnvioError=(status:string)=>status==='denied'?failed(403):status==='invalid'?{status:400,error:'Solicitud no válida.'}:status==='stale'||status==='review'?{status:409,error:'No pudimos comprobar este pedido o su estado cambió. Actualizá antes de volver a informar.'}:failed(503)
+type PruebaEnvio={bytes:Uint8Array;mime:string}
+/** Explicit report for the actor's exact approved physical sale, never a
+ * payment confirmation, ledger operation or carrier instruction. */
+export async function informarPagoEnvioAfiliada(raw:unknown,prueba?:PruebaEnvio){
+ if(!obj(raw)||Object.keys(raw).sort().join(',')!=='id,revision'||!idReto(raw.id)||typeof raw.revision!=='number'||!Number.isInteger(raw.revision)||raw.revision<0||raw.revision>999999998||!prueba||!prueba.bytes.length||prueba.bytes.length>MAX_COMPROBANTE_ENVIO||!['image/jpeg','image/png','image/webp'].includes(prueba.mime))return {status:400,error:'Adjuntá un comprobante JPG, PNG o WebP de hasta 3 MB.'}
  const a=await authorize('alumna');if(a.status!==200)return failed(a.status)
  try{
-  const r=await a.db.rpc('informar_reto_pago_envio',{p_actor:a.actor,p_session:a.session,p_sale_id:raw.id,p_expected:raw.revision})
+  const target=await a.db.rpc('leer_reto_envio_pago_target',{p_actor:a.actor,p_session:a.session,p_sale_id:raw.id,p_expected:raw.revision})
+  if(target.error||!obj(target.data))return failed(503)
+  const d=target.data
+  if(d.status!=='ready')return estadoEnvioError(String(d.status))
+  if(Object.keys(d).sort().join(',')!=='existing_digest,pair,payment_id,status'||!whopPaymentId(d.payment_id)||typeof d.pair!=='string'||!/^prod_[A-Za-z0-9]{1,80}:plan_[A-Za-z0-9]{1,80}$/.test(d.pair)||d.existing_digest!==null&&!digestEnvio(d.existing_digest))return failed(503)
+  const order=await leerPedidoWhopPorId(d.payment_id)
+  if(order.estado!=='lista')return order.estado==='no_comprobado'?estadoEnvioError('review'):failed(503)
+  const exactPairs=pairs(order.pedido)
+  if(order.pedido.paymentId!==d.payment_id||!eligible(order.pedido)||!exactPairs.includes(d.pair))return estadoEnvioError('review')
+  let normalized:Buffer
+  try{normalized=await normalizarPruebaUsd(prueba.bytes,prueba.mime)}catch{return {status:422,error:'Usá un comprobante JPG, PNG o WebP legible de hasta 3 MB.'}}
+  if(!normalized.length||normalized.length>MAX_COMPROBANTE_ENVIO)return {status:422,error:'Revisá el tamaño del comprobante.'}
+  const digest=createHash('sha256').update(normalized).digest('hex'),key=keyEnvio(a.actor,raw.id,raw.revision+1,digest)
+  if(d.existing_digest!==null&&d.existing_digest!==digest)return estadoEnvioError('stale')
+  const fresh=await authorize('alumna');if(!sameAuth(a,fresh))return failed(403)
+  const upload=await a.db.storage.from(bucketComprobanteEnvio).upload(key,normalized,{contentType:'image/webp',cacheControl:'0',upsert:false})
+  if(upload.error){
+   if(String((upload.error as {statusCode?:string}).statusCode)!=='409')return failed(503)
+   const existing=await a.db.storage.from(bucketComprobanteEnvio).download(key)
+   if(existing.error||!existing.data||existing.data.size!==normalized.length||!Buffer.from(await existing.data.arrayBuffer()).equals(normalized))return estadoEnvioError('stale')
+  }
+  const again=await authorize('alumna');if(!sameAuth(a,again))return failed(403)
+  const r=await a.db.rpc('informar_reto_pago_envio_comprobante',{p_actor:a.actor,p_session:a.session,p_sale_id:raw.id,p_expected:raw.revision,p_paid_at:order.pedido.paidAt,p_pairs:exactPairs,p_digest:digest,p_key:key})
+  // The object is retained after any uncertain outcome for byte-identical retry.
   if(r.error||!obj(r.data))return failed(503)
-  if(r.data.status==='denied')return failed(403)
-  if(r.data.status==='stale'||r.data.status==='review')return {status:409,error:'No pudimos comprobar este pedido o su estado cambió. Actualizá antes de volver a informar.'}
-  if(r.data.status==='invalid')return {status:400,error:'Solicitud no válida.'}
-  if(r.data.status!=='saved'||r.data.id!==raw.id||r.data.estado!=='envio_pago_informado'||r.data.revision!==raw.revision+1||!fecha(r.data.actualizadoAt)||r.data.enlacePagoEnvio!==null)return failed(503)
-  return {status:200,seguimiento:{id:raw.id,estado:'envio_pago_informado' as const,revision:raw.revision+1,actualizadoAt:r.data.actualizadoAt,enlacePagoEnvio:null}}
+  if(r.data.status!=='saved')return estadoEnvioError(String(r.data.status))
+  if(r.data.id!==raw.id||r.data.estado!=='envio_pago_informado'||r.data.revision!==raw.revision+1||!fecha(r.data.actualizadoAt)||r.data.enlacePagoEnvio!==null||r.data.comprobanteDisponible!==true)return failed(503)
+  return {status:200,seguimiento:{id:raw.id,estado:'envio_pago_informado' as const,revision:raw.revision+1,actualizadoAt:r.data.actualizadoAt,enlacePagoEnvio:null,comprobanteDisponible:true}}
  }catch{return failed(503)}
+}
+const proofHeaders={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
+const proofError=(status:number)=>Response.json({error:status===401?'Iniciá sesión nuevamente.':status===403?'Acceso no disponible.':'Comprobante no disponible.'},{status,headers:proofHeaders})
+function comprobanteMetadata(raw:unknown){
+ if(!obj(raw)||Object.keys(raw).sort().join(',')!=='digest,key,owner_id,revision,sale_id,status'||raw.status!=='ready'||!idReto(raw.owner_id)||!idReto(raw.sale_id)||typeof raw.revision!=='number'||!Number.isInteger(raw.revision)||raw.revision<1||raw.revision>999999999||!digestEnvio(raw.digest)||raw.key!==keyEnvio(raw.owner_id,raw.sale_id,raw.revision,raw.digest))return null
+ return {key:raw.key as string,digest:raw.digest}
+}
+/** Admin-only image relay, using current live session + exact stored payment
+ * identity. Storage keys, receipt hashes and buyer data never reach the UI. */
+export async function abrirComprobanteEnvioAdmin(paymentId:string):Promise<Response>{
+ if(!whopPaymentId(paymentId))return proofError(404)
+ const auth=await authorize('admin');if(auth.status!==200)return proofError(auth.status)
+ try{
+  const args={p_actor:auth.actor,p_session:auth.session,p_payment:paymentId},r=await auth.db.rpc('leer_reto_envio_comprobante_admin',args)
+  if(r.error||!obj(r.data))return proofError(503)
+  if(r.data.status==='denied')return proofError(403)
+  if(r.data.status==='not_found')return proofError(404)
+  const m=comprobanteMetadata(r.data);if(!m)return proofError(503)
+  const download=await auth.db.storage.from(bucketComprobanteEnvio).download(m.key),file=download.data
+  if(download.error||!file||file.type!=='image/webp'||file.size<=0||file.size>MAX_COMPROBANTE_ENVIO)return proofError(503)
+  const bytes=Buffer.from(await file.arrayBuffer());if(bytes.length!==file.size||createHash('sha256').update(bytes).digest('hex')!==m.digest)return proofError(503)
+  const again=await authorize('admin');if(!sameAuth(auth,again))return proofError(403)
+  const check=await auth.db.rpc('leer_reto_envio_comprobante_admin',args),current=check.error?null:comprobanteMetadata(check.data)
+  if(!current||current.key!==m.key||current.digest!==m.digest)return proofError(409)
+  return new Response(Uint8Array.from(bytes),{headers:{...proofHeaders,'Content-Type':'image/webp','Content-Disposition':'inline; filename="comprobante-envio.webp"','Content-Security-Policy':"default-src 'none'; sandbox"}})
+ }catch{return proofError(503)}
 }

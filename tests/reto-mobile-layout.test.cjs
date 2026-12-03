@@ -49,7 +49,7 @@ test('sales refresh, ranking and manual controls are distinct without changing a
  assert.match(narrow,/\.root\[aria-label="Mis ventas del Reto"\] :is\(\.button,\.proof\)\{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center\}/)
  assert.match(narrow,/\.panel\[aria-label="Ranking del Reto"\] \.sourceHead>span\{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere\}/)
  assert.match(narrow,/\.panel\[aria-label="Ranking del Reto"\] \.sourceHead>strong\{min-width:0;max-width:100%;overflow-wrap:anywhere\}/)
- assert.match(ventas,/aria-label="Mis ventas del Reto"[\s\S]*disabled=\{loading\|\|busy\}>Actualizar/)
+ assert.match(ventas,/aria-label="Mis ventas del Reto"[\s\S]*disabled=\{loading\|\|busy\|\|envios\.ocupado\}>Actualizar/)
  assert.match(ranking,/aria-label="Ranking del Reto"/);assert.match(ranking,/row\.puntos\.toLocaleString/)
  assert.match(ventasCSS,/\.sourceHead,\.cardHead\{[^}]*flex-wrap:wrap/)
 })
