@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { autorizarAfiliadas } from '@/lib/affiliate-hub-server'
 import MiCatalogoPersonalLink from '@/components/MiCatalogoPersonalLink'
+import MisPedidos from '@/components/pedidos/MisPedidos'
 
 export const metadata = { title: 'Mis ventas · Socias Digitales', robots: { index: false, follow: false } }
 export const dynamic = 'force-dynamic'
@@ -25,6 +26,7 @@ export default async function MisVentasPage() {
       <div className="mt-5 flex flex-wrap gap-3"><a href="https://whop.com/affiliates/buyers/biz_wCQ2aqZn3wJXuV/" target="_blank" rel="noopener noreferrer" className={`${boton} !bg-[#294A38] !text-white`}>Ver ventas MujerBlack en Whop ↗</a><a href="https://whop.com/affiliates/dashboard/" target="_blank" rel="noopener noreferrer" className={boton}>Mi panel Whop ↗</a></div>
       <p className="mt-4 text-xs leading-5 text-[#746A64]">Se abre Whop en otra pestaña. Usá la misma cuenta con la que te afiliaste. Los importes y estados oficiales se consultan allí.</p>
     </section>
+    {process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'&&<MisPedidos/>}
     <MiCatalogoPersonalLink />
   </main>
 }

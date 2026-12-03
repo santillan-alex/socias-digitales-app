@@ -1,10 +1,11 @@
 import { WHOP_EXPECTED_BUSINESS } from './whop-connection'
+import type {SeguimientoPedidoAdmin} from './whop-pedidos-seguimiento'
 export type PhysicalProduct={productId:string;variantId:string}
 export type MoneyOrder={amount:string;currency:string;decimals:number}
 export type OrderLine={id:string|null;productId:string;variantId:string;sku:string|null;title:string;quantity:number;subtotal:MoneyOrder|null;discount:MoneyOrder|null}
 export type ShippingAddress={name:string|null;line1:string|null;line2:string|null;city:string|null;state:string|null;postalCode:string|null;country:string|null}
 export type OrderReview='payment_review'|'refund_review'|'destination_missing'|'destination_unsupported'|'items_review'
-export type OrderDto={paymentId:string;paidAt:string;updatedAt:string;paymentStatus:'pagado'|'reembolsado'|'reembolso_parcial'|'revision';destination:ShippingAddress|null;phone:string|null;lines:OrderLine[];charged:MoneyOrder|null;refund:MoneyOrder|null;checkoutConfigurationId:string|null;shipmentId:string|null;blocks:OrderReview[]}
+export type OrderDto={paymentId:string;paidAt:string;updatedAt:string;paymentStatus:'pagado'|'reembolsado'|'reembolso_parcial'|'revision';destination:ShippingAddress|null;phone:string|null;lines:OrderLine[];charged:MoneyOrder|null;refund:MoneyOrder|null;checkoutConfigurationId:string|null;shipmentId:string|null;blocks:OrderReview[];seguimiento?:SeguimientoPedidoAdmin}
 const obj=(x:unknown):Record<string,unknown>|null=>x!==null&&typeof x==='object'&&!Array.isArray(x)?x as Record<string,unknown>:null
 const isId=(x:unknown,prefix:string):x is string=>typeof x==='string'&&new RegExp('^'+prefix+'_[A-Za-z0-9]{1,80}$').test(x)
 const text=(x:unknown,max:number):string|null=>typeof x==='string'&&x.length>0&&x.length<=max&&!/[\u0000-\u001f\u007f-\u009f]/.test(x)&&x.trim()?x.trim():null

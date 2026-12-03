@@ -10,7 +10,7 @@ test('embedded sales section follows goals inside the business tab; its own head
  const goals=classroom.indexOf('<div className={styles.goals}>')
  const activity=classroom.indexOf('{ventas}',goals)
  assert.ok(goals>=0&&activity>goals)
- assert.match(classroom.slice(goals,activity),/<\/article>\}\)\}<\/div>\s*$/)
+ assert.match(classroom.slice(goals,activity),/<\/article>\}\)\}<\/div>\s*\{pedidos\}\s*$/)
  assert.match(page,/premios=\{activa&&negocio\.estado==='listo'\?<RetoPremios\/>:undefined\} ventas=\{activa\?<RetoVentasCliente mostrarResumen=\{false\}\/>:undefined\} ranking=\{activa\?<RetoRanking\b/)
  assert.match(sales,/<section className=\{s\.root\} aria-label="Mis ventas del Reto"><div className=\{s\.heading\}><div><h2>Mis ventas<\/h2><\/div><button type="button"[^\n]+onClick=\{\(\)=>\{setLoading\(true\);void load\(\)\}\} disabled=\{loading\|\|busy\}>Actualizar<\/button>/)
  assert.match(salesCSS,/\.heading\{[^}]*gap:16px;[^}]*align-items:center;flex-wrap:wrap/)

@@ -8,7 +8,7 @@ test('Mis ventas solo aparece con acceso de Afiliadas y activa una sección',()=
  assert.deepEqual(links.filter(x=>nav.activoSeccionEstudiante('/afiliadas/ventas',x)).map(x=>x.id),['mis-ventas'])
  assert.deepEqual(links.filter(x=>nav.activoSeccionEstudiante('/afiliadas/catalogo-personal',x)).map(x=>x.id),['afiliadas'])
 })
-function page(auth){return load('src/app/afiliadas/ventas/page.tsx',{'next/link':{default:props=>React.createElement('a',props)},'next/navigation':{redirect:href=>{throw Error('redirect:'+href)}},'@/lib/affiliate-hub-server':{autorizarAfiliadas:async()=>auth},'@/components/MiCatalogoPersonalLink':{default:()=>React.createElement('section',null,'Catálogo autorizado')}}).default}
+function page(auth){return load('src/app/afiliadas/ventas/page.tsx',{'next/link':{default:props=>React.createElement('a',props)},'next/navigation':{redirect:href=>{throw Error('redirect:'+href)}},'@/lib/affiliate-hub-server':{autorizarAfiliadas:async()=>auth},'@/components/pedidos/MisPedidos':{default:()=>React.createElement('section',null,'Mis pedidos verificados')}, '@/components/MiCatalogoPersonalLink':{default:()=>React.createElement('section',null,'Catálogo autorizado')}}).default}
 test('pantalla privada mantiene inicio de sesión, admin y estados no habilitados',async()=>{
  await assert.rejects(page({error:{status:401,mensaje:'Iniciá sesión'}})(),/redirect:\/login\?next=%2Fafiliadas%2Fventas/)
  await assert.rejects(page({admin:true})(),/redirect:\/admin\/pedidos/)
@@ -26,4 +26,14 @@ test('ventas de Flor mantienen lector antes de guía y no inventan envío',()=>{
  assert.match(client,/reembolsado:"Reembolsado"/)
  assert.match(client,/paymentStatus/)
  assert.match(client,/method:'POST',cache:'no-store'/)
+})
+
+test('el seguimiento propio aparece solo en cuenta de afiliada autorizada y flags listos',async()=>{
+ const a=process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED,b=process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY
+ try{
+  process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED='true';process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY='true'
+  assert.match(renderToStaticMarkup(await page({admin:false})()),/Mis pedidos verificados/)
+  assert.doesNotMatch(renderToStaticMarkup(await page({error:{status:403,mensaje:'No disponible'}})()),/Mis pedidos verificados/)
+  process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY='false';assert.doesNotMatch(renderToStaticMarkup(await page({admin:false})()),/Mis pedidos verificados/)
+ }finally{if(a===undefined)delete process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED;else process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED=a;if(b===undefined)delete process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY;else process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY=b}
 })

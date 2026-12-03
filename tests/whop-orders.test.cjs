@@ -31,9 +31,24 @@ test('gated fixed account paginated provider request, incomplete response never 
  pages=[{data:[pay],page_info:{has_next_page:true,end_cursor:'next',total_count:2,total_count_capped:false}},{data:[pay],page_info:{has_next_page:false,total_count:2,total_count_capped:false}}]
  const fail=await server.leerPedidosWhop(env,transport,new Date(date));assert.equal(fail.estado,'incompleto');assert.deepEqual(fail.pedidos,[])
 })
+test('manual fulfillment validates one exact paid physical provider payment by read-only GET',async()=>{
+ let raw=pay,calls=[]
+ const server=load('src/lib/whop-orders-server.ts',{'server-only':{},'./whop-connection':account,'./whop-connection-server':{comprobarConexionWhop:async()=>({estado:'verificado',cuenta:{id}}),leerAcotado:async()=>raw},'./whop-orders':domain})
+ const transport=async(url,options)=>{calls.push([url,options.method]);return new Response('{}')}
+ const env={VERCEL_ENV:'production',SOCIAS_WHOP_PEDIDOS_ENABLED:'true',WHOP_API_KEY:'fixture',SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify(known)}
+ assert.equal((await server.leerPedidoWhopPorId('pay_A',env,transport)).estado,'lista')
+ assert.deepEqual(calls,[['https://api.whop.com/api/v1/payments/pay_A','GET']])
+ for(const value of [{...pay,id:'pay_Other'},{...pay,account_id:'biz_Other'},{...pay,line_items:[{...line,variant_id:'plan_Other'}]},{...pay,status:'pending'}]){
+  raw=value;assert.equal((await server.leerPedidoWhopPorId('pay_A',env,transport)).estado,'no_comprobado')
+ }
+ raw={...pay,substatus:'refunded'};const refund=await server.leerPedidoWhopPorId('pay_A',env,transport);assert.equal(refund.estado,'lista');assert.equal(refund.pedido.paymentStatus,'reembolsado')
+ assert.equal((await server.leerPedidoWhopPorId('pay_A', {...env,SOCIAS_WHOP_PRODUCTOS_FISICOS:undefined},transport)).estado,'sin_configurar')
+ assert.equal((await server.leerPedidoWhopPorId('pay_A/../x',env,transport)).estado,'no_comprobado')
+ assert.ok(calls.every(([,method])=>method==='GET'))
+})
 test('admin-only route with strict origin, empty body, no unauthenticated API reads',async()=>{
  let status=403,calls=0
- const route=load('src/app/api/admin/pedidos/whop/route.ts',{'@/lib/whop-connection-server':{autorizarChequeoWhop:async()=>({status}),whopJson:(x,s=200)=>Response.json(x,{status:s})},'@/lib/whop-orders-server':{leerPedidosWhop:async()=>{calls++;return {estado:'lista',pedidos:[]}}},'@/lib/metrics':{origenMetricasPermitido:(o,u)=>o===new URL(u).origin},'@/lib/class-cover-server':{leerImagenAcotada:async r=>new Uint8Array(await r.arrayBuffer())}})
+ const route=load('src/app/api/admin/pedidos/whop/route.ts',{'@/lib/whop-connection-server':{autorizarChequeoWhop:async()=>({status}),whopJson:(x,s=200)=>Response.json(x,{status:s})},'@/lib/whop-orders-server':{leerPedidosWhop:async()=>{calls++;return {estado:'lista',pedidos:[]}}},'@/lib/whop-pedidos-seguimiento-server':{agregarSeguimientoPedidosAdmin:async pedidos=>({estado:'deshabilitado',pedidos})},'@/lib/metrics':{origenMetricasPermitido:(o,u)=>o===new URL(u).origin},'@/lib/class-cover-server':{leerImagenAcotada:async r=>new Uint8Array(await r.arrayBuffer())}})
  const req=(o='https://fixture.invalid',body)=>new Request('https://fixture.invalid/api/admin/pedidos/whop',{method:'POST',headers:{origin:o},...(body?{body}: {})})
  assert.equal((await route.POST(req())).status,403);status=200
  assert.equal((await route.POST(req('https://other.invalid'))).status,403);assert.equal((await route.POST(req('https://fixture.invalid','body'))).status,403);assert.equal(calls,0)

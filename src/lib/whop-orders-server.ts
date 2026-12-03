@@ -49,3 +49,20 @@ export async function leerPedidosWhop(env:Env=process.env,transporte:typeof fetc
   return result('incompleto')
  }catch{return result('error')}
 }
+
+/** Exact fixed-account GET; it is the only provider check used to record a
+ * manual status, and never changes or creates a provider operation. */
+export async function leerPedidoWhopPorId(paymentId:string,env:Env=process.env,transporte:typeof fetch=fetch):Promise<{estado:'lista';pedido:OrderDto}|{estado:'deshabilitado'|'sin_configurar'|'sin_permiso'|'no_comprobado'|'error'}>{
+ if(!pedidosWhopHabilitados(env))return {estado:'deshabilitado'}
+ if(!/^pay_[A-Za-z0-9]{1,80}$/.test(paymentId))return {estado:'no_comprobado'}
+ const mapa=leerMapaFisico(env.SOCIAS_WHOP_PRODUCTOS_FISICOS)
+ if(!mapa)return {estado:'sin_configurar'}
+ try{
+  const identidad=await comprobarConexionWhop(env,transporte)
+  if(identidad.estado!=='verificado'||identidad.cuenta?.id!==WHOP_EXPECTED_BUSINESS||!env.WHOP_API_KEY)return {estado:'sin_permiso'}
+  const r=await transporte('https://api.whop.com/api/v1/payments/'+paymentId,{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+env.WHOP_API_KEY,'Api-Version-Date':'2026-11-30',Accept:'application/json'}})
+  if(!r.ok){void r.body?.cancel().catch(()=>{});return {estado:r.status===401||r.status===403?'sin_permiso':r.status===404?'no_comprobado':'error'}}
+  const p=proyectarPedidoWhop(await leerAcotado(r),mapa)
+  return p?.paymentId===paymentId?{estado:'lista',pedido:p}:{estado:'no_comprobado'}
+ }catch{return {estado:'error'}}
+}

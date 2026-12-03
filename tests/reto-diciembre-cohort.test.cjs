@@ -118,7 +118,7 @@ test('entry pages route normal users back to survey, review or approved classroo
   '@/lib/catalogo-personal-server':{leerMiMuestra:async()=>({elegible:false,muestra:null})},
   '@/lib/catalogo-personal':{aliasCatalogoPersonal:()=>false},
   '@/lib/community-server':{autorizarComunidad:async()=>({error:{status:403}})},
-  '@/components/reto/RetoVentasCliente':{default:()=>null},
+  '@/components/pedidos/MisPedidos':{default:'Pedidos'}, '@/components/reto/RetoVentasCliente':{default:()=>null},
   '@/components/reto/RetoRanking':{default:()=>null},'@/components/reto/RetoPremios':{default:()=>null},
   './RetoVideo':{default:()=>null},
   '@/lib/agenda-access-server':{leerAgendaParaPerfil:async()=>({habilitada:false,hitos:[]})},

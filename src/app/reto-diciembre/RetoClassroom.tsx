@@ -14,7 +14,7 @@ export type NegocioReto={facturacionUSD:number|null;comisionUSD:number|null;punt
 export type FotoComunidadReto={src:string;alt:string}
 export type RetoClassroomProps={
  clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode
- onboarding?:OnboardingReto;bienvenida?:ClaseRetoPublica|null;videoBienvenida?:ReactNode;negocio?:NegocioReto;ranking?:ReactNode;ventas?:ReactNode;premios?:ReactNode
+ onboarding?:OnboardingReto;bienvenida?:ClaseRetoPublica|null;videoBienvenida?:ReactNode;negocio?:NegocioReto;ranking?:ReactNode;ventas?:ReactNode;premios?:ReactNode;pedidos?:ReactNode
  comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean;secuencia?:boolean
 }
 
@@ -42,7 +42,7 @@ const fotosReales:FotoComunidadReto[]=[
  {src:'/reto-diciembre/flor-viaje-india.webp',alt:'Flor visitando el Taj Mahal durante un viaje'},
 ]
 
-export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false}:RetoClassroomProps){
+export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false}:RetoClassroomProps){
  const conectada=onboarding.estado==='activa',puntos=conectada?numero(negocio?.puntos):null
  const portada=activos?.portadaSrc,flor=activos?.florSrc??'/reto-diciembre/flor-bienvenida.webp'
  const fotos=(comunidad?.fotos??fotosReales).slice(0,7)
@@ -107,6 +107,7 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
     <div className={styles.goals}>{[{puntos:300,premio:'Kit de cocina',pesos:'510.000'},{puntos:1000,premio:'Zapatillas GirlBlack',pesos:'1.700.000'},{puntos:1500,premio:'$50.000 ARS',pesos:'2.550.000'}].map((meta,index)=>{const alcanzada=puntos!==null&&puntos>=meta.puntos;return <article key={meta.puntos} className={`${styles.goal} ${alcanzada?styles.goalReached:''}`}>
      <div className={styles.goalTop}><span>Meta {String(index+1).padStart(2,'0')}</span><IconoReto tipo={alcanzada?'check':'estrella'}/></div><p className={styles.goalNumber}>{puntosTexto(meta.puntos)} <span>puntos</span></p><h4>{meta.premio}</h4><p className={styles.goalEquivalent}>ARS {meta.pesos} de facturación</p>{puntos===null?<div aria-label="Avance todavía no disponible" className={styles.progressUnavailable}/>:<progress aria-label={'Avance hacia '+meta.puntos+' puntos'} max={meta.puntos} value={Math.min(puntos,meta.puntos)}/>}<p className={styles.goalProgress}>{alcanzada?'¡Meta alcanzada!':puntos===null?'Tu avance se actualizará con tus ventas.':puntosTexto(puntos)+' de '+puntosTexto(meta.puntos)+' puntos'}</p>
     </article>})}</div>
+    {pedidos}
     {ventas}
    </section>
 
