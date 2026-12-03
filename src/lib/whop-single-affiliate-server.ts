@@ -2,7 +2,7 @@ import 'server-only'
 import {createClient} from './supabase/server'
 import {createAdminClient} from './supabase/admin'
 import {autorizarAdmin} from './admin-auth'
-import {idReto} from './reto-catalogo'
+import {idReto,versionReto} from './reto-catalogo'
 import {esCuentaPrueba} from './test-accounts'
 import {permitePilotoComercialPrueba} from './catalogo-test-pilot'
 import {leerMiMuestra,leerMuestraPersonalPublica,muestraPersonalHabilitada} from './catalogo-personal-server'
@@ -119,6 +119,53 @@ export async function revalidarMiConexionWhopReto(){
   if(current.state==='revisada')return await activarInscripcionVerificada(a,current)
   if(current.state!=='pendiente')return result(409,undefined,'stale')
   return await autoVerificarCodigoReto(a,current)
+ }catch{return result(503,undefined,'whop_verification_unavailable')}
+}
+// Renewed showcase consent requires a separate explicit owner action. Never
+// perform this from OAuth callback, ordinary GET/check or admin approval.
+function reconsentInput(raw:unknown):{expected:number;showcaseRevision:number}|null{
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null
+ const x=raw as Record<string,unknown>
+ return Object.keys(x).sort().join(',')==='confirmed,expected,showcaseRevision'&&x.confirmed===true&&versionReto(x.expected)&&versionReto(x.showcaseRevision)&&x.expected<999999999?{expected:x.expected,showcaseRevision:x.showcaseRevision}:null
+}
+async function ownLiveSession(id:string):Promise<string|null>{
+ const c=await createClient(),a=await c.auth.getUser(),u=a.data.user
+ if(a.error||u?.id!==id||u.is_anonymous||!u.email||!u.email_confirmed_at)return null
+ const v=await c.auth.getClaims(),claims=v.data?.claims
+ return !v.error&&claims?.sub===id&&idReto(claims.session_id)?claims.session_id:null
+}
+/** A fresh read proves the exact historical general affiliate (same provider
+ * identity/code/affiliate/reference). Only the two local revision columns
+ * change, with an append-only owner-consent audit and exact live session CAS.
+ * Product-only legacy bindings are deliberately left untouched. */
+export async function revalidarConsentimientoMiWhopReto(raw:unknown){
+ const input=reconsentInput(raw);if(!input)return result(400,undefined,'invalid_request')
+ if(!schema())return result(403)
+ try{
+  const a=await own();if(!a)return result(401)
+  if(!a.eligible||!a.muestra?.publica||a.muestra.revision!==input.showcaseRevision||!aliasCatalogoPersonal(a.muestra.alias)||!singleCodeOwnerEnabled(a.id)||!await soyMiembroRetoDiciembreAprobado(a.id))return result(409,undefined,'showcase_stale')
+  const session=await ownLiveSession(a.id);if(!session)return result(401)
+  const clientId=process.env.WHOP_OAUTH_CLIENT_ID
+  if(process.env.SOCIAS_WHOP_OAUTH_ENABLED!=='true'||!/^app_[A-Za-z0-9]{1,80}$/.test(clientId??''))return result(403,undefined,'whop_identity_required')
+  const db=createAdminClient(),current=await record(db,a.id)
+  if(!current||current.state!=='revisada'||current.revision!==input.expected||current.showcaseRevision>=input.showcaseRevision||!current.reference||!current.binding)return result(409,undefined,'stale')
+  if(current.binding.proofKind!==undefined)return result(409,current,'product_binding_requires_review')
+  const identity=await leerMiIdentidadWhopVerificada()
+  if(identity?.ownerId!==a.id||identity.userId!==current.binding.userId)return result(409,current,'whop_identity_required')
+  const source=await fuenteReferencia(db,a.id,current.reference.reference,current.reference.code)
+  if(!source)return result(409,current,'reference_stale')
+  const proof=await verificarVinculacionWhop(current.binding)
+  if(!proof||JSON.stringify(proof)!==JSON.stringify(current.binding))return result(409,current,'whop_affiliation_unverified')
+  const [again,actor,member,identityAfter,sourceAfter,sessionAfter]=await Promise.all([record(db,a.id),own(),soyMiembroRetoDiciembreAprobado(a.id),leerMiIdentidadWhopVerificada(),fuenteReferencia(db,a.id,current.reference.reference,current.reference.code),ownLiveSession(a.id)])
+  if(JSON.stringify(again)!==JSON.stringify(current)||actor?.id!==a.id||!actor.eligible||!actor.muestra?.publica||actor.muestra.alias!==a.muestra.alias||actor.muestra.revision!==input.showcaseRevision||!member||sessionAfter!==session||!sourceAfter||sourceAfter.productId!==source.productId||!singleCodeOwnerEnabled(a.id))return result(409,undefined,'stale')
+  if(identityAfter?.ownerId!==a.id||identityAfter.userId!==identity.userId||process.env.WHOP_OAUTH_CLIENT_ID!==clientId||process.env.SOCIAS_WHOP_OAUTH_ENABLED!=='true')return result(409,current,'whop_identity_required')
+  const r=await db.rpc('revalidar_reto_whop_showcase_propio',{p_actor:a.id,p_session:session,p_expected:input.expected,p_old_showcase:current.showcaseRevision,p_new_showcase:input.showcaseRevision,p_alias:a.muestra.alias,p_client_id:clientId,p_user:proof.userId,p_code:proof.code,p_affiliate:proof.affiliateId,p_reference:current.reference.reference,p_confirmed:true})
+  if(r.error||!r.data||typeof r.data!=='object'||Array.isArray(r.data))return result(503,undefined,'whop_verification_unavailable')
+  if(r.data.status!=='ok')return result(r.data.status==='denied'?403:r.data.status==='invalid'?400:409,undefined,r.data.status==='blocked'?'whop_affiliation_unverified':'stale')
+  if(Object.keys(r.data).sort().join(',')!=='revision,showcase_revision,status'||r.data.revision!==current.revision+1||r.data.showcase_revision!==input.showcaseRevision)return result(503,undefined,'readback')
+  const [saved,ownerAfter,finalSession,finalIdentity,stillMember]=await Promise.all([record(db,a.id),own(),ownLiveSession(a.id),leerMiIdentidadWhopVerificada(),soyMiembroRetoDiciembreAprobado(a.id)])
+  const exact={...current,revision:current.revision+1,showcaseRevision:input.showcaseRevision}
+  return JSON.stringify(saved)===JSON.stringify(exact)&&ownerAfter?.id===a.id&&ownerAfter.eligible&&ownerAfter.muestra?.publica&&ownerAfter.muestra.revision===input.showcaseRevision&&ownerAfter.muestra.alias===a.muestra.alias&&finalSession===session&&finalIdentity?.ownerId===a.id&&finalIdentity.userId===identity.userId&&stillMember?result(200,saved,'connection_verified'):result(409,undefined,'stale')
  }catch{return result(503,undefined,'whop_verification_unavailable')}
 }
 export async function leerMiCodigoWhop(){if(!schema())return {status:200,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};try{const a=await own();if(!a)return {status:401,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false};const db=createAdminClient(),r=await record(db,a.id),enabled=singleCodeOwnerEnabled(a.id);return {status:200,enabled,eligible:a.eligible,record:r,products:[],pilotAvailable:!!(enabled&&a.eligible&&a.muestra&&(manualNativePilot(r,a.id,a.muestra.revision)||r?.state==='revisada'&&r.binding&&r.showcaseRevision===a.muestra.revision&&internalPilotForOwner(a.id,r.binding.code)))}}catch{return {status:503,enabled:false,eligible:false,record:null,products:[],pilotAvailable:false}}}

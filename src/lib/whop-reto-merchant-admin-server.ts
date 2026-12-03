@@ -216,3 +216,41 @@ export async function solicitarAfiliacionWhopReto(raw:unknown):Promise<OwnerOutc
   return {status:409,estado:'unavailable'}
  }catch{return {status:503,estado:'unavailable'}}
 }
+
+/** A separate read-only check never invokes the merchant approval function,
+ * claims an attempt, reserves dispatch, changes local access or writes Whop. */
+export async function comprobarPendienteWhopRetoAdmin(request:Request,raw:unknown){
+ const input=adminInput(raw)
+ if(!input||input.retry||!object(raw)||Object.keys(raw).sort().join(',')!=='confirmed,expected,ownerId')return {status:400,estado:'blocked' as const,diagnostico:'invalid_request'}
+ try{
+  const a=await adminSession(request);if(!a)return {status:403,estado:'blocked' as const,diagnostico:'denied'}
+  if(!enabled(input.ownerId)||!(await import('./whop-single-affiliate-server')).singleCodeOwnerEnabled(input.ownerId))return {status:403,estado:'blocked' as const,diagnostico:'disabled'}
+  const db=createAdminClient(),client=process.env.WHOP_OAUTH_CLIENT_ID!,args={p_actor:a.actor,p_session:a.session,p_owner:input.ownerId,p_expected:input.expected,p_client_id:client}
+  const first=await db.rpc('leer_whop_reto_pendiente_verificacion',args),ctx=first.data
+  if(first.error||!object(ctx))return {status:503,estado:'unavailable' as const,diagnostico:'context_unavailable'}
+  if(ctx.status==='stale')return {status:409,estado:'stale' as const,diagnostico:'stale'}
+  if(ctx.status==='denied')return {status:403,estado:'blocked' as const,diagnostico:'denied'}
+  if(ctx.status!=='ready'||ctx.revision!==input.expected||!userId(ctx.user_id)||!code(ctx.code)||typeof ctx.reference!=='string'||!versionReto(ctx.showcase_revision)||Object.keys(ctx).sort().join(',')!=='code,reference,revision,showcase_revision,status,user_id')return {status:409,estado:'blocked' as const,diagnostico:'request_not_current'}
+  const source=await readSource(db,ctx.reference,ctx.code)
+  if(!source)return {status:409,estado:'blocked' as const,diagnostico:'reference_stale'}
+  const {diagnosticarVinculacionWhop,diagnosticarAlcanceCatalogoWhop}=await import('./whop-single-affiliate-provider')
+  const deadline=AbortSignal.timeout(35_000),transport:typeof fetch=(url,init)=>fetch(url,{...init,signal:init?.signal?AbortSignal.any([deadline,init.signal]):deadline})
+  const username=await leerCodigoWhopVerificado(ctx.user_id,process.env,transport)
+  if(username!==ctx.code)return {status:username===null?503:409,estado:username===null?'unavailable' as const:'blocked' as const,diagnostico:username===null?'provider_identity_unavailable':'provider_identity_mismatch'}
+  const proof=await diagnosticarVinculacionWhop(ctx.code,source.sourceProductId,process.env,transport)
+  let response:{status:number;estado:'pending'|'provider_verified'|'stale'|'blocked'|'unavailable';diagnostico:string}
+  if(!proof.ok){
+   response=proof.reason==='no_exact_match'?{status:200,estado:'pending',diagnostico:'provider_no_exact_match'}:
+    proof.reason==='invalid_binding'?{status:409,estado:'blocked',diagnostico:'provider_invalid_binding'}:
+    {status:503,estado:'unavailable',diagnostico:proof.reason==='incomplete'?'provider_incomplete':proof.reason==='http'?'provider_http':proof.reason==='transport'?'provider_transport':proof.reason==='invalid_response'?'provider_schema':'provider_unavailable'}
+  }else if(proof.binding.sellerId!==WHOP_EXPECTED_BUSINESS||proof.binding.userId!==ctx.user_id||proof.binding.code!==ctx.code||proof.binding.proofKind==='product_affiliate'&&source.sourceProductId!==undefined&&proof.binding.proofProductId!==source.sourceProductId){
+   response={status:409,estado:'blocked',diagnostico:'provider_identity_mismatch'}
+  }else if(proof.binding.proofKind==='product_affiliate'&&!(esCuentaPrueba(input.ownerId)&&permitePilotoComercialPrueba(input.ownerId))){
+   const scope=await diagnosticarAlcanceCatalogoWhop(proof.binding,process.env,transport)
+   response=scope.ok?{status:200,estado:'provider_verified',diagnostico:'owner_reverify_required'}:scope.reason==='application_required'?{status:200,estado:'pending',diagnostico:'catalog_approval_required'}:{status:503,estado:'unavailable',diagnostico:'provider_scope_unavailable'}
+  }else response={status:200,estado:'provider_verified',diagnostico:'owner_reverify_required'}
+  const [again,b,sourceAgain]=await Promise.all([db.rpc('leer_whop_reto_pendiente_verificacion',args),adminSession(),readSource(db,ctx.reference,ctx.code)])
+  if(again.error||JSON.stringify(again.data)!==JSON.stringify(ctx)||b?.actor!==a.actor||b.session!==a.session||!sourceAgain||sourceAgain.source!==source.source||sourceAgain.sourceProductId!==source.sourceProductId||!enabled(input.ownerId)||process.env.WHOP_OAUTH_CLIENT_ID!==client)return {status:409,estado:'stale' as const,diagnostico:'stale'}
+  return response
+ }catch{return {status:503,estado:'unavailable' as const,diagnostico:'provider_unavailable'}}
+}

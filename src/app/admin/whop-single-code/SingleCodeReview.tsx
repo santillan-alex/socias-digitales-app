@@ -50,15 +50,29 @@ function merchantMessage(state:unknown):string{switch(state){
  case 'claimed':case 'attempt_exists':return 'Ya hay una operación registrada para esta afiliación. Revisá el panel de Whop antes de continuar.'
  default:return 'No pudimos confirmar el estado del alta. Actualizá y revisá el panel de Whop.'
 }}
+type EstadoComprobacionPendiente='pending'|'provider_verified'|'stale'|'blocked'|'unavailable'
+const puedeComprobarPendiente=(row:Row)=>row.state==='pendiente'&&!!row.alias&&!!row.reference&&row.merchantApproval!==undefined&&['ready','read_retry_ready','claimed','attempt_exists','created','already_active','read_unavailable','write_unconfirmed','unavailable'].includes(row.merchantApproval)
+function comprobacionPendienteUI(raw:unknown):EstadoComprobacionPendiente{
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return 'unavailable'
+ const estado=(raw as Record<string,unknown>).estado
+ return estado==='pending'||estado==='provider_verified'||estado==='stale'||estado==='blocked'||estado==='unavailable'?estado:'unavailable'
+}
+function mensajeComprobacionPendiente(state:EstadoComprobacionPendiente):string{switch(state){
+ case 'provider_verified':return 'Whop confirmó una afiliación activa para esta cuenta. La alumna puede tocar «Comprobar vinculación» para terminar. No se creó otra afiliación.'
+ case 'pending':return 'Whop todavía no confirma una afiliación activa. La solicitud existente se conserva; la alumna no debe enviar otra.'
+ case 'stale':return 'La solicitud cambió. Actualizá la lista antes de continuar.'
+ case 'blocked':return 'No pudimos comprobar la autorización de esta solicitud. No se modificó la vinculación.'
+ default:return 'No pudimos consultar el estado en Whop. La solicitud se conserva; probá nuevamente más tarde.'
+}}
 function merchantOutcome(raw:unknown):MerchantApproval{
  switch(raw){case 'created':case 'already_active':case 'blocked':case 'identity_unconfirmed':case 'read_unavailable':case 'write_denied':case 'write_unconfirmed':case 'attempt_exists':case 'disabled':case 'proof_pending':return raw;default:return 'unavailable'}
 }
 export default function SingleCodeReview({initial,limited=false}:{initial:Row[];limited?:boolean}){
- const [rows,setRows]=useState(initial),[confirm,setConfirm]=useState<Record<string,boolean>>({}),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[blocked,setBlocked]=useState(false),lock=useRef(false),merchantAttempts=useRef(new Set<string>())
+ const [rows,setRows]=useState(initial),[checks,setChecks]=useState<Record<string,EstadoComprobacionPendiente>>({}),[confirm,setConfirm]=useState<Record<string,boolean>>({}),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[blocked,setBlocked]=useState(false),lock=useRef(false),merchantAttempts=useRef(new Set<string>())
  async function review(row:Row,decision:'revisada'|'rechazada'){if(lock.current||blocked||row.state!=='pendiente'||isMerchant(row)||decision==='revisada'&&(!row.alias||!confirm[row.ownerId]))return;lock.current=true;setBusy(true)
  try{const res=await fetch('/api/admin/whop-single-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:row.ownerId,expected:row.revision,decision,confirmed:true}),cache:'no-store',signal:AbortSignal.timeout(60000)}),d=await res.json();if(!res.ok){setBlocked(true);setMsg(diagnosticMessage(d?.diagnostic));return}if(d.record?.ownerId!==row.ownerId||d.record.revision!==row.revision+1||d.record.state!==decision)throw Error();setRows(old=>old.filter(x=>x.ownerId!==row.ownerId));setMsg(decision==='revisada'?'Conexión aprobada. El catálogo usará su código en los productos autorizados.':'Conexión rechazada. La alumna podrá enviar otro enlace.')}catch{setBlocked(true);setMsg('No pudimos comprobar la revisión. Actualizá antes de reintentar.')}finally{lock.current=false;setBusy(false)}}
  async function approveMerchant(row:Row){
-  if(lock.current||blocked||merchantAttempts.current.has(row.ownerId)||!canApproveMerchant(row)||!row.alias||!confirm[row.ownerId])return
+  if(lock.current||blocked||checks[row.ownerId]==='provider_verified'||checks[row.ownerId]==='stale'||merchantAttempts.current.has(row.ownerId)||!canApproveMerchant(row)||!row.alias||!confirm[row.ownerId])return
   merchantAttempts.current.add(row.ownerId);lock.current=true;setBusy(true);setMsg('')
   try{
    const res=await fetch('/api/admin/whop-reto-merchant-approval',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:row.ownerId,expected:row.revision,confirmed:true,...(isReadRetry(row)?{retry:true}:{})}),cache:'no-store',signal:AbortSignal.timeout(60000)}),d=await res.json()
@@ -67,6 +81,16 @@ export default function SingleCodeReview({initial,limited=false}:{initial:Row[];
    setRows(old=>old.map(x=>x.ownerId===row.ownerId?{...x,merchantApproval:status}:x))
    setConfirm(old=>({...old,[row.ownerId]:false}));setMsg(merchantMessage(status));if(!success)setBlocked(true)
   }catch{setBlocked(true);setRows(old=>old.map(x=>x.ownerId===row.ownerId?{...x,merchantApproval:'unavailable'}:x));setMsg(merchantMessage('unavailable'))}
+  finally{lock.current=false;setBusy(false)}
+ }
+ async function comprobarPendiente(row:Row){
+  if(lock.current||blocked||!puedeComprobarPendiente(row)||checks[row.ownerId]==='stale')return
+  lock.current=true;setBusy(true)
+  try{
+   const r=await fetch('/api/admin/whop-single-code/comprobar-pendiente',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ownerId:row.ownerId,expected:row.revision,confirmed:true}),credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(60000)}),d=await r.json(),estado=comprobacionPendienteUI(d)
+   setChecks(prev=>({...prev,[row.ownerId]:estado==='provider_verified'&&!r.ok?'unavailable':estado}))
+   if(estado==='provider_verified'&&r.ok)setConfirm(prev=>({...prev,[row.ownerId]:false}))
+  }catch{setChecks(prev=>({...prev,[row.ownerId]:'unavailable'}))}
   finally{lock.current=false;setBusy(false)}
  }
  const pendientes=rows.filter(row=>!merchantConfirmed(row)&&(row.state==='pendiente'||isUpgrade(row))).length
@@ -88,7 +112,8 @@ export default function SingleCodeReview({initial,limited=false}:{initial:Row[];
    {row.reference&&row.reference.reference!==row.reference.code&&<details className="mt-2"><summary className="min-h-11 cursor-pointer py-2 text-xs font-medium text-[#655B56]">Ver enlace aportado</summary><p className="break-all text-xs leading-5 text-[#655B56]">{row.reference.reference}</p></details>}
    {isMerchant(row)?<>
     <p className="mt-3 rounded-xl border border-[#E7DDD5] bg-[#FAF7F3] p-3 text-sm leading-6 text-[#294A38]">{isUpgrade(row)&&row.merchantApproval==='ready'?'La alumna está afiliada a un producto. Confirmá el acceso al catálogo completo sin cambiar las comisiones.':merchantMessage(row.merchantApproval)}</p>
-    {canApproveMerchant(row)&&<>
+    {puedeComprobarPendiente(row)&&<div className="mt-3 rounded-xl border border-[#D7E4D9] bg-[#EAF0E9] p-3 text-sm leading-6 text-[#294A38]"><p className="text-xs">Comprobá la solicitud existente en Whop. Esta consulta no crea afiliaciones ni cambia comisiones.</p><button type="button" disabled={busy||blocked||checks[row.ownerId]==='stale'} onClick={()=>void comprobarPendiente(row)} className="mt-2 inline-flex min-h-11 rounded-full border border-[#294A38] bg-white px-4 py-2 text-sm font-semibold text-[#294A38] disabled:opacity-50">{busy?'Comprobando…':'Comprobar vinculación'}</button>{checks[row.ownerId]&&<p role="status" className="mt-2 text-xs leading-5">{mensajeComprobacionPendiente(checks[row.ownerId])}</p>}{checks[row.ownerId]==='stale'&&<button type="button" onClick={()=>window.location.reload()} className="min-h-11 px-2 text-xs font-semibold underline">Actualizar lista</button>}</div>}
+    {canApproveMerchant(row)&&checks[row.ownerId]!=='provider_verified'&&checks[row.ownerId]!=='stale'&&<>
      <label className="mt-3 flex min-h-11 items-start gap-3 py-2 text-sm leading-6"><input type="checkbox" className="mt-1" checked={confirm[row.ownerId]===true} disabled={busy||blocked} onChange={e=>setConfirm(old=>({...old,[row.ownerId]:e.target.checked}))}/>{isProofPending(row)?'Confirmo comprobar el alta existente. No se creará otra afiliación ni se cambiarán sus comisiones.':isReadRetry(row)?'Revisé su identidad y autorizo repetir la comprobación y el alta solo si sigue sin afiliación en Whop. No se cambian las comisiones.':isUpgrade(row)?'Autorizo su acceso al catálogo completo de MujerBlack, sin cambiar las comisiones.':'Revisé su identidad y autorizo su afiliación a MujerBlack, sin cambiar las comisiones.'}</label>
      <button type="button" disabled={busy||blocked||!row.alias||!canApproveMerchant(row)||!confirm[row.ownerId]} onClick={()=>void approveMerchant(row)} className="mt-3 min-h-11 rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">{busy?'Comprobando…':isProofPending(row)?'Comprobar afiliación':isReadRetry(row)?'Reintentar comprobación y aceptar':isUpgrade(row)?'Habilitar catálogo completo':'Aceptar solicitud'}</button>
     </>}

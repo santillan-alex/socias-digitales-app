@@ -26,6 +26,7 @@ const parser=value=>{
 const ownerDeps={'@/lib/whop-single-affiliate':{parseSingleReferenceInput:parser}}
 const cardDeps={'@/lib/whop-public-catalog':{formatearARS:value=>value,enlaceProductoWhop:()=>true,fotoCatalogoPublica:()=>null,WHOP_MIRROR_CATEGORY_LABELS:{}}}
 const record={ownerId:'owner-fixture',state:'pendiente',revision:3,reference:{reference:native,code:'fixture-A1'}}
+const bound={sellerId:'biz_Fixture',affiliateId:'aff_Fixture',userId:'user_Fixture',code:'fixture-A1'}
 const owner=(props={},env={})=>harness(ownerFile,{initial:null,enabled:true,eligible:true,...props},ownerDeps,env)
 
 test('checkout navigation accepts only exact official native or legacy checkout URLs',()=>{
@@ -87,7 +88,7 @@ test('Reto verification accepts only the confirmed automatic transition for the 
 test('Reto pending owner connects Whop and checks only their own current pending revision',async()=>{
  for(const revision of [4,9]){
   let calls=0
-  const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async(url,options)=>{calls++;assert.equal(url,'/api/whop-single-code/reverify');assert.equal(options.method,'POST');assert.equal(options.body,undefined);return{ok:true,json:async()=>({record:{...record,state:'revisada',revision},diagnostic:'connection_verified'})}}})
+  const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async(url,options)=>{calls++;assert.equal(url,'/api/whop-single-code/reverify');assert.equal(options.method,'POST');assert.equal(options.body,undefined);return{ok:true,json:async()=>({record:{...record,state:'revisada',revision,binding:bound},diagnostic:'connection_verified'})}}})
   const check=control(ui.render(),'Comprobar vinculación');check.props.onClick();check.props.onClick();await settle();assert.equal(calls,1)
   if(revision===4){assert.match(text(ui.render()),/Vinculación verificada/);assert.doesNotMatch(text(ui.render()),/Flor está revisando/)}
   else{assert.match(text(ui.render()),/No pudimos comprobar la vinculación/);assert.doesNotMatch(text(ui.render()),/Vinculación verificada/)}
@@ -127,7 +128,7 @@ test('recognized non-success response explains an activation failure but blocks 
  assert.ok(control(tree,'Actualizar estado'));assert.doesNotMatch(text(tree),/Comprobar vinculación/);assert.equal(calls,1)
 })
 test('a reviewed row without confirmed Reto activation never displays automatic success',async()=>{
- const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:4},diagnostic:'reto_activation_unconfirmed'})})})
+ const ui=owner({initial:record,automatic:true,whopConnected:true},{fetch:async()=>({ok:true,json:async()=>({record:{...record,state:'revisada',revision:4,binding:bound},diagnostic:'reto_activation_unconfirmed'})})})
  control(ui.render(),'Comprobar vinculación').props.onClick();await settle()
  assert.doesNotMatch(text(ui.render()),/Vinculación verificada|catálogo ya está listo/)
  assert.match(text(ui.render()),/todavía no se pudo confirmar/)
@@ -224,7 +225,7 @@ test('merchant intake stays gated to own connected Reto, available and unrequest
   assert.doesNotMatch(text(owner({...allOn,...delta}).render()),/Enviar solicitud a Flor/)
  }
  const pending=owner({...allOn,initial:record}).render()
- assert.ok(control(pending,'Enviar solicitud a Flor'));assert.doesNotMatch(text(pending),/Comprobar vinculación/)
+ assert.ok(control(pending,'Comprobar vinculación'));assert.doesNotMatch(text(pending),/Enviar solicitud a Flor/)
  const requested=owner({...allOn,initial:{...record,reference:{reference:'fixture-A1',code:'fixture-A1'}},merchantRequested:true}).render()
  assert.match(text(requested),/solicitud de afiliación está registrada/);assert.ok(control(requested,'Comprobar vinculación'));assert.doesNotMatch(text(requested),/Enviar solicitud a Flor|Ver mi catálogo/)
 })
@@ -374,7 +375,7 @@ test('automatic Reto presents one primary action for every step and keeps option
  const cases=[
   [{whopConnected:false},'Conectar Whop'],
   [{whopConnected:true},'Enviar solicitud a Flor'],
-  [{whopConnected:true,initial:record},'Enviar solicitud a Flor'],
+  [{whopConnected:true,initial:record},'Comprobar vinculación'],
   [{whopConnected:true,initial:record,merchantRequested:true},'Comprobar vinculación'],
   [{whopConnected:true,initial:{...record,state:'revisada'},initialVerified:true},'Copiar enlace'],
   [{whopConnected:true,merchantAvailable:false},'Actualizar estado'],
@@ -406,13 +407,69 @@ test('durably registered merchant request survives transient affiliate verificat
  const result=ui.render();assert.deepEqual(primaryLabels(result),['Comprobar vinculación'])
  assert.match(text(result),/solicitud de afiliación está registrada/);assert.doesNotMatch(text(result),/Enviar solicitud a Flor|Ver mi catálogo|Vinculación verificada/);assert.deepEqual(calls,['/api/whop-reto-merchant-approval/request'])
 })
-test('a new visibility authorization never labels an older connection as a ready catalog',()=>{
- const tree=owner({automatic:true,whopConnected:true,merchantAvailable:true,initial:{...record,state:'revisada',showcaseRevision:2},showcaseRevision:3,initialVerified:true,catalogoUrl:'/catalogo/maria'}).render()
- assert.deepEqual(primaryLabels(tree),['Retirar conexión anterior'])
- assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|Copiar enlace|Comprobar vinculación|Enviar solicitud a Flor/)
+test('a new visibility authorization never labels an older connection ready; offers explicit safe revalidation without withdrawal',()=>{
+ const props={automatic:true,whopConnected:true,merchantAvailable:true,initial:{...record,state:'revisada',showcaseRevision:2,binding:bound},showcaseRevision:3,initialVerified:true,catalogoUrl:'/catalogo/maria'}
+ const tree=owner(props).render()
+ assert.deepEqual(primaryLabels(tree),['Revalidar mi catálogo'])
+ assert.match(text(tree),/Al revalidar, autorizás a Socias/)
+ assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|Copiar enlace|Comprobar vinculación|Enviar solicitud a Flor|Retirar conexión anterior/)
+ for(const initial of [{...props.initial,binding:null},{...props.initial,binding:{...bound,proofKind:'product_affiliate',proofProductId:'prod_Fixture'}},{...props.initial,state:'pendiente',binding:null}]){
+  const unsupported=owner({...props,initial}).render();assert.deepEqual(primaryLabels(unsupported),['Actualizar estado']);assert.doesNotMatch(text(unsupported),/Revalidar mi catálogo|Retirar conexión anterior/)
+ }
+ const reconnect=owner({...props,whopConnected:false,whopAvailable:true}).render()
+ assert.match(text(reconnect),/misma cuenta personal de Whop/);assert.doesNotMatch(text(reconnect),/o creá una|Retirar conexión anterior/)
 })
 
 test('exact denied checkout permission is described without exposing provider data or navigating',async()=>{
  const assigned=[];const ui=buy({fetch:async()=>({ok:false,status:422,json:async()=>({diagnostic:'permission_application_required',error:'PRIVATE-SYNTHETIC-PROVIDER-BODY'})}),window:{location:{assign:url=>assigned.push(url)}}})
  control(ui.render(),'Comprar').props.onClick();await settle();const tree=ui.render();assert.deepEqual(assigned,[]);assert.match(text(tree),/Este producto todavía no está habilitado para comprar desde este catálogo/);assert.doesNotMatch(text(tree),/permission_application_required|PRIVATE-SYNTHETIC|No pudimos comprobar el enlace/);assert.equal(control(tree,'Comprar').props.disabled,true)
+})
+
+test('stale reviewed owner revalidates exact consent and the same existing binding, code and public alias with one write',async()=>{
+ const initial={...record,state:'revisada',showcaseRevision:2,binding:bound},next={...initial,revision:4,showcaseRevision:3},requests=[]
+ const props={automatic:true,whopConnected:true,merchantAvailable:true,initial,showcaseRevision:3,catalogoUrl:'/catalogo/maria'}
+ const ui=owner(props,{fetch:async(url,opts)=>{requests.push({url,body:JSON.parse(opts.body),credentials:opts.credentials});return {ok:true,json:async()=>({record:next,diagnostic:'connection_verified'})}}})
+ const b=control(ui.render(),'Revalidar mi catálogo');b.props.onClick();b.props.onClick();await settle();const tree=ui.render()
+ assert.deepEqual(requests,[{url:'/api/whop-single-code/revalidate-consent',body:{expected:3,showcaseRevision:3,confirmed:true},credentials:'same-origin'}])
+ assert.match(text(tree),/catálogo quedó revalidado con tu mismo enlace y código/);assert.equal(control(tree,'Ver mi catálogo').props.href,'/catalogo/maria')
+ assert.doesNotMatch(text(tree),/Revalidar mi catálogo|Enviar solicitud a Flor|Retirar conexión anterior/)
+ for(const invalid of [{...next,ownerId:'other'},{...next,revision:7},{...next,showcaseRevision:2},{...next,reference:{...next.reference,code:'changed'}},{...next,binding:{...bound,affiliateId:'aff_Other'}}]){
+  let calls=0;const f=owner(props,{fetch:async()=>{calls++;return {ok:true,json:async()=>({record:invalid,diagnostic:'connection_verified'})}}})
+  const c=control(f.render(),'Revalidar mi catálogo');c.props.onClick();await settle();const rejected=f.render()
+  assert.match(text(rejected),/Tu conexión anterior se conserva/);assert.deepEqual(primaryLabels(rejected),['Actualizar estado']);assert.doesNotMatch(text(rejected),/Ver mi catálogo|Vinculación verificada/);assert.equal(calls,1)
+ }
+ const failed=owner(props,{fetch:async()=>({ok:false,status:409,json:async()=>({diagnostic:'reference_stale',error:'PRIVATE'})})})
+ control(failed.render(),'Revalidar mi catálogo').props.onClick();await settle();assert.match(text(failed.render()),/consultá al equipo antes de cambiar tu conexión/);assert.doesNotMatch(text(failed.render()),/Retirá la conexión|PRIVATE/)
+})
+test('registered pending request never submits again after no match, uncertain verification or refresh',async()=>{
+ for(const diagnostic of ['whop_no_exact_match','whop_catalog_approval_required','whop_verification_unavailable','private-provider-body']){
+  const calls=[],pending={...record,revision:7,showcaseRevision:3}
+  const ui=owner({automatic:true,whopConnected:true,merchantAvailable:true,merchantRequested:true,initial:pending,showcaseRevision:3},{fetch:async(url,opts)=>{calls.push(url);assert.equal(opts.body,undefined);return {ok:true,json:async()=>({record:pending,diagnostic})}}})
+  const b=control(ui.render(),'Comprobar vinculación');b.props.onClick();b.props.onClick();await settle();const tree=ui.render()
+  assert.deepEqual(primaryLabels(tree),['Comprobar vinculación']);assert.match(text(tree),/No hace falta enviarla otra vez/)
+  assert.doesNotMatch(text(tree),/Enviar solicitud a Flor|Ver mi catálogo|private-provider-body|creá una/)
+  assert.deepEqual(calls,['/api/whop-single-code/reverify'])
+ }
+})
+test('legacy pending with no recorded request checks first and offers first consent only after explicit provider non-match',async()=>{
+ const calls=[],pending={...record,showcaseRevision:3},props={automatic:true,whopConnected:true,merchantAvailable:true,initial:pending,showcaseRevision:3}
+ const ui=owner(props,{fetch:async(url)=>{calls.push(url);return {ok:true,json:async()=>({record:pending,diagnostic:'whop_no_exact_match'})}}})
+ assert.deepEqual(primaryLabels(ui.render()),['Comprobar vinculación'])
+ control(ui.render(),'Comprobar vinculación').props.onClick();await settle();const tree=ui.render()
+ assert.deepEqual(primaryLabels(tree),['Enviar solicitud a Flor']);assert.equal(control(tree,'Enviar solicitud a Flor').props.disabled,true);assert.match(text(tree),/primera solicitud con esta misma cuenta/)
+ assert.deepEqual(calls,['/api/whop-single-code/reverify'])
+ for(const diagnostic of ['whop_verification_unavailable','whop_http_429','whop_incomplete']){
+  const f=owner(props,{fetch:async()=>({ok:true,json:async()=>({record:pending,diagnostic})})})
+  control(f.render(),'Comprobar vinculación').props.onClick();await settle();assert.deepEqual(primaryLabels(f.render()),['Comprobar vinculación'])
+ }
+})
+test('Flor read-only checks exact pending owner/revision, preserves row, never creates affiliate or approves on unknown',async()=>{
+ const row={...record,revision:7,alias:'maria',merchantApproval:'ready'}
+ for(const [estado,pattern] of [['provider_verified',/La alumna puede tocar «Comprobar vinculación»/],['pending',/La solicitud existente se conserva/],['unavailable',/No pudimos consultar el estado/],['stale',/La solicitud cambió/],['blocked',/No se modificó la vinculación/],['private-provider',/No pudimos consultar el estado/]]){
+  const calls=[],ui=harness(adminFile,{initial:[row]}, {}, {fetch:async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body),credentials:opts.credentials});return {ok:true,json:async()=>({estado,diagnostico:'PRIVATE'})}}})
+  const button=control(ui.render(),'Comprobar vinculación');button.props.onClick();button.props.onClick();await settle()
+  const tree=ui.render();assert.match(text(tree),pattern);assert.match(text(tree),/Solicitudes pendientes1/);assert.doesNotMatch(text(tree),/PRIVATE|private-provider|Conexión aprobada/)
+  assert.deepEqual(calls,[{url:'/api/admin/whop-single-code/comprobar-pendiente',body:{ownerId:record.ownerId,expected:7,confirmed:true},credentials:'same-origin'}])
+  if(estado==='provider_verified'||estado==='stale')assert.doesNotMatch(text(tree),/Aceptar solicitud/)
+ }
 })

@@ -236,3 +236,12 @@ test('informational WhatsApp tab is step 03 for valid enrollment independently o
  assert.match(html(props,3),/Ir a mi afiliación/);assert.match(html(props,4),/Ir a mi afiliación/)
  assert.doesNotMatch(html({...props,...connected},3),/grupo-whatsapp-reto|Unirme al grupo/);assert.doesNotMatch(html({...props,...connected},4),/grupo-whatsapp-reto|Unirme al grupo/)
 })
+
+test('Mi negocio saluda según la hora argentina y mantiene el mensaje sin modificar el ranking',()=>{
+ const saludo=mod.exports.saludoNegocioReto
+ for(const [time,expected] of [['2026-12-03T08:59:59Z','Buenas noches'],['2026-12-03T09:00:00Z','Buenos días'],['2026-12-03T14:59:59Z','Buenos días'],['2026-12-03T15:00:00Z','Buenas tardes'],['2026-12-03T22:59:59Z','Buenas tardes'],['2026-12-03T23:00:00Z','Buenas noches'],['2026-12-04T02:00:00Z','Buenas noches']])assert.equal(saludo(new Date(time)),expected)
+ const vista=html({...connected,nombre:'Flor Schauman'},4)
+ assert.match(vista,/(?:Buenos días|Buenas tardes|Buenas noches), Flor/)
+ assert.match(vista,/Otro día más para romperla\./)
+ assert.match(vista,/1 USD facturado = 1 punto/)
+})
