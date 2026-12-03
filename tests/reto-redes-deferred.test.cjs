@@ -44,6 +44,6 @@ test('the existing stories component may omit only duplicated ID; verified reads
  assert.match(body,/id=\{ancla\?'para-redes-reto':undefined\}/)
  assert.match(body,/fetch\('\/api\/reto-diciembre\/ventas',\{method:'GET',cache:'no-store',credentials:'same-origin',signal\}\)/)
  assert.match(classroom,/import RetoRedes from '@\/components\/reto\/RetoRedesDeferred'/)
- assert.match(classroom,/<RetoClassroomTabs ruta=\{ruta\} paneles=\{\[bienvenidaPanel,afiliacionPanel,clasesPanel,negocioPanel\]\}\/\s*>\s*\{conectada&&<>[\s\S]*?<\/div>\s*<RetoRedes\/>/)
+ assert.match(classroom,/const negocioPanel=!conectada\?bloqueado\('negocio'\):<>[\s\S]*?id="ranking-reto"[\s\S]*?<RetoRedes\/>[\s\S]*?<RetoClassroomTabs ruta=\{ruta\} paneles=\{\[bienvenidaPanel,afiliacionPanel,clasesPanel,negocioPanel\]\}\//)
  assert.match(classroom,/href="#para-redes-reto"/)
 })

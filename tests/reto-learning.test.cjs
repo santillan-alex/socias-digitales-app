@@ -50,7 +50,7 @@ test('progress API accepts only one class ID from same origin; no owner, totals 
 function player(props,responses=[true]){
  const slots=[],calls=[],refreshes=[];let cursor=0
  const hooks={useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],value=>{slots[i]=value}]},useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i]}}
- const Comp=load('src/app/reto-diciembre/RetoVideo.tsx',{'react':hooks,'next/navigation':{useRouter:()=>({refresh:()=>refreshes.push(true)})}},{fetch:async(url,options)=>{calls.push({url,options});if(url.endsWith('/video'))return {ok:true,json:async()=>({url:'https://example.invalid/private.mp4'})};const ok=responses.shift()??true;return {ok,json:async()=>ok?{claseId:id,completada:true}:{error:'unavailable'}}}}).default
+ const Comp=load('src/app/reto-diciembre/RetoVideo.tsx',{'react':hooks,'./RetoClassroom.module.css':{default:new Proxy({},{get:(_,k)=>String(k)})},'next/navigation':{useRouter:()=>({refresh:()=>refreshes.push(true)})}},{fetch:async(url,options)=>{calls.push({url,options});if(url.endsWith('/video'))return {ok:true,json:async()=>({url:'https://example.invalid/private.mp4'})};const ok=responses.shift()??true;return {ok,json:async()=>ok?{claseId:id,completada:true}:{error:'unavailable'}}}}).default
  const render=()=>{cursor=0;return Comp({id,...props})}
  function find(tree,type,label){if(!tree||typeof tree!=='object')return null;if(tree.type===type&&(label===undefined||tree.props.children===label))return tree;for(const child of React.Children.toArray(tree.props?.children)){const got=find(child,type,label);if(got)return got}return null}
  const settle=()=>new Promise(r=>setImmediate(r))
@@ -65,9 +65,10 @@ test('player permits retry after failure and completed prop survives reload; leg
  const legacy=player({});await legacy.find(legacy.render(),'button','Ver clase').props.onClick();legacy.find(legacy.render(),'video').props.onEnded();await legacy.settle();assert.equal(legacy.calls.length,1)
 })
 test('welcome player has distinct accessible wording and advances through the same confirmed progress mechanism',async()=>{
- const f=player({registro:true,bienvenida:true});let tree=f.render();assert.ok(f.find(tree,'button','Ver bienvenida'));assert.equal(f.find(tree,'button','Ver clase'),null)
- await f.find(tree,'button','Ver bienvenida').props.onClick();tree=f.render();const video=f.find(tree,'video');assert.equal(video.props['aria-label'],'Video de bienvenida');assert.equal(f.refreshes.length,0)
- video.props.onEnded();await f.settle();assert.equal(f.refreshes.length,1);assert.deepEqual(JSON.parse(f.calls[1].options.body),{claseId:id})
+ const f=player({registro:true,bienvenida:true});let tree=f.render();const play=f.find(tree,'button');assert.equal(play.props['aria-label'],'Reproducir video de bienvenida');assert.equal(f.find(tree,'button','Ver clase'),null)
+ assert.match(html(tree),/BIENVENIDA/);assert.match(html(tree),/RETO DICIEMBRE/);assert.match(play.props.style.backgroundImage,/bienvenida-video\.webp/);assert.equal(f.find(tree,'video'),null);assert.equal(f.calls.length,0)
+ await play.props.onClick();tree=f.render();const video=f.find(tree,'video');assert.equal(video.props['aria-label'],'Video de bienvenida');assert.equal(video.props.poster,'/reto-diciembre/bienvenida-video.webp');assert.equal(video.props.controls,true);assert.equal(video.props.playsInline,true);assert.equal(video.props.preload,'metadata');assert.equal(video.props.autoPlay,true);assert.equal(f.calls.length,1);assert.equal(f.refreshes.length,0)
+ video.props.onEnded();await f.settle();assert.equal(f.refreshes.length,1);assert.deepEqual(JSON.parse(f.calls[1].options.body),{claseId:id});assert.match(html(f.render()),/¡Bienvenida completada!/)
 })
 test('Flor can select welcome and reuse the existing private upload; empty class list contains no invented class/video',()=>{
  const Comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{'next/navigation':{useRouter:()=>({refresh(){}})},'./RetoUpload':{default:({claseId})=>React.createElement('div',{'data-upload-class':claseId})},'./RetoRegistroLink':{default:()=>null},'@/components/reto/RetoPremios':{RetoPremiosBadge:()=>null},'./RetoWorkflowNav':load('src/app/admin/reto-diciembre/RetoWorkflowNav.tsx')}).default

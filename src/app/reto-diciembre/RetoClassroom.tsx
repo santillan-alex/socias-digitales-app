@@ -44,7 +44,7 @@ const fotosReales:FotoComunidadReto[]=[
 
 export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false}:RetoClassroomProps){
  const conectada=onboarding.estado==='activa',puntos=conectada?numero(negocio?.puntos):null
- const portada=activos?.portadaSrc,flor=activos?.florSrc??'/reto-diciembre/flor-bienvenida.webp'
+ const portada=activos?.portadaSrc,flor=activos?.florSrc??'/reto-diciembre/bienvenida-video.webp'
  const fotos=(comunidad?.fotos??fotosReales).slice(0,7)
  const vincular=enlaceSeguro(onboarding.enlaceUrl,'/afiliadas/catalogo-personal')
  const catalogoPublico=conectada&&typeof onboarding.catalogoUrl==='string'&&onboarding.catalogoUrl.startsWith('/catalogo/')&&aliasCatalogoPersonal(onboarding.catalogoUrl.slice('/catalogo/'.length))
@@ -72,14 +72,15 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  ] as const
 
  const bienvenidaPanel=<section id="bienvenida-reto" aria-labelledby="bienvenida-titulo" className={styles.onboardingWelcome}>
-  <div className={styles.welcomeIntro}><header className={styles.onboardingHeading}><span className={styles.onboardingStep}>01 · Bienvenida · Inscripción confirmada</span><h2 id="bienvenida-titulo">¡Bienvenida al <em>Reto Diciembre!</em></h2><p>Mirá el video de Flor para empezar.</p></header><figure className={styles.florPortrait}><Image src={flor} width={1000} height={1333} sizes="(max-width: 640px) 96px, 160px" alt="Flor trabajando con su computadora"/><figcaption>Flor Schauman<span>Socias Digitales</span></figcaption></figure></div>
-  {video?<div className={styles.onboardingPlayer} aria-label="Video de bienvenida">{video}</div>:error?<p role="alert" className={styles.onboardingNotice}>No pudimos comprobar tu video de bienvenida. <Link href="/reto-diciembre">Volver a intentar</Link></p>:<div className={styles.welcomeVideo}><div className={styles.videoUnavailable}><IconoReto tipo="play"/><p>Tu bienvenida con Flor</p><span>El video de bienvenida todavía no está disponible.</span></div></div>}
-  {bienvenidaVista?<p className={styles.onboardingNotice} role="status"><IconoReto tipo="check"/> Bienvenida completada</p>:bienvenida&&secuencia&&!progresoBienvenidaDisponible?<p role="alert" className={styles.onboardingNotice}>No pudimos comprobar tu avance en la bienvenida. <Link href="/reto-diciembre">Volver a intentar</Link></p>:null}
-  <div className={styles.onboardingFoot}><RetoTabButton paso={1} className={styles.darkButton}>{conectada?'Ver mi afiliación':'Ir a mi afiliación'} <IconoReto tipo="flecha"/></RetoTabButton></div>
+  <h2 id="bienvenida-titulo" className={styles.srOnly}>01 · ¡Bienvenida al Reto Diciembre! · Inscripción confirmada</h2>
+  {video?<div className={styles.onboardingPlayer} aria-label="Video de bienvenida">{video}</div>:<div className={styles.welcomeUnavailable} style={{backgroundImage:`linear-gradient(0deg,#211c19bd,#211c1945),url("${flor}")`}}>
+   <div>{error?<p role="alert">No pudimos comprobar tu video de bienvenida. <Link href="/reto-diciembre">Volver a intentar</Link></p>:<p role="status">El video de bienvenida todavía no está disponible.</p>}</div>
+  </div>}
+  {bienvenida&&secuencia&&!progresoBienvenidaDisponible?<p role="alert" className={styles.welcomeNotice}>No pudimos comprobar tu avance en la bienvenida. <Link href="/reto-diciembre">Volver a intentar</Link></p>:null}
  </section>
  const afiliacionPanel=<section id="afiliacion-paso" aria-labelledby="afiliacion-reto" className={`${styles.affiliation} ${conectada?styles.affiliationReady:''}`}>
-    <div className={styles.affiliationIntro}><span className={styles.stepCircle}>{conectada?<IconoReto tipo="check"/>:'02'}</span><div><h2 id="afiliacion-reto">{mensaje}</h2><p>{conectada?(aulaBloqueadaProgreso?'Tu afiliación está conectada. Tu espacio de negocio sigue disponible.':'Ya podés entrar a tus clases y compartir tu catálogo.'):onboarding.estado==='error'?(onboarding.error??'Volvé a intentarlo para conocer el estado de tu cuenta.'):onboarding.estado==='pendiente'?'Tu inscripción está confirmada. Completá la vinculación de Whop para habilitar tus clases y ventas.':onboarding.estado==='verificando'?'Consultá el estado de tu vinculación.':'Conectá tu cuenta personal de Whop para afiliarte a MujerBlack.'}</p></div></div>
-    {conectada?<a href={catalogo} {...catalogoDestino} className={styles.darkButton}>{catalogoPublico?'Abrir mi catálogo':'Gestionar mi catálogo'} <IconoReto tipo="flecha"/></a>:<Link href={vincular} className={styles.lightButton}>{onboarding.estado==='verificando'?'Ver mi vinculación':onboarding.estado==='pendiente'||onboarding.estado==='error'?'Comprobar vinculación':'Vincular mi cuenta'}<IconoReto tipo="flecha"/></Link>}
+    <div className={styles.affiliationIntro}><span className={styles.stepCircle}>{conectada?<IconoReto tipo="check"/>:'02'}</span><div><h2 id="afiliacion-reto">{mensaje}</h2><p>{conectada?'Tu cuenta de Whop está vinculada a MujerBlack.':onboarding.estado==='error'?(onboarding.error??'Volvé a intentarlo para conocer el estado de tu cuenta.'):onboarding.estado==='pendiente'?'Completá la vinculación de tu cuenta personal de Whop.':onboarding.estado==='verificando'?'Consultá el estado de tu vinculación.':'Conectá tu cuenta personal de Whop para afiliarte a MujerBlack.'}</p></div></div>
+    <Link href={vincular} className={conectada?styles.darkButton:styles.lightButton}>{conectada?'Gestionar vinculación':onboarding.estado==='verificando'?'Ver mi vinculación':onboarding.estado==='pendiente'||onboarding.estado==='error'?'Comprobar vinculación':'Vincular mi cuenta'}<IconoReto tipo="flecha"/></Link>
    </section>
  const bloqueado=(paso:'clases'|'negocio')=><section id={paso==='clases'?'clases-reto':'mi-negocio-reto'} aria-labelledby={paso==='clases'?'clases-titulo':'negocio-titulo'} className={styles.lockedModule}>
   <span className={styles.lockedIcon}><IconoReto tipo={paso==='clases'?'play':'bolso'}/></span><h2 id={paso==='clases'?'clases-titulo':'negocio-titulo'}>{paso==='clases'?'Tus clases del Reto.':'Mi negocio.'}</h2>
@@ -92,10 +93,10 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
     {error?<p role="alert" className={styles.notice}>No pudimos cargar las clases. <Link href="/reto-diciembre">Volver a intentar</Link></p>:!clasesDelReto.length?<p role="status" className={styles.notice}>Todavía no hay clases publicadas para esta edición.</p>:<div className={styles.lessonGrid}>{clasesDelReto.map((clase,index)=>{const disponible=desbloqueadas.has(clase.id),completada=idsCompletadas.has(clase.id);return <article key={clase.id} className={`${styles.lesson} ${!disponible?styles.lessonInactive:completada?styles.lessonComplete:styles.lessonCurrent}`}>
      <div className={styles.lessonTop}><span className={styles.lessonNumber}>{String(index+1).padStart(2,'0')}</span><IconoReto tipo={completada?'check':disponible?'play':'candado'}/></div><p className={styles.lessonLabel}>Reto Diciembre · Clase {index+1}{progresoClasesDisponible&&<span> · {completada?'Completada':disponible?'Disponible':'Por desbloquear'}</span>}</p><h3>{clase.titulo}</h3>{clase.descripcion&&<p className={styles.lessonDescription}>{clase.descripcion}</p>}<div className={styles.lessonAction}>{disponible?<RetoVideo id={clase.id} registro={progresoClasesDisponible} completada={completada}/>:<span aria-disabled="true">{aulaBloqueadaProgreso?'Avance por comprobar':'Completá la clase anterior para seguir'}</span>}</div>
     </article>})}</div>}
-   {calendario&&<div className={styles.calendar}>{calendario}</div>}
    </section>
- const negocioPanel=!conectada?bloqueado('negocio'):<section id="mi-negocio-reto" aria-labelledby="negocio-titulo" className={styles.business}>
-    <div className={styles.sectionHeading}><div><h2 id="negocio-titulo">Mi negocio.</h2></div><a href={catalogo} {...catalogoDestino} className={styles.textLink}>Mi catálogo <IconoReto tipo="flecha"/></a></div>
+ const negocioPanel=!conectada?bloqueado('negocio'):<>
+   <section id="mi-negocio-reto" aria-labelledby="negocio-titulo" className={styles.business}>
+    <div className={styles.sectionHeading}><h2 id="negocio-titulo">Mi negocio.</h2></div>
     <div className={styles.businessTools}><a href={catalogo} {...catalogoDestino} className={styles.toolCard}><IconoReto tipo="bolso"/><span><strong>Tu catálogo personal</strong><small>{catalogoPublico?'Compartí tu enlace con tus clientas':'Gestioná tu catálogo'}</small></span><IconoReto tipo="flecha"/></a><a href="https://www.andreani.com/?tab=cotizar-envio" target="_blank" rel="noopener noreferrer" className={styles.toolCard}><IconoReto tipo="envio"/><span><strong>Cotizar envío</strong><small>Calculá el costo en Andreani</small></span><IconoReto tipo="flecha"/></a><a href="#para-redes-reto" className={styles.toolCard}><IconoReto tipo="grafico"/><span><strong>Para redes</strong><small>Creá tu historia y etiquetá a Flor</small></span><IconoReto tipo="flecha"/></a></div>
     <div className={styles.businessOverview}>
      <div className={styles.salesTotal}><span className={styles.metricLabel}>Mi facturación</span><p>{moneda(negocio?.facturacionUSD)} <small>USD</small></p><IconoReto tipo="grafico"/></div>
@@ -109,15 +110,8 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
     </article>})}</div>
     {pedidos}
     {ventas}
+    {calendario&&<div className={styles.calendar}>{calendario}</div>}
    </section>
-
- return <main data-platform-role="member" className={styles.dashboard}>
-  <div className={styles.container}>
-   {topNav}
-   <h1 className={styles.srOnly}>Reto Diciembre</h1>
-   {portada&&<header className={styles.hero}><div className={styles.cover}><Image src={portada} width={1600} height={750} priority sizes="(max-width: 1100px) 100vw, 1120px" alt="The Revolution Argentina · Reto Diciembre"/></div></header>}
-   <RetoClassroomTabs ruta={ruta} paneles={[bienvenidaPanel,afiliacionPanel,clasesPanel,negocioPanel]}/>
-   {conectada&&<>
     <div id="ranking-reto" className={styles.persistentRanking}>
      {premios}
      {ranking??<div className={styles.rankingPending}><IconoReto tipo="meta"/><div><h3>Tu lugar en el ranking.</h3><p>La clasificación aparecerá cuando esté disponible. Tus puntos se calculan sobre la facturación verificada.</p></div></div>}
@@ -133,7 +127,14 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
     <div className={styles.upgradePhoto}><Image src="/reto-diciembre/flor-proximo-paso.webp" alt="Flor disfrutando de un viaje" width={1000} height={1250} sizes="(max-width: 640px) 100vw, 40vw"/></div>
     <div className={styles.upgradeCopy}><p className={styles.eyebrow}>Socias Digitales Academy</p><h2 id="socias-siguiente">Tu siguiente paso<br/>también puede ser <em>en grande.</em></h2><p>El Reto es el comienzo. En Socias Digitales seguís construyendo tu negocio con Flor, una comunidad de mujeres y seis meses de acompañamiento. Tené a mano formación, herramientas y un plan para pasar de la idea a la acción.</p><ul><li>Formación y práctica</li><li>Comunidad de socias</li><li>6 meses de acompañamiento</li></ul><a href={enlaceSeguro(brochureUrl,'/socias')} className={styles.pinkButton}>{brochureUrl?'Quiero conocer el programa':'Conocer Socias Digitales'}<IconoReto tipo="flecha"/></a></div>
    </section>}
-   </>}
+   </>
+
+ return <main data-platform-role="member" className={styles.dashboard}>
+  <div className={styles.container}>
+   {topNav}
+   <h1 className={styles.srOnly}>Reto Diciembre</h1>
+   {portada&&<header className={styles.hero}><div className={styles.cover}><Image src={portada} width={1600} height={750} priority sizes="(max-width: 1100px) 100vw, 1120px" alt="The Revolution Argentina · Reto Diciembre"/></div></header>}
+   <RetoClassroomTabs ruta={ruta} paneles={[bienvenidaPanel,afiliacionPanel,clasesPanel,negocioPanel]}/>
   </div>
  </main>
 }

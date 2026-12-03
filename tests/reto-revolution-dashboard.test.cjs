@@ -99,37 +99,39 @@ test('missing or invalid business data is not rendered as zero or as an achieved
  const zero=html({...connected,negocio:{facturacionUSD:0,comisionUSD:0,puntos:0}},3)
  assert.match(zero,/value="0"/);assert.doesNotMatch(zero,/¡Meta alcanzada!|Tus importes aparecerán/)
 })
-test('connected ranking, celebration, sharing and Socias footer remain once below every selected module; calendar belongs to Classes',()=>{
- const ranking=React.createElement('section',null,'Ranking de facturación verificada'),premios=React.createElement('div',null,'Felicitaciones Alumna'),calendario=React.createElement('div',null,'Agenda privada')
+test('connected ranking, celebration, sharing, orders, calendar and Socias proposal are exclusive to Mi negocio',()=>{
+ const ranking=React.createElement('section',null,'Ranking de facturación verificada'),premios=React.createElement('div',null,'Felicitaciones Alumna'),calendario=React.createElement('div',null,'Agenda privada'),pedidos=React.createElement('section',{'data-pedidos':'own'},'Mis pedidos')
+ const omitted=/Ranking de facturación verificada|Felicitaciones Alumna|Agenda privada|data-redes="own"|data-pedidos="own"|comunidad-reto|socias-siguiente/
  for(let step=0;step<4;step++){
-  const view=html({...connected,ranking,premios,calendario},step)
-  assert.equal((view.match(/Ranking de facturación verificada/g)||[]).length,1);assert.equal((view.match(/Felicitaciones Alumna/g)||[]).length,1);assert.equal((view.match(/data-redes="own"/g)||[]).length,1);assert.equal((view.match(/id="comunidad-reto"/g)||[]).length,1);assert.equal((view.match(/id="socias-siguiente"/g)||[]).length,1)
-  if(step===2)assert.match(view,/Agenda privada/);else assert.doesNotMatch(view,/Agenda privada/)
-  assert.doesNotMatch(html({ranking,premios,calendario},step),/Ranking de facturación verificada|Felicitaciones Alumna|Agenda privada|data-redes="own"|socias-siguiente/)
+  const view=html({...connected,ranking,premios,calendario,pedidos},step)
+  if(step===3){for(const label of ['Ranking de facturación verificada','Felicitaciones Alumna','Agenda privada','data-redes="own"','data-pedidos="own"','id="comunidad-reto"','id="socias-siguiente"'])assert.equal(view.split(label).length-1,1,label)}
+  else assert.doesNotMatch(view,omitted)
+  assert.doesNotMatch(html({ranking,premios,calendario,pedidos},step),omitted)
  }
- assert.match(html(connected),/La clasificación aparecerá cuando esté disponible/)
+ assert.match(html(connected,3),/La clasificación aparecerá cuando esté disponible/)
  assert.doesNotMatch(source,/RankingGeneralAlumna|MiCatalogoPersonalLink/)
 })
-test('real Revolution artwork and all seven community photos are preserved',()=>{
- const result=html(connected)
- for(const name of ['flor-bienvenida.webp','flor-encuentro.webp','comunidad-encuentro.webp','comunidad-socias.webp','flor-rutina.webp','flor-evento-hotmart.webp','flor-viaje-mar.webp','flor-viaje-india.webp','flor-proximo-paso.webp']){
-  assert.ok(result.includes('/reto-diciembre/'+name));assert.ok(fs.statSync(path.join(__dirname,'../public/reto-diciembre',name)).size>0)
+test('the default welcome only shows the real video frame or technical status; gallery lives in business',()=>{
+ const first=html(connected),result=html(connected,3)
+ assert.match(first,/bienvenida-video\.webp/);assert.match(first,/welcomeUnavailable/);assert.doesNotMatch(first,/welcomeIntro|florPortrait|onboardingFoot|Ir a mi afiliación|ranking-reto|para-redes-reto|comunidad-reto|socias-siguiente|Mi facturación/)
+ for(const name of ['bienvenida-video.webp','flor-encuentro.webp','comunidad-encuentro.webp','comunidad-socias.webp','flor-rutina.webp','flor-evento-hotmart.webp','flor-viaje-mar.webp','flor-viaje-india.webp','flor-proximo-paso.webp']){
+  assert.ok((name==='bienvenida-video.webp'?first:result).includes('/reto-diciembre/'+name));assert.ok(fs.statSync(path.join(__dirname,'../public/reto-diciembre',name)).size>0)
  }
  const gallery=result.split('class="communityPhotos"')[1].split('class="communityBottom"')[0];assert.equal((gallery.match(/<img /g)||[]).length,7)
- assert.doesNotMatch(result,/reto-diciembre-editorial|Imagen ilustrativa|revolution-portada|Who.s next/i)
+ assert.doesNotMatch(first+result,/flor-bienvenida\.webp|reto-diciembre-editorial|Imagen ilustrativa|revolution-portada|Who.s next/i)
  assert.match(html({...connected,activos:{portadaSrc:'/portada-aprobada.webp'}}),/src="\/portada-aprobada.webp"/)
 })
 test('community permission and upgrade visibility control their respective entry points',()=>{
- assert.doesNotMatch(html({...connected,comunidad:{habilitada:false},mostrarUpgrade:false}),/href="\/comunidad"|socias-siguiente|flor-proximo-paso/)
- const enabled=html({...connected,comunidad:{habilitada:true}});assert.match(enabled,/href="\/comunidad"/);assert.match(enabled,/seis meses de acompañamiento/)
+ assert.doesNotMatch(html({...connected,comunidad:{habilitada:false},mostrarUpgrade:false},3),/href="\/comunidad"|socias-siguiente|flor-proximo-paso/)
+ const enabled=html({...connected,comunidad:{habilitada:true}},3);assert.match(enabled,/href="\/comunidad"/);assert.match(enabled,/seis meses de acompañamiento/)
  assert.doesNotMatch(html({comunidad:{habilitada:true},calendario:React.createElement('div',null,'Agenda privada')},2),/href="\/comunidad"|socias-siguiente|Agenda privada/)
 })
 test('action links reject unsafe schemes, retain personal catalog in new tab and official shipping link',()=>{
  const unsafe=html({onboarding:{estado:'activa',catalogoUrl:'javascript:alert(1)'},brochureUrl:'javascript:alert(2)'},3)
  assert.doesNotMatch(unsafe,/javascript:/);assert.match(unsafe,/href="\/afiliadas\/catalogo-personal"/);assert.match(unsafe,/href="\/socias"/)
  const props={onboarding:{estado:'activa',catalogoUrl:'/catalogo/mi-tienda'}}
- const personal=html(props,3);assert.equal((personal.match(/href="\/catalogo\/mi-tienda" target="_blank" rel="noopener noreferrer"/g)||[]).length,2);assert.match(personal,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio" target="_blank" rel="noopener noreferrer"/);assert.match(personal,/Cotizar envío/)
- assert.equal((html(props,1).match(/href="\/catalogo\/mi-tienda" target="_blank" rel="noopener noreferrer"/g)||[]).length,1)
+ const personal=html(props,3);assert.equal((personal.match(/href="\/catalogo\/mi-tienda" target="_blank" rel="noopener noreferrer"/g)||[]).length,1);assert.match(personal,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio" target="_blank" rel="noopener noreferrer"/);assert.match(personal,/Cotizar envío/)
+ assert.equal((html(props,1).match(/href="\/catalogo\/mi-tienda" target="_blank" rel="noopener noreferrer"/g)||[]).length,0)
 })
 test('class errors stay distinct from empty results and long content remains intact',()=>{
  assert.match(html({...connected,error:true,clases:null},2),/role="alert"/);assert.match(html({...connected,error:true,clases:null},2),/No pudimos cargar las clases/)
@@ -154,11 +156,11 @@ test('course sequence remains authoritative and independent of tab selection',()
 test('welcome completion is real progress, not forced navigation or commercial permission',()=>{
  const welcome={...clase,id:'welcome',tipo:'bienvenida',completada:false}
  const props={clases:[welcome,clase],bienvenida:welcome,secuencia:true,registroProgreso:true}
- const first=html(props);assert.match(first,/01 · Bienvenida/);assert.match(first,/data-private-player="welcome"/);assert.doesNotMatch(first,/pasarás automáticamente|data-private-player="clase_fixture"|href="\/afiliadas\/catalogo-personal"|id="afiliacion-paso"|id="clases-reto"|id="mi-negocio-reto"/)
+ const first=html(props);assert.match(first,/01 · ¡Bienvenida/);assert.match(first,/data-private-player="welcome"/);assert.doesNotMatch(first,/pasarás automáticamente|data-private-player="clase_fixture"|href="\/afiliadas\/catalogo-personal"|id="afiliacion-paso"|id="clases-reto"|id="mi-negocio-reto"/)
  assert.match(html(props,1),/href="\/afiliadas\/catalogo-personal"/);assert.doesNotMatch(html(props,1),/data-private-player/)
- const done=html({...props,bienvenida:{...welcome,completada:true}});assert.match(done,/Bienvenida completada/);assert.match(done,/data-completada="true"/);assert.match(done,/Estás en el paso 1 de 4/)
+ const done=html({...props,bienvenida:{...welcome,completada:true}});assert.match(done,/Completada/);assert.match(done,/data-completada="true"/);assert.match(done,/Estás en el paso 1 de 4/)
  const unknown=html({...props,bienvenida:{...welcome,completada:true},registroProgreso:false});assert.match(unknown,/No pudimos comprobar tu avance en la bienvenida/);assert.doesNotMatch(unknown,/data-completada="true"/)
- const emptyWelcome=html({clases:[],secuencia:true,registroProgreso:false});assert.match(emptyWelcome,/El video de bienvenida todavía no está disponible/);assert.match(emptyWelcome,/Inscripción confirmada/);assert.match(emptyWelcome,/Estás en el paso 1 de 4/);assert.match(emptyWelcome,/Ir a mi afiliación/);assert.match(html({clases:[],onboarding:{estado:'sin_conectar'}},1),/href="\/afiliadas\/catalogo-personal"/)
+ const emptyWelcome=html({clases:[],secuencia:true,registroProgreso:false});assert.match(emptyWelcome,/El video de bienvenida todavía no está disponible/);assert.match(emptyWelcome,/Inscripción confirmada/);assert.match(emptyWelcome,/Estás en el paso 1 de 4/);assert.doesNotMatch(emptyWelcome,/Ir a mi afiliación/);assert.match(html({clases:[],onboarding:{estado:'sin_conectar'}},1),/href="\/afiliadas\/catalogo-personal"/)
  const verified=html({...props,...connected,bienvenida:welcome,clases:[welcome,{...clase,completada:false}]},2);assert.match(verified,/data-private-player="clase_fixture"/);assert.doesNotMatch(verified,/onboardingPlayer/)
 })
 test('sequence with uncertain progress never exposes stale completion or lesson players; Mi negocio remains available independently',()=>{
@@ -174,8 +176,8 @@ test('sequence with uncertain progress never exposes stale completion or lesson 
 test('only real canonical personal catalog opens separately; fallback management stays in-app and Andreani is official',()=>{
  for(const catalogoUrl of [undefined,'/catalogo/ab','/catalogo/admin','/catalogo/mi-tienda?x=1','/catalogo/MiTienda','https://otro.example/catalogo/mi-tienda','/catalogo/mi-tienda/extra']){
   const props={onboarding:{estado:'activa',catalogoUrl}}
-  const result=html(props,1);assert.match(result,/Gestionar mi catálogo/);assert.match(result,/href="\/afiliadas\/catalogo-personal"/);assert.doesNotMatch(result,/href="\/afiliadas\/catalogo-personal" target=|Abrir mi catálogo/)
-  const business=html(props,3);assert.equal((business.match(/target="_blank"/g)||[]).length,1);assert.match(business,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio"/)
+  const result=html(props,1);assert.match(result,/Tu cuenta de Whop está vinculada a MujerBlack/);assert.match(result,/Gestionar vinculación/);assert.match(result,/href="\/afiliadas\/catalogo-personal"/);assert.doesNotMatch(result,/Gestionar mi catálogo|Abrir mi catálogo/)
+  const business=html(props,3);assert.match(business,/Gestioná tu catálogo/);assert.match(business,/href="\/afiliadas\/catalogo-personal"/);assert.equal((business.match(/target="_blank"/g)||[]).length,1);assert.match(business,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio"/)
  }
  assert.doesNotMatch(html({onboarding:{estado:'pendiente',catalogoUrl:'/catalogo/mi-tienda'}},3),/href="\/catalogo\/mi-tienda"|andreani.com/)
 })
@@ -185,7 +187,7 @@ test('accessible tab rows, wide player and live small-phone refinements remain',
  assert.match(css,/@media\(max-width:639px\)[^\n]*\.businessTools\{grid-template-columns:minmax\(0,1fr\)/)
  assert.match(css,/\.journeySteps li\{min-width:0\}/);assert.match(css,/\.journeyStep>span:nth-child\(2\)\{min-width:0;overflow-wrap:anywhere\}/)
  assert.match(css,/\.communityPhotos figure:nth-child\(3\)\{display:block\}/);assert.match(css,/\.journeyPanel\[hidden\]\{display:none\}/)
- assert.match(css,/\.onboardingPlayer\{[^}]*aspect-ratio:16\/9;min-width:0/);assert.match(css,/\.onboardingPlayer :global\(video\)\{display:block;width:100%;height:auto;max-height:none/)
+ assert.match(css,/\.welcomePlay,\.welcomeUnavailable\{[^}]*width:100%;aspect-ratio:16\/9/);assert.match(css,/\.welcomePlayback\{display:block;width:100%;aspect-ratio:16\/9;height:auto;max-height:none/)
  assert.match(css,/@media\(max-width:480px\)\{\s*\.businessOverview\{grid-template-columns:minmax\(0,1fr\)/)
  assert.match(css,/@media\(max-width:430px\)\{\s*\.lessonGrid\{grid-template-columns:minmax\(0,1fr\)/)
 })
