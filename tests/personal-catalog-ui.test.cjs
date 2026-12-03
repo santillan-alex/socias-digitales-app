@@ -52,6 +52,15 @@ test('personal filtering retains verified per-product checkout authorization and
  const denied=await markup(publicPage({checkoutIds:[p1.id],category:'otras'}));assert.match(denied,/Producto sin enlace/);assert.doesNotMatch(denied,/data-checkout-id|Comprar/)
  const empty=await markup(publicPage({search:'inexistente'}));assert.match(empty,/0 productos en tu selección/);assert.match(empty,/Sin coincidencias/);assert.match(empty,/>Ver todos los productos<\/button>/);assert.doesNotMatch(empty,/Ficha manual|Cartera de muestra/)
 })
+test('personal slots follow ordered variant IDs and preserve each separate authorization',async()=>{
+ const mk=(id,talle)=>({id,nombre:"VICTORIA'S SECRET COTTON THONG PRINT – TALLE "+talle,precioARS:'34680',categoria:'ropa-interior',foto:'pendiente'})
+ const xl=mk('prod_XA1pZKP4At70K','XL'),m=mk('prod_pgLdtS43h2a1v','M'),l=mk('prod_cWUnqouK4dkka','L')
+ const result={catalogo:{alias:'mi-tienda',productos:[]},espejo:mirror([xl,p1,l,p2,m])}
+ const html=await markup(publicPage({result,checkoutIds:[m.id,xl.id],category:'ropa-interior'}))
+ const titles=[...html.matchAll(/<h2>VICTORIA&#x27;S SECRET COTTON THONG PRINT – TALLE (XS|S|M|L|XL)<\/h2>/g)].map(x=>x[1])
+ assert.deepEqual(titles,['M','L','XL']);assert.match(html,new RegExp('data-checkout-id="'+m.id+'"'));assert.match(html,new RegExp('data-checkout-id="'+xl.id+'"'));assert.doesNotMatch(html,new RegExp('data-checkout-id="'+l.id+'"'))
+ assert.doesNotMatch(html,/Cartera de muestra|Producto sin enlace/)
+})
 test('reviewed personal href is preserved exactly; missing and rejected links have no purchase action',async()=>{
  const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',links={[p1.id]:url,[p2.id]:'https://example.invalid/invalid'};const html=await markup(publicPage({links}));assert.match(html,new RegExp('href="'+url.replace('?','\\?')+'"'));assert.match(html,/rel="noopener noreferrer sponsored"/);assert.match(html,/aria-label="Comprar Cartera de muestra"/);assert.doesNotMatch(html,/example\.invalid|Comprar Producto sin enlace/);assert.match(html,/Sin enlace de compra/);assert.match(html,/Compra segura\. El envío puede tener un costo adicional\./);const footer=html.match(/<footer[\s\S]*?<\/footer>/)?.[0];assert.match(footer,/El precio final, la disponibilidad y el costo de envío se confirman al finalizar la compra\./);assert.match(footer,/enlaces de afiliación aportados por la titular; atribución no verificada\./);assert.doesNotMatch(footer,/Whop|comisión/)
 })

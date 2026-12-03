@@ -18,8 +18,8 @@ export default function CatalogoPersonalProductos({ manual, espejo, manualCards,
   const [busqueda, setBusqueda] = useState('')
   const [categoria, setCategoria] = useState<CategoriaCatalogoPublico>('todas')
   const filtrado = filtrarCatalogoPublico(manual, espejo.productos, busqueda, categoria)
-  const seleccionManual = new Set(filtrado.manual.map(p => p.id))
-  const seleccionEspejo = new Set(filtrado.espejo.map(p => p.id))
+  const tarjetasManuales = new Map(manualCards.map(slot => [slot.id, slot.tarjeta]))
+  const tarjetasEspejo = new Map(espejoCards.map(slot => [slot.id, slot.tarjeta]))
   const total = filtrado.manual.length + filtrado.espejo.length
   const hayFiltros = Boolean(busqueda || categoria !== 'todas')
   const hayCatalogo = manual.length + espejo.productos.length > 0
@@ -34,8 +34,8 @@ export default function CatalogoPersonalProductos({ manual, espejo, manualCards,
         : <>{total} {total === 1 ? 'ficha disponible' : 'fichas disponibles'}</>}</p>
     </div>
     <div className="sd-catalog-grid">
-      {manualCards.filter(slot => seleccionManual.has(slot.id)).map(slot => <Fragment key={slot.id}>{slot.tarjeta}</Fragment>)}
-      {espejoCards.filter(slot => seleccionEspejo.has(slot.id)).map(slot => <Fragment key={slot.id}>{slot.tarjeta}</Fragment>)}
+      {filtrado.manual.map(p => <Fragment key={p.id}>{tarjetasManuales.get(p.id)}</Fragment>)}
+      {filtrado.espejo.map(p => <Fragment key={p.id}>{tarjetasEspejo.get(p.id)}</Fragment>)}
       {!total && <article className="sd-catalog-empty">
         <h2>Sin coincidencias</h2>
         <p>Probá otra búsqueda o categoría.</p>

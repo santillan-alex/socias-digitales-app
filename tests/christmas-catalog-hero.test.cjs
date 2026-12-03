@@ -156,6 +156,33 @@ test('the additional public category filters mirror-only products without exposi
   assert.doesNotMatch(html, /Cartera artesanal|Maquillaje de muestra/)
 })
 
+test('verified same-model variants become adjacent in size order without changing products or first-group position', () => {
+  const model = "VICTORIA'S SECRET VS PANTY COTTON THONG BLACK AND ROSE"
+  const variant = (id, nombre) => ({ id, nombre, categoria: 'ropa-interior', precioARS: '34680.00', productoUrl: 'https://whop.com/mujerblack/' + id })
+  const l = variant('prod_XHjxI42xCivEb', model + ' – TALLE L')
+  const m = variant('prod_rhTVj6lsEJ2xr', model + ' – TALLE M')
+  const xl = variant('prod_g33Q6pmTyDh9j', "VICTORIA'S SECRET PANTY COTTON THONG BLACK AND ROSE – TALLE XL")
+  const otherModel = variant('prod_other', model + ' LIGHT – TALLE M')
+  const input = Object.freeze([l, mirror, otherModel, xl, manual, m])
+  const actual = filtersModule.exports.ordenarVariantesCatalogo(input)
+  assert.deepEqual(actual, [m, l, xl, mirror, otherModel, manual])
+  for(const item of actual) assert.ok(input.includes(item))
+  const html = render({ estado: 'lista', productos: [] }, { estado: 'lista', productos: [...input], consultadoEn: null })
+  assert.deepEqual([...html.matchAll(/data-public-product="([^"]+)"/g)].map(x=>x[1]), actual.map(x=>x.id))
+  const searched = filtersModule.exports.filtrarCatalogoPublico([], input, 'TALLE L', 'ropa-interior')
+  assert.deepEqual(searched.espejo, [l])
+})
+
+test('unreviewed variants group only exact base and recognized different sizes, not name similarity or malformed suffixes', () => {
+  const p = (id, nombre, categoria = 'ropa-interior') => ({ id, nombre, categoria, precioARS: '1' })
+  const xl = p('xl','Model A – TALLE XL'), s = p('s','Model A – TALLE S'), xs = p('xs','Model A – TALLE XS')
+  const l = p('l','Model A – TALLE L'), m = p('m','Model A – TALLE M')
+  const close = p('close','Model A Pink – TALLE M'), cross = p('cross','Model A – TALLE M','otras')
+  const malformed = p('malformed','Model A - TALLE M'), same1 = p('same1','Model B – TALLE L'), same2 = p('same2','Model B – TALLE L')
+  const input = [xl,close,same1,xs,cross,malformed,same2,m,l,s]
+  assert.deepEqual(filtersModule.exports.ordenarVariantesCatalogo(input),[xs,s,m,l,xl,close,same1,cross,malformed,same2])
+})
+
 test('loading keeps the existing stream visible and prevents another catalogue update', () => {
   const html = render({ estado: 'lista', productos: [manual] }, emptyMirror, { loading: true })
   assert.match(html, /Cartera artesanal/)
@@ -280,4 +307,6 @@ test('purchase links and checkout buttons are solid, full-width, accessible and 
   assert.match(css, /\.sd-catalog-refresh\s*\{[^}]*border-radius:\s*9px[^}]*background:\s*#f3e6d8/)
   assert.match(css, /\.sd-catalog-header-link\s*\{[^}]*border-radius:\s*9px[^}]*background:\s*#f3e0e4/)
   assert.match(css, /\.sd-catalog-footer a\s*\{[^}]*border-radius:\s*9px[^}]*background:\s*#f3e6d8[^}]*text-decoration:\s*none/)
+  assert.match(css, /\.sd-catalog-grid :is\(article, \.sd-catalog-item\) > a::after,\s*\[data-catalogo-general\] \.sd-catalog-grid article > div\[aria-busy\] > button:first-child::after\s*\{[^}]*content: ''[^}]*width: 18px; height: 18px[^}]*stroke-width='1\.8'[^}]*stroke-linecap='round'/s)
+  assert.match(css, /button:first-child::after \{ width: 16px; height: 16px; \}/)
 })

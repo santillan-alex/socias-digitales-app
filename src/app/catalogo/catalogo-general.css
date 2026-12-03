@@ -237,7 +237,8 @@
 }
 [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a::after,
 [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child::after {
-  content: '↗'; font-size: 18px; font-weight: 400; flex: none; line-height: 1;
+  content: ''; display: block; width: 18px; height: 18px; flex: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff9f2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17L17 3M7 3h10v10'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child { margin-top: 0; }
 [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child:disabled {
@@ -321,7 +322,7 @@
   [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child { margin-top: 9px; font-size: 12px; padding-inline: 11px; gap: 5px; }
   [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child { margin-top: 0; }
   [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a::after,
-  [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child::after { font-size: 15px; }
+  [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child::after { width: 16px; height: 16px; }
   [data-catalogo-general] .sd-catalog-footer { margin-top: 45px; padding-top: 17px; gap: 12px; }
   [data-catalogo-general] .sd-catalog-footer img { width: 113px; }
   [data-catalogo-general] .sd-catalog-footer > p:not(.sd-catalog-footer-edition) { flex-basis: 100%; order: 3; font-size: 12px; }
@@ -341,6 +342,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   [data-catalogo-general] :is(a, button) { transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out, transform 160ms ease-out; }
+  [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a::after,
+  [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child::after { transition: transform 160ms ease-out; }
 }
 @media (hover: hover) and (pointer: fine) {
   [data-catalogo-general] .sd-catalog-welcome-action:hover { background: #f5ced8; border-color: #f5ced8; }
@@ -358,6 +361,8 @@
   [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a:hover,
   [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child:not(:disabled):hover,
   [data-catalogo-general] .sd-catalog-refresh:not(:disabled):hover, [data-catalogo-general] .sd-catalog-footer a:hover { transform: translateY(-1px); }
+  [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a:hover::after,
+  [data-catalogo-general] .sd-catalog-grid article > div[aria-busy] > button:first-child:not(:disabled):hover::after { transform: translate(1px, -1px); }
   [data-catalogo-general] :is(.sd-catalog-welcome-action, .sd-catalog-primary, .sd-catalog-header-link):active,
   [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a:active,
   [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child:not(:disabled):active,
