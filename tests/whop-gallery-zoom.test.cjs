@@ -167,3 +167,19 @@ test('ordinary approved local photos request responsive thumbnails and fall back
  const differentHost=foto({...p,fotoUrl:uploadUrl.replace('assets-2-prod.whop.com','other.example.com')}).props.children
  assert.equal(differentHost.props.srcSet,undefined)
 })
+
+
+test('all final ivory product squares bypass previous optical crops and use responsive verified sources',()=>{
+ const photos=[{"id":"prod_kjjWuUdS3AByX","path":"/catalogo/mujerblack/prod_kjjWuUdS3AByX-marfil-final.webp","w":900,"h":900},{"id":"prod_WANBGJe2DP9dj","path":"/catalogo/mujerblack/prod_WANBGJe2DP9dj-marfil-final.webp","w":900,"h":900},{"id":"prod_gmFo2RWQsF9XG","path":"/catalogo/mujerblack/prod_gmFo2RWQsF9XG-marfil-final.webp","w":900,"h":900},{"id":"prod_VLDxMKRWphJjs","path":"/catalogo/mujerblack/prod_VLDxMKRWphJjs-marfil-final.webp","w":720,"h":720},{"id":"prod_FHw7wCcvJs7x0","path":"/catalogo/mujerblack/prod_FHw7wCcvJs7x0-marfil-final.webp","w":720,"h":720},{"id":"prod_EjlbXloeVkei8","path":"/catalogo/mujerblack/prod_EjlbXloeVkei8-marfil-final.webp","w":720,"h":720},{"id":"prod_nmq7d8Qr6hs8F","path":"/catalogo/mujerblack/prod_nmq7d8Qr6hs8F-marfil-final.webp","w":900,"h":900},{"id":"prod_RzAGbzZ9528tG","path":"/catalogo/mujerblack/prod_RzAGbzZ9528tG-marfil-final.webp","w":900,"h":900},{"id":"prod_22KCYOVJfsRsh","path":"/catalogo/mujerblack/prod_22KCYOVJfsRsh-marfil-final.webp","w":900,"h":900},{"id":"prod_j01YQUN4CK0hy","path":"/catalogo/mujerblack/prod_j01YQUN4CK0hy-marfil-final.webp","w":720,"h":720},{"id":"prod_MbtqJ1ZoHQqIb","path":"/catalogo/mujerblack/prod_MbtqJ1ZoHQqIb-marfil-final.webp","w":720,"h":720},{"id":"prod_DOSoxXkdmnmfb","path":"/catalogo/mujerblack/prod_DOSoxXkdmnmfb-marfil-final.webp","w":900,"h":900},{"id":"prod_NYl8XPzw4WBjv","path":"/catalogo/mujerblack/prod_NYl8XPzw4WBjv-marfil-final.webp","w":900,"h":900},{"id":"prod_MOryfuL1Ym7Aq","path":"/catalogo/mujerblack/prod_MOryfuL1Ym7Aq-marfil-final.webp","w":720,"h":720},{"id":"prod_peYALYAxnBIj6","path":"/catalogo/mujerblack/prod_peYALYAxnBIj6-marfil-final.webp","w":720,"h":720},{"id":"prod_Kf4HE0wEY5iJE","path":"/catalogo/mujerblack/prod_Kf4HE0wEY5iJE-marfil-final.webp","w":720,"h":720},{"id":"prod_P0iHcnPR8MSvo","path":"/catalogo/mujerblack/prod_P0iHcnPR8MSvo-marfil-final.webp","w":720,"h":720},{"id":"prod_MJ8mobjJmMrlP","path":"/catalogo/mujerblack/prod_MJ8mobjJmMrlP-marfil-final.webp","w":720,"h":720},{"id":"prod_XyDukxe9fVr1i","path":"/catalogo/mujerblack/prod_XyDukxe9fVr1i-marfil-final.webp","w":720,"h":720},{"id":"prod_7qYu7FWgiShMM","path":"/catalogo/mujerblack/prod_7qYu7FWgiShMM-marfil-final.webp","w":900,"h":900},{"id":"prod_8qsEmbnpg1hMc","path":"/catalogo/mujerblack/prod_8qsEmbnpg1hMc-marfil-final.webp","w":900,"h":900},{"id":"prod_JmtWLhxkuke7k","path":"/catalogo/mujerblack/prod_JmtWLhxkuke7k-marfil-final.webp","w":900,"h":900},{"id":"prod_o60590xtnrkQr","path":"/catalogo/mujerblack/prod_o60590xtnrkQr-marfil-final.webp","w":900,"h":900},{"id":"prod_VDV4dABSPtPmO","path":"/catalogo/mujerblack/prod_VDV4dABSPtPmO-marfil-final.webp","w":900,"h":900}]
+ for(const f of photos){
+  states.length=0
+  const p={id:f.id,nombre:'Foto aprobada',categoria:'carteras',foto:'disponible',fotoUrl:f.path,precioARS:'100000'}
+  function foto(){cursor=0;const tree=mod.exports.default({productos:[p]});const child=tree.props.children[0].props.children[0];return child.type(child.props)}
+  const image=foto().props.children
+  assert.equal(image.props.src,f.path)
+  assert.ok(image.props.srcSet.includes(encodeURIComponent(f.path)+'&w=384&q=75 384w'))
+  image.props.onLoad({currentTarget:{naturalWidth:f.w,naturalHeight:f.h}})
+  assert.equal(foto().props.children.props.style.transform,'none')
+  assert.equal(reviewedPhoto(f.id,f.path,f.w,f.h),undefined)
+ }
+})
