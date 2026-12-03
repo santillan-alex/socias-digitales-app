@@ -37,6 +37,7 @@ function setup(opts={}){
    proofSaved=true;return {data:'recorded'}
   }
   if(name==='claim_whop_reto_merchant_approval'){if(claimed||opts.duplicate)return {data:{status:'attempt_exists'}};claimed=true;return {data:{status:'claimed',attempt_id:attempt,user_id:userId,code:username,reference:opts.native?link:username,showcase_revision:3}}}
+  if(name==='claim_whop_reto_merchant_read_retry'){assert.equal(args.p_confirmed,true);if(claimed||opts.retryRejected)return {data:{status:'attempt_exists'}};claimed=true;return {data:{status:'claimed',attempt_id:attempt,user_id:userId,code:username,reference:username,showcase_revision:3}}}
   if(name==='confirm_whop_reto_merchant_write'){assert.equal(args.p_attempt,attempt);if(dispatch||opts.consentStale)return {data:false};dispatch=true;return {data:true}}
   throw Error('RPC')
  }}
@@ -128,4 +129,32 @@ test('admin review mode remains legacy for non-Reto, blocked on retired Reto and
 test('migration restricts claim/reservation to service, uses two independent uniqueness guards and does not grant access',()=>{
  const sql=read('supabase/migrations/20261203011550_whop_reto_merchant_approval.sql')
  assert.match(sql,/unique\(seller_id,whop_user_id\)/);assert.match(sql,/\(seller_id,lower\(code\)\)/);assert.match(sql,/on conflict do nothing returning attempt_id/);assert.match(sql,/dispatch_reserved_at is null/);assert.match(sql,/grant execute[^;]+to service_role;/s);assert.match(sql,/enable row level security/);assert.doesNotMatch(sql,/update public\.reto_diciembre_membresias|insert into public\.reto_diciembre_membresias|update public\.perfiles/i)
+})
+
+test('explicit pre-dispatch read retry uses only the dedicated claim and never falls back to ordinary approval',async()=>{
+ flags()
+ const req={...approval,retry:true}
+ for(const bad of [{...approval,retry:false},{...approval,retry:'true'},{...req,confirmed:false},{...req,extra:true}]){const r=setup();assert.equal(await r.m.ejecutarAprobacionWhopReto(webRequest,bad),'invalid_request');assert.deepEqual(r.calls,[])}
+ for(const opts of [{notAdmin:true},{flag:false},{retryRejected:true}]){const r=setup(opts);assert.notEqual(await r.m.ejecutarAprobacionWhopReto(webRequest,req),'created');assert(!r.calls.some(c=>c[0]==='providerPreflight'||c[0]==='providerWrite'||c[0]==='claim_whop_reto_merchant_approval'))}
+ const r=setup();assert.equal(await r.m.ejecutarAprobacionWhopReto(webRequest,req),'created');assert.equal(await r.m.ejecutarAprobacionWhopReto(webRequest,req),'attempt_exists');assert.equal(r.calls.filter(c=>c[0]==='providerWrite').length,1);assert(!r.calls.some(c=>c[0]==='claim_whop_reto_merchant_approval'));assert.equal(r.calls[0][0],'claim_whop_reto_merchant_read_retry')
+ const failed=setup({providerFail:true});assert.equal(await failed.m.ejecutarAprobacionWhopReto(webRequest,req),'read_unavailable');assert(!failed.calls.some(c=>c[0]==='providerWrite'||c[0]==='confirm_whop_reto_merchant_write'))
+ const a=setup({merchantStatus:'read_retry_ready'});assert.equal((await a.m.leerEstadosAprobacionWhopRetoAdmin(a.service,[{ownerId:owner,revision:1}])).get(owner),'read_retry_ready')
+})
+test('same-origin POST route forwards the explicit retry flag only to the authenticated retry handler',async()=>{
+ flags();const r=setup(),bounded=[]
+ const route=load('src/app/api/admin/whop-reto-merchant-approval/route.ts',{
+  '@/lib/whop-reto-merchant-admin-server':r.m,
+  '@/lib/class-cover-server':{leerImagenAcotada:async(req,max)=>{bounded.push(max);const a=new Uint8Array(await req.arrayBuffer());if(a.length>max)throw Error('too large');return a}},
+  '@/lib/whop-connection-server':{whopJson:(body,status)=>Response.json(body,{status})}
+ })
+ const req=(body,origin='https://example.invalid',query='')=>new Request('https://example.invalid/api/admin/whop-reto-merchant-approval'+query,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)})
+ assert.equal((await route.POST(req({...approval,retry:true},'https://elsewhere.invalid'))).status,403)
+ assert.equal((await route.POST(req({...approval,retry:true},'https://example.invalid','?retry=1'))).status,403)
+ assert.deepEqual(r.calls,[]);assert.equal(bounded.length,0)
+ assert.equal((await route.POST(req({...approval,retry:false}))).status,400)
+ assert.equal((await route.POST(req({...approval,retry:true,extra:'x'.repeat(1200)}))).status,400)
+ assert.deepEqual(r.calls,[])
+ const res=await route.POST(req({...approval,retry:true}));assert.equal(res.status,200);assert.deepEqual(await res.json(),{estado:'created'})
+ assert.equal(r.calls[0][0],'claim_whop_reto_merchant_read_retry');assert.equal(r.calls.filter(c=>c[0]==='providerWrite').length,1)
+ assert(bounded.every(n=>n===1024))
 })

@@ -174,9 +174,9 @@ export async function leerCodigosWhopAdmin(){
    return d?.state==='revisada'&&d.binding?.proofKind==='product_affiliate'&&!esCuentaPrueba(d.ownerId)&&singleCodeOwnerEnabled(d.ownerId)?[d]:[]
   })
   const upgradeStates=await leerEstadosAprobacionWhopRetoAdmin(db,candidates)
-  const upgrades=await Promise.all(candidates.filter(d=>['ready','proof_pending'].includes(upgradeStates.get(d.ownerId)??'')).map(async d=>{
+  const upgrades=await Promise.all(candidates.filter(d=>['ready','proof_pending','read_retry_ready'].includes(upgradeStates.get(d.ownerId)??'')).map(async d=>{
    const a=await ownerAlias(db,d.ownerId),merchantApproval=upgradeStates.get(d.ownerId)
-   return a&&a.revision===d.showcaseRevision&&(merchantApproval==='ready'||merchantApproval==='proof_pending')?{...d,alias:a.alias,merchantApproval}:null
+   return a&&a.revision===d.showcaseRevision&&(merchantApproval==='ready'||merchantApproval==='proof_pending'||merchantApproval==='read_retry_ready')?{...d,alias:a.alias,merchantApproval}:null
   }))
   return {status:200,rows:await conNombresDeAlumnas(db,[...rows,...upgrades.filter(row=>row!==null)]),limited:r.data.length>100||other.data.length>100}
  }catch{return {status:503,rows:[]}}

@@ -23,7 +23,7 @@ const userId=(x:unknown):x is string=>typeof x==='string'&&/^user_[A-Za-z0-9]{1,
 const clientId=(x:unknown):x is string=>typeof x==='string'&&/^app_[A-Za-z0-9]{1,80}$/.test(x)
 const code=(x:unknown):x is string=>typeof x==='string'&&/^[A-Za-z0-9-]{1,80}$/.test(x)
 const outcome=(x:unknown):x is EstadoAprobacionWhopReto=>typeof x==='string'&&(outcomes as readonly string[]).includes(x)
-export type EstadoMerchantAdmin='legacy'|'ready'|'waiting'|'proof_pending'|'attempt_exists'|'disabled'|'claimed'|'unavailable'|EstadoAprobacionWhopReto
+export type EstadoMerchantAdmin='legacy'|'ready'|'read_retry_ready'|'waiting'|'proof_pending'|'attempt_exists'|'disabled'|'claimed'|'unavailable'|EstadoAprobacionWhopReto
 export type ResultadoMerchantAdmin=EstadoAprobacionWhopReto|'proof_pending'|'attempt_exists'|'disabled'|'denied'|'unavailable'|'invalid_request'
 type DB=ReturnType<typeof createAdminClient>
 type Session={actor:string;session:string}
@@ -77,7 +77,7 @@ export async function leerEstadosAprobacionWhopRetoAdmin(db:DB,rows:readonly Pic
    else if(!enabled(row.ownerId))status='disabled'
    else if(a){
     const args={p_actor:a.actor,p_session:a.session,p_owner:row.ownerId,p_expected:row.revision,p_client_id:process.env.WHOP_OAUTH_CLIENT_ID!}
-    const r=await db.rpc('read_whop_reto_merchant_approval',args);if(!r.error&&(r.data==='ready'||r.data==='waiting'||r.data==='claimed'||outcome(r.data)))status=r.data
+    const r=await db.rpc('read_whop_reto_merchant_approval',args);if(!r.error&&(r.data==='ready'||r.data==='read_retry_ready'||r.data==='waiting'||r.data==='claimed'||outcome(r.data)))status=r.data
     if(status==='created'||status==='already_active'){
      const current=await readRecord(db,row.ownerId)
      if(current?.revision===row.revision&&current.state==='revisada'&&current.binding?.proofKind==='product_affiliate'){
@@ -92,8 +92,10 @@ export async function leerEstadosAprobacionWhopRetoAdmin(db:DB,rows:readonly Pic
  }))
  return m
 }
-function adminInput(raw:unknown):{ownerId:string;expected:number}|null{
- return object(raw)&&Object.keys(raw).sort().join(',')==='confirmed,expected,ownerId'&&raw.confirmed===true&&idReto(raw.ownerId)&&versionReto(raw.expected)?{ownerId:raw.ownerId,expected:raw.expected}:null
+function adminInput(raw:unknown):{ownerId:string;expected:number;retry:boolean}|null{
+ if(!object(raw)||raw.confirmed!==true||!idReto(raw.ownerId)||!versionReto(raw.expected))return null
+ const keys=Object.keys(raw).sort().join(',');if(keys!=='confirmed,expected,ownerId'&&!(keys==='confirmed,expected,ownerId,retry'&&raw.retry===true))return null
+ return {ownerId:raw.ownerId,expected:raw.expected,retry:raw.retry===true}
 }
 /** The general proof is additive: retain the source product binding for all
  * historical sales. A successful durable attempt (not a UI assertion) is
@@ -132,10 +134,10 @@ export async function ejecutarAprobacionWhopReto(request:Request,raw:unknown):Pr
   const a=await adminSession(request);if(!a)return 'denied'
   if(!enabled(input.ownerId)||!(await import('./whop-single-affiliate-server')).singleCodeOwnerEnabled(input.ownerId))return 'disabled'
   const db=createAdminClient(),client=process.env.WHOP_OAUTH_CLIENT_ID!,args={p_actor:a.actor,p_session:a.session,p_owner:input.ownerId,p_expected:input.expected,p_client_id:client}
-  const claim=await db.rpc('claim_whop_reto_merchant_approval',args),row=claim.data
+  const claim=input.retry?await db.rpc('claim_whop_reto_merchant_read_retry',{...args,p_confirmed:true}):await db.rpc('claim_whop_reto_merchant_approval',args),row=claim.data
   if(claim.error||!object(row))return 'unavailable'
   if(row.status==='denied'||row.status==='blocked')return row.status
-  if(row.status==='attempt_exists')return await recoverGeneralProof(db,args,startedAt)
+  if(row.status==='attempt_exists')return input.retry?'attempt_exists':await recoverGeneralProof(db,args,startedAt)
   if(row.status!=='claimed'||!idReto(row.attempt_id)||!userId(row.user_id)||!code(row.code)||typeof row.reference!=='string'||!versionReto(row.showcase_revision))return 'unavailable'
   const attempt=row.attempt_id,uid=row.user_id,username=row.code,reference=row.reference
   let final:EstadoAprobacionWhopReto='write_unconfirmed'

@@ -86,3 +86,17 @@ test('an unrelated review cannot show a general approval or fall back to legacy 
   assert.equal(all(tree).some(n=>n.type==='input'),false)
  }
 })
+
+test('only exact safe-read retry state offers a separately confirmed retry; terminal, reserved and unconfirmed states cannot retry',async()=>{
+ for(const state of ['read_unavailable','claimed','write_unconfirmed','write_denied','blocked','identity_unconfirmed','created','already_active']){
+  const base={...rules.singleCodeDto(row(pending),pending),alias:'socia-fixture',merchantApproval:state}
+  const ui=harness({initial:[base]},{}).render();assert.equal(ctl(ui,'Reintentar comprobación y aceptar'),undefined,state)
+ }
+ const base={...rules.singleCodeDto(row(pending),pending),alias:'socia-fixture',merchantApproval:'read_retry_ready'},calls=[]
+ const ui=harness({initial:[base]},{fetch:async(url,options)=>{calls.push([url,JSON.parse(options.body)]);return{ok:true,json:async()=>({estado:'created'})}}})
+ let tree=ui.render(),label='Reintentar comprobación y aceptar';assert.match(content(tree),/Falló la consulta anterior antes de enviar el alta/);assert.equal(ctl(tree,label).props.disabled,true)
+ ctl(tree,label).props.onClick();await settle();assert.equal(calls.length,0)
+ all(tree).find(n=>n.type==='input').props.onChange({target:{checked:true}})
+ const button=ctl(ui.render(),label);button.props.onClick();button.props.onClick();await settle();assert.deepEqual(calls,[['/api/admin/whop-reto-merchant-approval',{ownerId:pending,expected:1,confirmed:true,retry:true}]])
+ assert.equal(ctl(ui.render(),label),undefined)
+})
