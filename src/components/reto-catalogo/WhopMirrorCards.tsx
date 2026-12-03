@@ -67,6 +67,8 @@ const FOTOS_IDENTICAS_REVISADAS=[
  {productId:'prod_46d2o7Cf2Qhpc',url:'/catalogo/mujerblack/reto-2026-row-436-flor-v4.webp',canonId:'prod_eff1x8h7SQ5AF',canonUrl:'/catalogo/mujerblack/reto-2026-row-435-flor-v4.webp'},
  {productId:'prod_XHjxI42xCivEb',url:'/catalogo/mujerblack/reto-2026-row-454-flor-v4.webp',canonId:'prod_rhTVj6lsEJ2xr',canonUrl:'/catalogo/mujerblack/reto-2026-row-453-flor-v4.webp'},
  {productId:'prod_g33Q6pmTyDh9j',url:'/catalogo/mujerblack/reto-2026-row-455-flor-v4.webp',canonId:'prod_rhTVj6lsEJ2xr',canonUrl:'/catalogo/mujerblack/reto-2026-row-453-flor-v4.webp'},
+ {productId:'prod_3IBM9iEDeejwi',url:'/catalogo/mujerblack/reto-2026-row-419-flor-v5.webp',canonId:'prod_z0ecaQb8STHws',canonUrl:'/catalogo/mujerblack/reto-2026-row-418-flor-v5.webp'},
+ {productId:'prod_46d2o7Cf2Qhpc',url:'/catalogo/mujerblack/reto-2026-row-436-flor-v5.webp',canonId:'prod_eff1x8h7SQ5AF',canonUrl:'/catalogo/mujerblack/reto-2026-row-435-flor-v5.webp'},
 ] as const
 export function fuenteOptimizadaCatalogo(raw:unknown,productId:string):string|null{
  const aprobada=fotoCatalogoPublica(raw,productId)
