@@ -12,8 +12,8 @@ const sequence=loadPure('lib/reto-class-sequence.ts'),catalog=loadPure('lib/cata
 let selected,changed,focused,scrolled
 const tabs=loadPure('app/reto-diciembre/RetoClassroomTabs.tsx',{'./RetoClassroom.module.css':{default:styles},react:{...React,useState:initial=>[selected??initial,n=>{changed=n}],useRef:()=>({current:Array.from({length:5},(_,i)=>({focus(){focused=i},scrollIntoView(opts){assert.equal(opts.inline,'start');scrolled=i}}))})}})
 const whatsapp=loadPure('lib/reto-whatsapp-group-server.ts',{'server-only':{}})
-const dashboardData=loadPure('lib/reto-negocio-dashboard-ui.ts'),calendar=loadPure('components/reto/RetoCalendarioNegocio.tsx',{'@/lib/reto-negocio-dashboard-ui':dashboardData,'./RetoNegocioDashboard.module.css':{default:styles}}),dashboard=loadPure('components/reto/RetoNegocioDashboard.tsx',{'@/lib/reto-negocio-dashboard-ui':dashboardData,'./RetoCalendarioNegocio':calendar,'./RetoNegocioDashboard.module.css':{default:styles}})
-const mocks={'@/components/reto/RetoNegocioDashboard':dashboard,'@/lib/reto-whatsapp-group-server':whatsapp,'@/components/reto/RetoRedesDeferred':{default:()=>React.createElement('div',{'data-redes':'own',id:'para-redes-reto'},'Para redes.')},'@/lib/reto-class-sequence':sequence,'@/lib/catalogo-personal':catalog,'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},'./RetoClassroomTabs':tabs,'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')}}
+const dashboardData=loadPure('lib/reto-negocio-dashboard-ui.ts'),personal=loadPure('lib/reto-agenda-personal-ui.ts',{'./reto-negocio-dashboard-ui':dashboardData}),calendar=loadPure('components/reto/RetoCalendarioNegocio.tsx',{'@/lib/reto-negocio-dashboard-ui':dashboardData,'@/lib/reto-agenda-personal-ui':personal,'./RetoAgendaPersonal.module.css':{default:styles},'./RetoNegocioDashboard.module.css':{default:styles}}),dashboard=loadPure('components/reto/RetoNegocioDashboard.tsx',{'@/lib/reto-negocio-dashboard-ui':dashboardData,'./RetoCalendarioNegocio':calendar,'./RetoNegocioDashboard.module.css':{default:styles}})
+const mocks={'@/components/reto/RetoMensajeDiarioRefresh':{default:()=>null},'@/components/reto/RetoNegocioDashboard':dashboard,'@/lib/reto-whatsapp-group-server':whatsapp,'@/components/reto/RetoRedesDeferred':{default:()=>React.createElement('div',{'data-redes':'own',id:'para-redes-reto'},'Para redes.')},'@/lib/reto-class-sequence':sequence,'@/lib/catalogo-personal':catalog,'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},'./RetoClassroomTabs':tabs,'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')}}
 const mod={exports:{}}
 new Function('require','module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(name=>mocks[name]??require(name),mod,mod.exports)
 const Classroom=mod.exports.default
@@ -96,10 +96,10 @@ test('revenue, commission, catalogue and manual sales are exclusive to Mi negoci
 test('missing or invalid business data is not rendered as zero or as an achieved milestone',()=>{
  for(const value of [null,undefined,NaN,-1,Infinity]){
   const result=html({...connected,negocio:{facturacionUSD:value,comisionUSD:value,puntos:value}},4)
-  assert.doesNotMatch(result,/¡Meta alcanzada!|<progress/);assert.match(result,/Tus importes aparecerán cuando haya ventas verificadas/)
+  assert.doesNotMatch(result,/¡Meta alcanzada!|<progress/);assert.match(result,/Comprobando tus ventas…/);assert.doesNotMatch(result,/\$\s*0/)
  }
  const zero=html({...connected,negocio:{facturacionUSD:0,comisionUSD:0,puntos:0}},4)
- assert.match(zero,/value="0"/);assert.doesNotMatch(zero,/¡Meta alcanzada!|Tus importes aparecerán/)
+ assert.match(zero,/value="0"/);assert.doesNotMatch(zero,/¡Meta alcanzada!/)
 })
 test('connected ranking, celebration, sharing, orders, calendar and Socias proposal are exclusive to Mi negocio',()=>{
  const ranking=React.createElement('section',null,'Ranking de facturación verificada'),premios=React.createElement('div',null,'Felicitaciones Alumna'),calendario=React.createElement('div',null,'Agenda privada'),pedidos=React.createElement('section',{'data-pedidos':'own'},'Mis pedidos')
@@ -244,4 +244,13 @@ test('Mi negocio saluda según la hora argentina y mantiene el mensaje sin modif
  assert.match(vista,/(?:Buenos días|Buenas tardes|Buenas noches), Flor/)
  assert.match(vista,/Otro día más para romperla\./)
  assert.match(vista,/1 USD facturado = 1 punto/)
+})
+
+test('configured daily focus shows the supplied greeting and one contextual action only in Mi negocio',()=>{
+ const fixture={...connected,mensajeDiario:{fecha:'2026-12-04',saludo:'¡Buenas tardes, Alex!',mensaje:'Hoy es un día para aprender.',accion:'agenda'}}
+ const business=html(fixture,4);assert.match(business,/¡Buenas tardes, Alex!/);assert.match(business,/Hoy es un día para aprender/);assert.match(business,/href="#reto-agenda-personal"/)
+ assert.doesNotMatch(business,/Otro día más para romperla.|#reto-tareas-personales/)
+ for(let step=0;step<4;step++)assert.doesNotMatch(html(fixture,step),/Hoy es un día para aprender/)
+ assert.match(html({...fixture,mensajeDiario:{...fixture.mensajeDiario,accion:'tareas'}},4),/href="#reto-tareas-personales"/)
+ assert.match(html({...fixture,mensajeDiario:{...fixture.mensajeDiario,accion:'clases'}},4),/Ir a mis clases/)
 })

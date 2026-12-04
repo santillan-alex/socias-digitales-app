@@ -377,3 +377,63 @@
  .business .goalsHeading{margin-top:25px}
  .business .goal .goalNumber>span{display:inline;margin-left:5px;font-size:12px}
 }
+
+/* Mi negocio — a high-character editorial welcome, without changing the route. */
+.businessGreeting{position:relative;isolation:isolate;min-height:198px;padding:29px 31px;border-radius:27px;background:radial-gradient(circle at 88% 15%,#9f4560 0,transparent 44%),linear-gradient(120deg,#521a2b,#76253d 67%,#5c1b31);color:#fff8ef;box-shadow:0 13px 29px #5c1b3124;overflow:hidden}
+.businessGreeting::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(126deg,transparent 52%,#fff4e50c 52.2%,transparent 52.4%,transparent 59%,#fff4e510 59.2%,transparent 59.4%);pointer-events:none}
+.businessGreeting>div.businessWelcomeCopy{min-width:0;max-width:76%;z-index:2;position:relative}
+.businessGreeting .eyebrow{font-size:10px;letter-spacing:.20em;color:#ffccda}
+.dashboard .businessGreeting h2{font-size:clamp(39px,5.5vw,64px);line-height:1.08;letter-spacing:-.043em;font-weight:500;margin-top:10px;color:#fff8ef;overflow-wrap:anywhere}
+.businessGreeting>div.businessWelcomeCopy>p:not(.eyebrow){font-size:clamp(13px,1.6vw,16px);max-width:580px;line-height:1.6;color:#ffe7df;margin-top:11px}
+.businessEdition{position:absolute;right:18px;top:18px;z-index:2;border-color:#ffffff35;background:#ffffff14;color:#fff6ec;backdrop-filter:none;font-size:10px;letter-spacing:.015em}
+.businessEdition>span{color:#ffc8da}
+.businessEmblem{position:absolute;right:3%;bottom:-80px;width:295px;height:295px;display:grid;place-items:center;pointer-events:none;opacity:.96}
+.emblemOrbit{position:absolute;inset:10%;border:1px solid #fad9d44d;border-radius:50%;transform:rotate(-25deg)}
+.emblemOrbit::before,.emblemOrbit::after{content:"";position:absolute;inset:17px;border:1px solid #fad9d42b;border-radius:50%}.emblemOrbit::after{inset:-20px}
+.emblemStar{font-size:155px;line-height:1;color:#f5c2d7;font-family:Georgia,serif;text-shadow:0 0 28px #f4cad83a;transform:rotate(10deg)}
+.emblemDot,.emblemSmall{position:absolute;font-size:30px;color:#ffdbc8;line-height:1;top:24%;right:4%}.emblemSmall{font-size:23px;top:10%;left:11%;right:auto}
+.focusAction{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:99px;padding:9px 16px;background:#f8d7e2;color:#611c36;font-size:13px;font-weight:700;text-decoration:none;margin-top:16px;border:1px solid #f6d1dd}
+.dashboard .focusAction svg{width:18px;height:18px}
+.business .businessTools{gap:12px;margin-top:14px}
+.business .catalogTool{border-radius:23px;background:linear-gradient(145deg,#7a2844,#8f3754);border-color:#76243e;box-shadow:0 5px 12px #7a28441f}
+.business .catalogTool .toolCard,.business .catalogTool .toolCard strong,.business .catalogTool .toolCard small,.business .catalogTool .toolCard svg{color:#fff7f2}
+.business .catalogTool .toolCard{padding:17px 15px}
+.business .toolCard{min-height:94px;border-radius:23px;box-shadow:0 5px 14px #4d2d2808}
+.business .toolCard:nth-child(2){background:linear-gradient(160deg,#fbf2e2,#efdfc6);border-color:#e8d6bd}
+.business .toolCard:nth-child(3){background:linear-gradient(145deg,#f3f5e9,#dce9d9);border-color:#c9dbc8}
+.business .goalsHeading{gap:10px;align-items:center;margin-top:30px}
+.business .goalsHeading>div{min-width:0;flex:1}
+.business .goalsHeading h3{font-family:var(--font-playfair),Georgia,serif;font-weight:600;font-size:clamp(24px,3vw,32px);line-height:1.2;color:#342526}
+.business .goalsHeading>div>.eyebrow{font-size:9px;letter-spacing:.17em}
+.business .goalsHeading>span{font-size:11px;color:#655b56;white-space:normal;text-align:right}
+.business .goals{gap:13px}
+.business .goal{min-width:0;border-radius:23px;padding:20px;background:linear-gradient(145deg,#fffdfa,#f9eee7);box-shadow:0 5px 17px #4d2d2806}
+.business .goal:nth-child(2){background:linear-gradient(145deg,#fbf0f5,#efd2de)}
+.business .goal:nth-child(3){background:linear-gradient(145deg,#fbf4e2,#f3e1bb)}
+.business .goalReached{border-color:#8fb49a!important;background:linear-gradient(145deg,#e5efe6,#cbe1cc)!important}
+.business .rewardIcon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#ffffffaa;color:#7c2945}
+.business .rewardIcon svg{width:23px;height:23px}
+.business .goalReached .rewardIcon{background:#294a38;color:#fffdfa}
+.business .goal h4{font-size:18px;font-weight:700;color:#39252a}
+.business .goal progress{height:9px;border-radius:99px}
+.business .goalProgress{font-size:12px;font-weight:600;color:#655b56}
+@media(max-width:680px){
+ .businessGreeting{min-height:178px;padding:24px 17px;border-radius:23px;align-items:flex-start}
+ .businessGreeting>div.businessWelcomeCopy{max-width:100%;padding-top:17px}
+ .dashboard .businessGreeting h2{font-size:clamp(38px,10vw,49px);max-width:100%}
+ .businessEdition{padding:5px 8px;top:11px;right:11px;font-size:9px}
+ .businessEdition>span{font-size:12px}
+ .businessEmblem{right:-63px;bottom:-72px;width:215px;height:215px;opacity:.25}
+ .emblemStar{font-size:115px}
+ .business .businessTools{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+ .business .catalogTool{grid-column:1/-1;border-radius:20px}
+ .business .toolCard{min-height:80px;padding:12px 11px;border-radius:17px;gap:7px}
+ .business .toolCard>svg:first-child{width:22px;height:22px}
+ .business .toolCard strong{font-size:12px}
+ .business .toolCard small{font-size:10px}
+ .business .goals{grid-template-columns:minmax(0,1fr)}
+ .business .goal{padding:16px}
+ .business .goalsHeading>span{font-size:10px;max-width:91px}
+}
+@media(max-width:360px){.business .toolCard>svg:last-child{width:14px;height:14px}.businessGreeting{padding-inline:15px}.dashboard .businessGreeting h2{font-size:36px}.business .toolCard strong{font-size:11px}.business .toolCard small{font-size:9px}}
+@media(prefers-reduced-motion:no-preference){.emblemStar{animation:retoEmblem .75s cubic-bezier(.16,.6,.3,1) both}@keyframes retoEmblem{from{transform:rotate(-12deg) scale(.84);opacity:.55}to{transform:rotate(10deg) scale(1);opacity:1}}.business .goal{transition:transform .22s ease,box-shadow .22s ease}.focusAction{transition:background .2s ease,transform .2s ease}@media(hover:hover){.business .goal:hover{transform:translateY(-3px);box-shadow:0 10px 23px #4d2d2814}.focusAction:hover{transform:translateY(-2px);background:#fff0f4}}}

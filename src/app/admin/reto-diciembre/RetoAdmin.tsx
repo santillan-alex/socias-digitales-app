@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation'
 import RetoUpload from './RetoUpload'
 import RetoRegistroLink from './RetoRegistroLink'
 import RetoWorkflowNav from './RetoWorkflowNav'
+import RetoMensajeDiarioAdmin from './RetoMensajeDiarioAdmin'
 import {RetoPremiosBadge} from '@/components/reto/RetoPremios'
 type Member={id:string;nombre:string;estado:string;email:string;confirmada:boolean|null;encuestaCompleta:boolean|null;cuentaActiva:boolean|null;esPrueba?:boolean;flujoWhop?:boolean;whopEstado?:'pendiente'|'revisada'|'rechazada'|'retirada'|'sin_vincular'|null}
 type Class={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;tieneVideo:boolean;tipo?:'bienvenida'|'clase'}
@@ -36,6 +37,7 @@ export default function RetoAdmin({miembros,clases,aprendizajeHabilitado=false,e
  <RetoRegistroLink/>
  <RetoWorkflowNav encuesta={encuestaRetoActiva}/>
  <RetoPremiosBadge/>
+ <RetoMensajeDiarioAdmin/>
  {error&&<p role="alert" className="mt-4 rounded-xl bg-[#F4CAD8] p-4 text-sm text-[#7C1D2A]">{error}</p>}
  {notice&&<p role="status" className="mt-4 text-sm text-[#294A38]">{notice}</p>}
  <section id="inscripciones" className="mt-8 scroll-mt-24"><h2 className="font-serif text-2xl">Inscripciones</h2><p className="mt-2 text-sm text-[#655B56]">La inscripción al Reto es gratuita: cuenta activa, correo confirmado y encuesta completa. Whop se confirma por separado para habilitar las clases y el catálogo. Los demás programas no cambian.</p>

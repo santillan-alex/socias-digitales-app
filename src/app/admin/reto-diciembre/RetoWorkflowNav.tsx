@@ -1,4 +1,5 @@
 const items=[
+ {href:'#saludos-diarios',title:'Saludo del día',description:'Programá el mensaje de Mi negocio.'},
  {href:'#inscripciones',title:'Inscripciones',description:'Empezá por las cuentas y sus pasos de ingreso.'},
  {href:'/admin/whop-single-code',title:'Solicitudes de afiliación',description:'Revisá las solicitudes de afiliación.'},
  {href:'#clases',title:'Clases del Reto',description:'Bienvenida, carga de videos y publicación.'},

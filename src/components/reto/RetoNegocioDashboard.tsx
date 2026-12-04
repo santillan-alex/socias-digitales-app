@@ -32,41 +32,75 @@ export function ObjetivoNegocioReto({meta,loading,error,ocupado,alGuardar}:{meta
  const avance=avanceMetaReto(meta),valido=objetivoRetoUI(valor)
  const objetivoConfigurado=meta!==null&&meta.objetivoUSD!==null
  function editar(){if(!meta?.editable)return;setValor(meta?.objetivoUSD?.toString()??'');setEdit(true)}
- return <section className={s.goalCard} aria-label="Objetivo personal del Reto"><div className={s.cardHeading}><div><p className={s.overline}>Tu meta personal</p><h3>Objetivo mensual</h3></div><span className={s.roundIcon}><Icono tipo="meta"/></span></div>
+ return <section className={`${s.goalCard} ${avance?.faltanteUSD===0?s.goalComplete:''}`} aria-label="Objetivo personal del Reto"><div className={s.cardHeading}><div><p className={s.overline}>Tu meta personal</p><h3>Objetivo mensual</h3></div><span className={s.roundIcon}><Icono tipo="meta"/></span></div>
   {meta?<><p className={s.cardHint}>{nombreMes(meta.mes)} · Facturación verificada</p><AnilloMeta porcentaje={avance?.porcentaje??null}/>{objetivoConfigurado?<div className={s.goalNumbers}><p><span>Facturado</span><strong>{monedaUSD(meta.facturacionUSD)} <small>USD</small></strong></p><p><span>Objetivo</span><strong>{monedaUSD(meta.objetivoUSD)} <small>USD</small></strong></p></div>:<p className={s.goalPrompt}>Definí cuánto querés facturar este mes.</p>}
    {objetivoConfigurado&&meta.objetivoARS!==null&&<p className={s.goalEquivalent}>Equivale a {pesos(meta.objetivoARS)} ARS</p>}
-   {avance&&<div className={s.missingMeta}><span>{avance.faltanteUSD===0?'¡Objetivo cumplido!':'Te falta'}</span>{avance.faltanteUSD>0&&<strong>{monedaUSD(avance.faltanteUSD)} USD</strong>}</div>}
+   {avance&&<div className={`${s.missingMeta} ${avance.faltanteUSD===0?s.missingComplete:''}`}><span>{avance.faltanteUSD===0?<><span aria-hidden="true">✳ </span>¡Objetivo cumplido!</>:'Te falta'}</span>{avance.faltanteUSD>0&&<strong>{monedaUSD(avance.faltanteUSD)} USD</strong>}</div>}
    {meta.editable?(edit?<form className={s.goalEditor} onSubmit={e=>{e.preventDefault();if(valido&&!ocupado&&meta.editable)void alGuardar(valido,meta).then(ok=>{if(ok)setEdit(false)})}}><label htmlFor={id}>Nuevo objetivo (USD)</label><input id={id} inputMode="decimal" maxLength={16} placeholder="Ej. 500" value={valor} onChange={e=>setValor(e.currentTarget.value)} disabled={ocupado}/><div className={s.goalChips}>{['300','1000','1500'].map(n=><button type="button" onClick={()=>setValor(n)} disabled={ocupado} key={n}>{n}</button>)}</div><div className={s.goalActions}><button type="submit" className={s.primaryButton} disabled={ocupado||!valido}>{ocupado?'Guardando…':'Guardar'}</button><button type="button" className={s.smallButton} disabled={ocupado} onClick={()=>setEdit(false)}>Cancelar</button></div></form>:<button type="button" className={s.goalEdit} disabled={ocupado||loading} onClick={editar}>{objetivoConfigurado?'Editar objetivo':'Definir objetivo'} <span aria-hidden="true">↗</span></button>):<span className={s.closedGoal}>Edición finalizada</span>}
   </>:<><AnilloMeta porcentaje={null} desconocido/><p className={s.emptyText}>{loading?'Comprobando tu objetivo…':error||'Tu objetivo todavía no está disponible.'}</p></>}
  </section>
 }
+type SnapshotNegocio={facturacionUSD:number|null;comisionUSD:number|null;puntos:number|null}
+const montoValido=(n:number|null|undefined)=>typeof n==='number'&&Number.isFinite(n)&&n>=0?n:null
+/** Draw only real observations. Gaps in commission verification remain gaps. */
+export function segmentosSerie(valores:readonly (number|null)[],width=240,height=54){
+ const max=Math.max(0,...valores.filter((n):n is number=>n!==null)),pad=4
+ const x=(i:number)=>pad+(width-2*pad)*(valores.length<=1?.5:i/(valores.length-1))
+ const y=(n:number)=>height-pad-(height-2*pad)*(max>0?n/max:0)
+ const paths:string[]=[],puntos:{x:number;y:number}[]=[]
+ let tramo=''
+ valores.forEach((n,i)=>{if(n===null){if(tramo)paths.push(tramo);tramo='';return}const punto={x:x(i),y:y(n)};puntos.push(punto);tramo+=(tramo?' L':'M')+punto.x.toFixed(2)+' '+punto.y.toFixed(2)})
+ if(tramo)paths.push(tramo)
+ return {paths,puntos}
+}
+function MiniSerie({valores,titulo,tone}:{valores:readonly(number|null)[];titulo:string;tone:'rose'|'green'}){
+ const id=useId(),fig=segmentosSerie(valores)
+ if(!fig.puntos.length)return <div className={s.miniEmpty} aria-label={titulo}>{'—'}</div>
+ return <svg className={s.miniChart} viewBox="0 0 240 54" role="img" aria-labelledby={id} preserveAspectRatio="none"><title id={id}>{titulo}</title>
+  <line x1="4" x2="236" y1="50" y2="50" stroke="currentColor" opacity=".16" strokeDasharray="3 4"/>
+  {fig.paths.map((d,i)=><path key={i} d={d} className={tone==='rose'?s.roseTrace:s.greenTrace} fill="none" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>)}
+  {fig.puntos.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={fig.puntos.length===1?3.2:1.7} fill="currentColor"/>)}
+ </svg>
+}
+export function MetricasNegocioReto({data,periodo,negocio,loading,error}:{data:DatosNegocioReto|null;periodo:PeriodoNegocioReto;negocio?:SnapshotNegocio;loading:boolean;error:string}){
+ const actual=data?.periodo===periodo&&!loading&&!error?data:null, fallback=periodo==='mes'&&!error&&loading&&!data?negocio:undefined
+ const etiqueta = periodo==='mes'&&!actual&&!error&&loading&&!data?'de la edición':etiquetaPeriodoReto[periodo]
+ const gross=actual?actual.totales.facturacionUSD:montoValido(fallback?.facturacionUSD),comision=actual?actual.totales.comisionUSD:montoValido(fallback?.comisionUSD),puntos=montoValido(negocio?.puntos)
+ return <div className={s.metricGrid} aria-label="Indicadores de mi negocio">
+  <article className={`${s.metricTile} ${s.grossTile}`}><div className={s.metricTop}><span>Mi facturación</span><span className={s.metricIcon}><Icono tipo="grafico"/></span></div><p className={s.metricValue}>{monedaUSD(gross)} <small>USD</small></p><div className={s.metricCaption}>{actual?etiquetaPeriodoReto[periodo]:etiqueta==='de la edición'?'Facturación de la edición':etiqueta}{actual?<span>{actual.totales.ventas} {actual.totales.ventas===1?'venta':'ventas'}</span>:null}</div>{actual&&<MiniSerie valores={actual.dias.map(d=>d.facturacionUSD)} titulo="Facturación diaria verificada del período" tone="rose"/>}</article>
+  <article className={`${s.metricTile} ${s.commissionTile}`}><div className={s.metricTop}><span>Mi comisión</span><span className={s.metricIcon}><Icono tipo="check"/></span></div><p className={s.metricValue}>{monedaUSD(comision)} <small>USD</small></p><div className={s.metricCaption}>{actual?etiquetaPeriodoReto[periodo]:etiqueta==='de la edición'?'Comisiones de la edición':etiqueta}{(actual?.totales.comisionUSD===null||fallback?.comisionUSD===null)?<span>Por verificar</span>:null}</div>{actual&&<MiniSerie valores={actual.dias.map(d=>d.comisionUSD)} titulo="Comisión verificada por día; los días pendientes se dejan sin traza" tone="green"/>}</article>
+  <article className={`${s.metricTile} ${s.pointsTile}`}><div className={s.metricTop}><span>Mis puntos</span><span className={s.metricIcon}><Icono tipo="meta"/></span></div><p className={s.metricValue}>{puntos===null?'—':numeroRetoDashboard(puntos)} <small>pts</small></p><div className={s.metricCaption}>Ranking de esta edición</div><p className={s.pointsRule}><span aria-hidden="true">✳</span> 1 USD facturado = 1 punto</p></article>
+ </div>
+}
 function trazos(dias:DiaNegocioReto[]){
- const width=348,height=173,left=42,right=9,top=11,bottom=27,grafW=width-left-right,grafH=height-top-bottom,max=Math.max(0,...dias.map(d=>d.facturacionUSD))
+ const width=600,height=228,left=48,right=12,top=14,bottom=32,grafW=width-left-right,grafH=height-top-bottom,max=Math.max(0,...dias.map(d=>Math.max(d.facturacionUSD,d.comisionUSD??0)))
  const scale=max===0?1:Math.pow(10,Math.floor(Math.log10(max))),maxY=max===0?0:Math.ceil(max/scale)*scale
- const step=grafW/Math.max(dias.length,1),puntos=dias.map((d,i)=>({x:left+step*(i+.5),y:top+grafH*(1-(maxY?d.facturacionUSD/maxY:0)),d}))
+ const step=grafW/Math.max(dias.length,1),y=(n:number)=>top+grafH*(1-(maxY?n/maxY:0)),puntos=dias.map((d,i)=>({x:left+step*(i+.5),y:y(d.facturacionUSD),cy:d.comisionUSD===null?null:y(d.comisionUSD),d}))
  return {width,height,left,right,top,bottom,grafW,grafH,maxY,step,puntos}
 }
 export function GraficoVentasReto({dias}:{dias:DiaNegocioReto[]}){
  const fig=trazos(dias),{width,height,left,right,top,grafH,maxY,step,puntos}=fig,baseline=top+grafH,has=maxY>0
- const columnas=Math.min(14,step*.65),labels=[0,.5,1],hayVentas=dias.some(d=>d.ventas>0)
- const cada=Math.max(1,Math.ceil(dias.length/6))
- const titleId=useId()
- return <><svg viewBox={`0 0 ${width} ${height}`} className={s.chartGraph} role="img" aria-labelledby={titleId} preserveAspectRatio="xMidYMid meet"><title id={titleId}>{'Facturación diaria del período seleccionado en dólares. '+(has?'El detalle por día está disponible debajo del gráfico.':hayVentas?'Facturación visible menor a un centavo de dólar.':'No hubo ventas verificadas.')}</title>
-  {labels.map(frac=>{const y=baseline-frac*grafH;return <g key={frac}><line x1={left} x2={width-right} y1={y} y2={y} stroke="#e9e0d7" strokeDasharray={frac===0?undefined:'3 4'}/>{(has||frac===0)&&<text x={left-6} y={y+3} textAnchor="end" fill="#746a64" fontSize="9" fontFamily="Arial">{maxY>=1000?new Intl.NumberFormat('es-AR',{notation:'compact',maximumFractionDigits:1}).format(maxY*frac):numeroRetoDashboard(maxY*frac)}</text>}</g>})}
-  {puntos.map(({x,y,d})=><g key={d.fecha}><rect x={x-columnas/2} y={y} width={columnas} height={Math.max(0,baseline-y)} fill="#efc8d4" rx="2.5"><title>{fechaCorta(d.fecha)+' · '+monedaUSD(d.facturacionUSD)+' USD · '+d.ventas+' ventas'}</title></rect></g>)}
-  {has&&<path d={puntos.map(({x,y},i)=>(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join(' ')} fill="none" stroke="#a44b6a" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>}
-  {has&&puntos.filter(p=>p.d.facturacionUSD>0).map(p=><circle key={p.d.fecha} cx={p.x} cy={p.y} r="2.7" fill="#a44b6a" stroke="#fff" strokeWidth="1.2"/>)}
-  {puntos.filter((_,i)=>i%cada===0||i===puntos.length-1).map(({x,d},i,all)=>i===all.length-1&&i>0&&x-all[i-1].x<21?null:<text key={d.fecha} x={x} y={height-8} textAnchor="middle" fill="#746a64" fontSize="9.5" fontFamily="Arial">{d.fecha.slice(-2)}</text>)}
+ const columnas=Math.min(24,step*.62),labels=[0,.25,.5,.75,1],hayVentas=dias.some(d=>d.ventas>0)
+ const cada=Math.max(1,Math.ceil(dias.length/7))
+ const titleId=useId(),comisiones:string[]=[];let tramo=''
+ for(const p of puntos){if(p.cy===null){if(tramo)comisiones.push(tramo);tramo='';continue}tramo+=(tramo?' L':'M')+p.x.toFixed(1)+' '+p.cy.toFixed(1)}if(tramo)comisiones.push(tramo)
+ return <><div className={s.chartLegend}><span><i className={s.grossLegend}/>Facturación</span><span><i className={s.commissionLegend}/>Comisión</span>{dias.some(d=>d.comisionUSD===null)&&<span className={s.unverifiedLegend}>Comisiones pendientes: sin traza</span>}</div><svg viewBox={`0 0 ${width} ${height}`} className={s.chartGraph} role="img" aria-labelledby={titleId} preserveAspectRatio="xMidYMid meet"><title id={titleId}>{'Facturación y comisión diaria verificadas del período seleccionado en dólares. '+(has?'Consulta el detalle por día debajo del gráfico.':hayVentas?'Facturación visible menor a un centavo de dólar.':'No hubo ventas verificadas.')}</title>
+  {labels.map(frac=>{const y=baseline-frac*grafH;return <g key={frac}><line x1={left} x2={width-right} y1={y} y2={y} stroke="#e8d9d5" strokeDasharray={frac===0?undefined:'3 5'}/>{(has||frac===0)&&<text x={left-7} y={y+3} textAnchor="end" fill="#71615c" fontSize="10.5" fontFamily="Arial">{maxY>=1000?new Intl.NumberFormat('es-AR',{notation:'compact',maximumFractionDigits:1}).format(maxY*frac):numeroRetoDashboard(maxY*frac)}</text>}</g>})}
+  {puntos.map(({x,y,d})=><g key={d.fecha}><rect className={s.chartBar} x={x-columnas/2} y={y} width={columnas} height={Math.max(0,baseline-y)} fill="#e6a0b5" rx="3"><title>{fechaCorta(d.fecha)+' · '+monedaUSD(d.facturacionUSD)+' USD · '+d.ventas+' ventas'}</title></rect></g>)}
+  {has&&<path d={puntos.map(({x,y},i)=>(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join(' ')} fill="none" stroke="#7c2945" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>}
+  {comisiones.map((d,i)=><path key={i} d={d} fill="none" stroke="#294a38" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>)}
+  {puntos.filter(p=>p.cy!==null&&p.d.comisionUSD!==null&&p.d.comisionUSD>0).map(p=><circle key={p.d.fecha} cx={p.x} cy={p.cy!} r="2.8" fill="#294a38" stroke="#fff" strokeWidth="1.2"/>)}
+  {puntos.filter((_,i)=>i%cada===0||i===puntos.length-1).map(({x,d},i,all)=>i===all.length-1&&i>0&&x-all[i-1].x<26?null:<text key={d.fecha} x={x} y={height-8} textAnchor="middle" fill="#71615c" fontSize="11.5" fontFamily="Arial">{d.fecha.slice(-2)}</text>)}
  </svg>{!has&&<p className={s.chartEmpty}>{hayVentas?'Facturación visible menor a US$0,01.':'Sin ventas verificadas en este período.'}</p>}
- <details className={s.chartDetails}><summary>Ver detalle diario</summary><div className={s.dailyTable}>{dias.map(d=><div key={d.fecha} className={s.dailyRow}><span>{fechaCorta(d.fecha)}</span><strong>{monedaUSD(d.facturacionUSD)} USD</strong><small>{d.ventas} {d.ventas===1?'venta':'ventas'}</small></div>)}</div></details></>
+ <details className={s.chartDetails}><summary>Ver detalle diario</summary><div className={s.dailyTable}>{dias.map(d=><div key={d.fecha} className={s.dailyRow}><span>{fechaCorta(d.fecha)}</span><strong>{monedaUSD(d.facturacionUSD)} USD</strong><span className={s.dailyCommission}>{d.comisionUSD===null?'Comisión por verificar':monedaUSD(d.comisionUSD)+' USD comisión'}</span><small>{d.ventas} {d.ventas===1?'venta':'ventas'}</small></div>)}</div></details></>
 }
-export function VentasNegocioReto({data,periodo,loading,error,ocupado,alPeriodo,reintentar}:{data:DatosNegocioReto|null;periodo:PeriodoNegocioReto;loading:boolean;error:string;ocupado:boolean;alPeriodo:(p:PeriodoNegocioReto)=>void;reintentar:()=>void}){
- return <section className={s.chartCard} aria-label="Evolución de ventas verificadas"><div className={s.cardHeading}><div><p className={s.overline}>Tu rendimiento</p><h3>Ventas</h3></div><button type="button" disabled={ocupado||loading} className={s.smallButton} aria-label="Actualizar ventas del período" onClick={reintentar}>Actualizar</button></div>
- <div className={s.periodos} aria-label="Período de ventas">{periodos.map(p=><button onClick={()=>alPeriodo(p)} disabled={ocupado} type="button" key={p} aria-pressed={p===periodo}>{p==='7d'?'7 días':p==='10d'?'10 días':'Mes'}</button>)}</div>
- {data&&data.periodo===periodo&&!loading&&!error?<><div className={s.chartTotal}><div><span>{etiquetaPeriodoReto[periodo]} · USD</span><strong>{monedaUSD(data.totales.facturacionUSD)}</strong></div><span className={s.saleCount}>{data.totales.ventas} {data.totales.ventas===1?'venta':'ventas'}</span></div><p className={s.chartRange}>{fechaCorta(data.desde)} – {fechaCorta(data.hasta)}</p><GraficoVentasReto dias={data.dias}/><div className={s.chartFooter}><div><span>Comisión del período</span><strong>{monedaUSD(data.totales.comisionUSD)} <small>USD</small></strong></div>{data.totales.comisionUSD===null&&<small>Por verificar</small>}</div></>:<div className={s.chartPlaceholder} role={error?'alert':'status'}><span className={s.chartPlaceholderIcon}><Icono tipo="grafico"/></span><p>{loading?'Comprobando tus ventas…':error||'No pudimos comprobar tus ventas.'}</p>{!loading&&<button type="button" className={s.smallButton} onClick={reintentar}>Reintentar</button>}</div>}
+export function VentasNegocioReto({data,periodo,loading,error,ocupado,alPeriodo,reintentar,integrado=false}:{data:DatosNegocioReto|null;periodo:PeriodoNegocioReto;loading:boolean;error:string;ocupado:boolean;integrado?:boolean;alPeriodo:(p:PeriodoNegocioReto)=>void;reintentar:()=>void}){
+ return <section className={s.chartCard} aria-label="Evolución de ventas verificadas"><div className={s.cardHeading}><div><p className={s.overline}>Tu rendimiento</p><h3>Evolución de ventas</h3></div><button type="button" disabled={ocupado||loading} className={s.smallButton} aria-label="Actualizar ventas del período" onClick={reintentar}>Actualizar</button></div>
+ {!integrado&&<div className={s.periodos} aria-label="Período de ventas">{periodos.map(p=><button onClick={()=>alPeriodo(p)} disabled={ocupado} type="button" key={p} aria-pressed={p===periodo}>{p==='7d'?'7 días':p==='10d'?'10 días':'Mes'}</button>)}</div>}
+ {data&&data.periodo===periodo&&!loading&&!error?<>{!integrado&&<div className={s.chartTotal}><div><span>{etiquetaPeriodoReto[periodo]} · USD</span><strong>{monedaUSD(data.totales.facturacionUSD)}</strong></div><span className={s.saleCount}>{data.totales.ventas} {data.totales.ventas===1?'venta':'ventas'}</span></div>}<p className={s.chartRange}>{fechaCorta(data.desde)} – {fechaCorta(data.hasta)}</p><GraficoVentasReto dias={data.dias}/>{!integrado&&<div className={s.chartFooter}><div><span>Comisión del período</span><strong>{monedaUSD(data.totales.comisionUSD)} <small>USD</small></strong></div>{data.totales.comisionUSD===null&&<small>Por verificar</small>}</div>}</>:<div className={s.chartPlaceholder} role={error?'alert':'status'}><span className={s.chartPlaceholderIcon}><Icono tipo="grafico"/></span><p>{loading?'Comprobando tus ventas…':error||'No pudimos comprobar tus ventas.'}</p>{!loading&&<button type="button" className={s.smallButton} onClick={reintentar}>Reintentar</button>}</div>}
  </section>
 }
-export default function RetoNegocioDashboard({agenda,calendario}:{agenda?:AgendaNegocioReto;calendario?:ReactNode}){
+export default function RetoNegocioDashboard({agenda,calendario,negocio}:{agenda?:AgendaNegocioReto;calendario?:ReactNode;negocio?:SnapshotNegocio}){
  const [periodo,setPeriodo]=useState<PeriodoNegocioReto>('mes'),[datos,setDatos]=useState<DatosNegocioReto|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[goalError,setGoalError]=useState(''),[goalSaved,setGoalSaved]=useState(''),[saving,setSaving]=useState(false),[seq,setSeq]=useState(0)
  const write=useRef<AbortController|null>(null)
  useEffect(()=>{
@@ -85,10 +119,12 @@ export default function RetoNegocioDashboard({agenda,calendario}:{agenda?:Agenda
   finally{clearTimeout(timeout);if(write.current===c){write.current=null;setSaving(false)}}
   return false
  }
- return <><div className={s.analyticsGrid}>
+ return <><section className={s.analyticsHeading} aria-label="Mi rendimiento"><div><p className={s.overline}>En números</p><h3>Tu avance, en movimiento.</h3></div><div className={s.periodos} aria-label="Período de ventas">{periodos.map(p=><button onClick={()=>cargar(p)} disabled={saving} type="button" key={p} aria-pressed={p===periodo}>{p==='7d'?'7 días':p==='10d'?'10 días':'Mes'}</button>)}</div></section>
+ <MetricasNegocioReto data={datos} periodo={periodo} negocio={negocio} loading={loading} error={error}/>
+ <div className={s.analyticsGrid}>
+  <VentasNegocioReto data={datos} periodo={periodo} loading={loading} error={error} ocupado={saving} alPeriodo={cargar} reintentar={()=>cargar(periodo)} integrado/>
   <ObjetivoNegocioReto meta={datos?.meta??null} loading={loading} error={error} ocupado={saving||loading} alGuardar={guardar}/>
-  <VentasNegocioReto data={datos} periodo={periodo} loading={loading} error={error} ocupado={saving} alPeriodo={cargar} reintentar={()=>cargar(periodo)}/>
-  {agenda?<RetoCalendarioNegocio agenda={agenda}/>:calendario?<div className={s.legacyAgenda}>{calendario}</div>:<RetoCalendarioNegocio/>}
+  <div className={s.agendaSlot}>{agenda?<RetoCalendarioNegocio agenda={agenda}/>:calendario?<div className={s.legacyAgenda}>{calendario}</div>:<RetoCalendarioNegocio/>}</div>
  </div>
  {datos?.vistaPrevia&&<p className={s.accountPreview}>Cuenta de prueba · estos importes no suman al ranking.</p>}
  {goalError&&<p role="alert" className={s.feedbackError}>{goalError}</p>}{goalSaved&&<p role="status" className={s.feedbackSuccess}>{goalSaved}</p>}

@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server')
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
 function load(p,deps={},globals={}){const m={exports:{}};new Function('require','module','exports',...Object.keys(globals),ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(n=>n in deps?deps[n]:require(n),m,m.exports,...Object.values(globals));return m.exports}
-const styles=new Proxy({},{get:(_,k)=>String(k)}),ui=load('src/lib/reto-negocio-dashboard-ui.ts'),calendar=load('src/components/reto/RetoCalendarioNegocio.tsx',{'@/lib/reto-negocio-dashboard-ui':ui,'./RetoNegocioDashboard.module.css':{default:styles}}),deps={'@/lib/reto-negocio-dashboard-ui':ui,'./RetoCalendarioNegocio':calendar,'./RetoNegocioDashboard.module.css':{default:styles}},dashboard=load('src/components/reto/RetoNegocioDashboard.tsx',deps)
+const styles=new Proxy({},{get:(_,k)=>String(k)}),ui=load('src/lib/reto-negocio-dashboard-ui.ts'),personal=load('src/lib/reto-agenda-personal-ui.ts',{'./reto-negocio-dashboard-ui':ui}),calendar=load('src/components/reto/RetoCalendarioNegocio.tsx',{'@/lib/reto-negocio-dashboard-ui':ui,'@/lib/reto-agenda-personal-ui':personal,'./RetoAgendaPersonal.module.css':{default:styles},'./RetoNegocioDashboard.module.css':{default:styles}}),deps={'@/lib/reto-negocio-dashboard-ui':ui,'./RetoCalendarioNegocio':calendar,'./RetoNegocioDashboard.module.css':{default:styles}},dashboard=load('src/components/reto/RetoNegocioDashboard.tsx',deps)
 const meta={mes:'2026-12',objetivoUSD:300,objetivoARS:510000,revision:1,facturacionUSD:299.99,editable:true}
 const dias=[{fecha:'2026-12-01',facturacionUSD:100,comisionUSD:20,ventas:1,comisionesSinVerificar:0},{fecha:'2026-12-02',facturacionUSD:0,comisionUSD:0,ventas:0,comisionesSinVerificar:0},{fecha:'2026-12-03',facturacionUSD:200,comisionUSD:null,ventas:2,comisionesSinVerificar:1}]
 const data={estado:'lista',periodo:'mes',desde:'2026-12-01',hasta:'2026-12-03',tasaARS:1700,vistaPrevia:false,totales:{facturacionUSD:300,comisionUSD:null,ventas:3,comisionesSinVerificar:1},dias,meta}
@@ -50,7 +50,7 @@ test('calendar uses Córdoba local day and only actual supplied events; past-tod
  assert.deepEqual(ui.leerHitosNegocioRetoUI({hitos:events}),events)
  for(const e of [{...event,enlace:'javascript:alert(1)'},{...event,enlace:'https://usuario@example.invalid/'},{...event,fecha:'bad'},{...event,audiencias:['farmasi']}])assert.equal(ui.leerHitosNegocioRetoUI({hitos:[e]}),null)
  const view=html(calendar.default,{agenda:{hitos:events,desde:now,error:false}})
- assert.match(view,/aria-current="date" aria-label="2 dic, con encuentro"/);assert.match(view,/Hoy<\/h4>/);assert.match(view,/Clase real del Reto/);assert.doesNotMatch(view,/Próximos encuentros/)
+ assert.match(view,/aria-current="date"[^>]*aria-label="2 dic, con encuentro"/);assert.match(view,/Hoy<\/h4>/);assert.match(view,/Clase real del Reto/);assert.doesNotMatch(view,/Próximos encuentros/)
  assert.match(view,/href="https:\/\/meet.example.invalid\/reto"/)
  const none=html(calendar.default,{agenda:{hitos:[],desde:now,error:false}});assert.match(none,/Todavía no hay próximos encuentros/);assert.doesNotMatch(none,/Clase real del Reto/)
 })
@@ -83,11 +83,26 @@ test('timeout exits loading with explicit retry error; filter cleanup abort does
 })
 test('layout retains Poppins bold numbers, bento stack at phone widths, no horizontal masking and original module entrypoints',()=>{
  const css=read('src/components/reto/RetoNegocioDashboard.module.css'),classroom=read('src/app/reto-diciembre/RetoClassroom.tsx')
- assert.match(css,/\.analyticsGrid\{display:grid;grid-template-columns:minmax\(220px,\.89fr\) minmax\(0,1\.45fr\) minmax\(236px,\.95fr\)/)
- assert.match(css,/@media\(max-width:680px\)\{\.analyticsGrid\{grid-template-columns:minmax\(0,1fr\)/)
+ assert.match(css,/\.analyticsGrid\{grid-template-columns:minmax\(0,1\.55fr\) minmax\(260px,\.85fr\)/)
+ assert.match(css,/\.metricGrid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
  assert.match(css,/font-family:var\(--font-poppins\),Arial,sans-serif;font-weight:700/)
  assert.doesNotMatch(css,/overflow-x\s*:\s*hidden/)
- assert.match(classroom,/<RetoNegocioDashboard agenda=\{agendaNegocio\} calendario=\{calendario\}\/>/)
+ assert.match(classroom,/<RetoNegocioDashboard agenda=\{agendaNegocio\} calendario=\{calendario\} negocio=\{negocio\}\/>/)
  assert.equal((classroom.match(/<RetoRedes\/>/g)||[]).length,1)
  assert.match(classroom,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio"/)
+})
+
+test('bento uses one real metric set; loading/error do not turn unknown commission into zero or draw invented series',()=>{
+ const base={periodo:'mes',negocio:{facturacionUSD:300,comisionUSD:null,puntos:300},data:null,error:'',loading:true}
+ const initial=html(dashboard.MetricasNegocioReto,base)
+ assert.match(initial,/Mi facturación/);assert.match(initial,/Por verificar/);assert.doesNotMatch(initial,/role="img"/)
+ const verified=html(dashboard.MetricasNegocioReto,{...base,data,loading:false})
+ assert.equal((verified.match(/role="img"/g)||[]).length,2);assert.match(verified,/Comisión verificada por día/)
+ const missing=html(dashboard.MetricasNegocioReto,{...base,error:'No se pudo comprobar',loading:false})
+ assert.doesNotMatch(missing,/role="img"/);assert.match(missing,/Mi comisión/);assert.doesNotMatch(missing,/\$\s*0/)
+ const gap=dashboard.segmentosSerie([2,null,0,1,null,4])
+ assert.equal(gap.paths.length,3);assert.equal(gap.puntos.length,4);assert.equal(gap.paths[0].includes(' L'),false)
+ const done=html(dashboard.ObjetivoNegocioReto,{meta:{...meta,facturacionUSD:300},loading:false,error:'',ocupado:false,alGuardar:async()=>true})
+ assert.match(done,/goalComplete/);assert.match(done,/¡Objetivo cumplido!/)
+ assert.match(read('src/components/reto/RetoNegocioDashboard.module.css'),/@media\(prefers-reduced-motion:no-preference\)/)
 })
