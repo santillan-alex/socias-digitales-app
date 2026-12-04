@@ -9,7 +9,7 @@ const shipping=load('src/lib/whop-envio-datos.ts'),rules=load('src/lib/whop-pedi
 function pdfFixture(extra=''){const head='%PDF-1.4\n1 0 obj\n<< /Type /Catalog '+extra+' >>\nendobj\n',xref='xref\n0 2\n0000000000 65535 f \n0000000009 00000 n \ntrailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n'+Buffer.byteLength(head)+'\n%%EOF\n';return Buffer.from(head+xref)}
 const pdf=pdfFixture(),hash=createHash('sha256').update(pdf).digest('hex'),proof=load('src/lib/whop-envio-proof-server.ts',{'server-only':{},'./ranking-usd-server':{normalizarPruebaUsd:async()=>Buffer.from('normalized webp fixture')}})
 const order={paymentId:pay,paidAt:stamp,updatedAt:stamp,paymentStatus:'pagado',blocks:['destination_missing'],lines:physical,destination:{name:'Native two-word name',line1:'Native street and number',line2:'Native line 2',state:'Santa Fe',city:'Rosario',postalCode:'2000',country:'AR'},phone:datos.telefono,buyerEmail:datos.email}
-const base={estado:'recibido',revision:0,actualizado_at:null,fecha:'2026-12-03',producto_titulo:'Bolso fixture',enlace_pago_envio:null,comprobante_disponible:false,envio_revision:0,envio_origen:null,envio_cubierto:false}
+const base={estado:'recibido',revision:0,actualizado_at:null,fecha:'2026-12-03',producto_titulo:'Bolso fixture',enlace_pago_envio:null,comprobante_disponible:false,envio_revision:0,envio_origen:null,envio_cubierto:false,envio_modalidad:null}
 const ownRow={...base,id:sale},adminRow={...base,payment_id:pay,fecha:null,bloqueado:false,afiliada_nombre:null,afiliada_whatsapp:null,comprobante_revisado:false}
 const flags={SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED:'true',SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY:'true'}
 function fixture(opts={}){
@@ -18,10 +18,11 @@ function fixture(opts={}){
  const metadata={status:'ready',key:proof.keyEnvioV3(pay,1,hash,'application/pdf'),digest:hash,mime:'application/pdf'}
  const db={storage:{from(bucket){assert.equal(bucket,'reto-envio-comprobantes');return {upload:async(key,bytes,o)=>{uploads.push({key,bytes,o});return {error:null}},download:async key=>{downloads.push(key);return {error:null,data:new Blob([pdf],{type:'application/pdf'})}}}}},rpc:async(name,args)=>{
   calls.push([name,args])
-  if(name==='leer_reto_envio_datos_detalle')return {error:null,data:opts.target??{status:'ready',payment_id:pay,datos:null,origen:null,revision:0,cubierto:false}}
-  if(name==='leer_reto_mis_pedidos_v3')return {error:null,data:opts.ownRows??[ownRow]}
-  if(name==='leer_reto_pedidos_seguimiento_admin_v3')return {error:null,data:opts.adminRows??[adminRow]}
-  if(name==='guardar_reto_envio_datos_v3')return {error:null,data:opts.outcome??{status:'saved',id:args.p_id,estado:args.p_estado,revision:args.p_expected+1,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:Boolean(args.p_key),comprobanteRevisado:false,envioRevision:args.p_expected+1,envioOrigen:args.p_origen,envioCubierto:args.p_cubierto===true}}
+  if(name==='leer_reto_envio_datos_detalle_v4')return {error:null,data:opts.target??{status:'ready',payment_id:pay,datos:null,origen:null,revision:0,cubierto:false,modalidad:null}}
+  if(name==='leer_reto_mis_pedidos_v4')return {error:null,data:opts.ownRows??[ownRow]}
+  if(name==='leer_reto_pedidos_seguimiento_admin_v4')return {error:null,data:opts.adminRows??[adminRow]}
+  if(name==='elegir_reto_envio_modalidad')return {error:null,data:opts.selection??{status:'saved',id:args.p_id,estado:'recibido',revision:args.p_expected+1,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:false,comprobanteRevisado:false,envioRevision:0,envioOrigen:null,envioCubierto:false,modalidad:args.p_modalidad}}
+  if(name==='guardar_reto_envio_datos_v3')return {error:null,data:opts.outcome??{status:'saved',id:args.p_id,estado:args.p_estado,revision:args.p_expected+1,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:Boolean(args.p_key),comprobanteRevisado:false,envioRevision:args.p_expected+1,envioOrigen:args.p_origen,envioCubierto:args.p_cubierto===true,modalidad:opts.mode??null}}
   if(name==='leer_reto_envio_comprobante_admin_v3'||name==='leer_reto_envio_comprobante_alumna_v3')return {error:null,data:opts.proofMeta??metadata}
   throw Error('unexpected rpc '+name)
  }}
@@ -84,4 +85,26 @@ test('v3 private routes accept exactly one detail ID and bounded exact multipart
  assert.equal((await own.POST(req(form()))).status,200)
  const adminForm=new FormData();adminForm.append('payload',JSON.stringify({id:pay,revision:0,estado:'envio_pago_informado',datosEnvio:datos}));adminForm.append('comprobante',new Blob([pdf],{type:'application/pdf'}),'sample.pdf')
  const result=await admin.POST(new Request(adminUrl,{method:'POST',headers:{origin:'https://fixture.invalid'},body:adminForm}));assert.equal(result.status,200);assert.equal(result.headers.get('cache-control'),'private, no-store')
+})
+
+test('explicit shipping recipient selection verifies own real physical payment, CAS and no proof or charge',async()=>{
+ const f=fixture(),x=await f.m.informarPagoEnvioAfiliada({id:sale,revision:0,modalidad:'vendedora'})
+ assert.equal(x.status,200);assert.equal(x.seguimiento.envio.modalidad,'vendedora');assert.equal(x.seguimiento.revision,1)
+ assert.equal(x.seguimiento.comprobanteDisponible,false);assert.equal(x.seguimiento.enlacePagoEnvio,null);assert.equal(x.seguimiento.envio.datos,null)
+ assert.deepEqual(f.uploads,[]);assert.doesNotMatch(JSON.stringify(x),/pay_|buyer@/)
+ const call=f.calls.find(c=>c[0]==='elegir_reto_envio_modalidad')[1];assert.equal(call.p_id,sale);assert.equal(call.p_actor,actor);assert.equal(call.p_session,session);assert.deepEqual(call.p_pairs,['prod_X:plan_X'])
+ for(const opts of [{qa:true},{role:'admin'},{unlinked:true},{target:{status:'denied'}},{order:{...order,paymentStatus:'reembolsado'}},{order:{...order,blocks:['items_review']}},{switchAfter:1},{selection:{status:'stale'}}]){
+  const d=fixture(opts);assert.notEqual((await d.m.informarPagoEnvioAfiliada({id:sale,revision:0,modalidad:'vendedora'})).status,200);assert.equal(d.uploads.length,0)
+ }
+ for(const raw of [{id:sale,revision:0,modalidad:'wrong'},{id:sale,revision:0,modalidad:'clienta',datosEnvio:datos},{id:sale,revision:-1,modalidad:'clienta'}]){
+  const d=fixture();assert.equal((await d.m.informarPagoEnvioAfiliada(raw)).status,400);assert.equal(d.calls.length,0)
+ }
+ const d=fixture();assert.equal((await d.m.informarPagoEnvioAfiliada({id:sale,revision:0,modalidad:'clienta'},{bytes:pdf,mime:'application/pdf'})).status,400);assert.equal(d.uploads.length,0)
+})
+test('seller mode never leaks native customer prefill or accepts Andreani receipt',async()=>{
+ const f=fixture({target:{status:'ready',payment_id:pay,datos:null,origen:null,revision:0,cubierto:false,modalidad:'vendedora'},ownRows:[{...ownRow,envio_modalidad:'vendedora'}]})
+ const x=await f.m.leerDetalleEnvioAfiliada(sale)
+ assert.equal(x.status,200);assert.equal(x.pedido.envio.datos,null);assert.equal(x.pedido.envio.referenciaWhop,null);assert.equal(x.pedido.envio.modalidad,'vendedora')
+ const r=await f.m.informarPagoEnvioAfiliada({id:sale,revision:0,datosEnvio:datos},{bytes:pdf,mime:'application/pdf'})
+ assert.equal(r.status,409);assert.equal(f.uploads.length,0)
 })

@@ -20,12 +20,12 @@ export async function POST(request:Request){
   const bytes=await leerImagenAcotada(request,max+32_000)
   form=await new Request(request.url,{method:'POST',headers:{'content-type':contentType},body:Uint8Array.from(bytes)}).formData()
  }catch(e){return whopJson({error:'Revisá el tamaño y formato del comprobante.'},e instanceof ImagenDemasiadoGrande?413:400)}
- const keys=[...form.keys()].sort().join(','),v3=datosEnvioHabilitados()
- if(v3?keys!=='comprobante,datosEnvio,id,revision'&&keys!=='datosEnvio,id,revision':keys!=='comprobante,id,revision')return whopJson({error:'Revisá los campos del envío.'},400)
+ const keys=[...form.keys()].sort().join(','),v3=datosEnvioHabilitados(),seleccion=v3&&keys==='id,modalidad,revision'
+ if(v3?!seleccion&&keys!=='comprobante,datosEnvio,id,revision'&&keys!=='datosEnvio,id,revision':keys!=='comprobante,id,revision')return whopJson({error:'Revisá los campos del envío.'},400)
  const id=form.get('id'),rev=form.get('revision'),proof=form.get('comprobante'),datos=form.get('datosEnvio')
  if(typeof id!=='string'||typeof rev!=='string'||! /^(0|[1-9][0-9]{0,8})$/.test(rev)||proof!==null&&(typeof proof==='string'||proof.size<=0||proof.size>max))return whopJson({error:'Revisá el comprobante de hasta 3 MB.'},400)
  let parsed:unknown
- if(v3){try{if(typeof datos!=='string'||datos.length>12_000)throw new Error('invalid');parsed=JSON.parse(datos)}catch{return whopJson({error:'Revisá los datos del envío.'},400)}}
- const r=await informarPagoEnvioAfiliada({id,revision:Number(rev),...(v3?{datosEnvio:parsed}:{})},proof?{bytes:new Uint8Array(await proof.arrayBuffer()),mime:proof.type}:undefined),{status,...body}=r
+ if(v3&&!seleccion){try{if(typeof datos!=='string'||datos.length>12_000)throw new Error('invalid');parsed=JSON.parse(datos)}catch{return whopJson({error:'Revisá los datos del envío.'},400)}}
+ const r=await informarPagoEnvioAfiliada({id,revision:Number(rev),...(seleccion?{modalidad:form.get('modalidad')}:v3?{datosEnvio:parsed}:{})},proof?{bytes:new Uint8Array(await proof.arrayBuffer()),mime:proof.type}:undefined),{status,...body}=r
  return whopJson(body,status)
 }

@@ -1,7 +1,9 @@
 // Only an exact authenticated order detail may expose these operational data.
 export type DatosEnvio={nombre:string|null;apellido:string|null;dni:string|null;telefono:string|null;email:string|null;provincia:string|null;localidad:string|null;calle:string|null;altura:string|null;sinNumero:boolean;cp:string|null;piso:string|null;depto:string|null;indicaciones:string|null}
 export type ReferenciaEnvioWhop={nombre:string|null;direccion:string|null;linea2:string|null}
-export type EnvioPedido={datos:DatosEnvio|null;estado:'incompleto'|'completo';origen:'whop'|'manual'|'mixto';revision:number;referenciaWhop:ReferenciaEnvioWhop|null;cubiertoPorFlor:boolean}
+export type ModalidadEnvio='vendedora'|'clienta'
+export const modalidadEnvio=(x:unknown):x is ModalidadEnvio=>x==='vendedora'||x==='clienta'
+export type EnvioPedido={modalidad:ModalidadEnvio|null;datos:DatosEnvio|null;estado:'incompleto'|'completo';origen:'whop'|'manual'|'mixto';revision:number;referenciaWhop:ReferenciaEnvioWhop|null;cubiertoPorFlor:boolean}
 const limites={nombre:100,apellido:100,dni:8,telefono:40,email:254,provincia:100,localidad:100,calle:160,altura:12,cp:8,piso:24,depto:24,indicaciones:500} as const
 const campos=Object.keys(limites) as (keyof typeof limites)[]
 export const datosEnvioVacios=():DatosEnvio=>({nombre:null,apellido:null,dni:null,telefono:null,email:null,provincia:null,localidad:null,calle:null,altura:null,sinNumero:false,cp:null,piso:null,depto:null,indicaciones:null})
@@ -20,4 +22,4 @@ export function validarDatosEnvio(raw:unknown):DatosEnvio|null{
  if(d.sinNumero?d.altura!==null:!d.altura||!/^\d[A-Za-z0-9 /.-]{0,11}$/.test(d.altura))return null
  d.cp=cpEnvio(d.cp);return d
 }
-export function envioResumen(revision:number,origen:EnvioPedido['origen']|null,cubiertoPorFlor=false):EnvioPedido{return {datos:null,estado:origen?'completo':'incompleto',origen:origen??'manual',revision,referenciaWhop:null,cubiertoPorFlor}}
+export function envioResumen(revision:number,origen:EnvioPedido['origen']|null,cubiertoPorFlor=false,modalidad:ModalidadEnvio|null=null):EnvioPedido{return {modalidad,datos:null,estado:origen?'completo':'incompleto',origen:origen??'manual',revision,referenciaWhop:null,cubiertoPorFlor}}

@@ -208,3 +208,59 @@ test('Flor completa una venta directa, confirma cobertura de envío anterior sin
  assert.deepEqual(writes,[{id,revision:1,estado:'recibido',enlacePagoEnvio:null,datosEnvio:datosValidos,envioCubierto:true},{id,revision:2,estado:'enviado',enlacePagoEnvio:null}])
  }finally{global.fetch=original}
 })
+
+const modoEnvio=(modalidad)=>({...envioVacio,modalidad})
+const nuevoPedido={...ownRow,estado:'recibido',revision:0,actualizadoAt:null,envio:modoEnvio(null)}
+const baseGuardada=(row)=>{const {fecha,producto,...base}=row;return base}
+test('modalidad explícita nunca se presume; seller habilita despacho sin comprobante y cliente histórico mantiene evidencia',()=>{
+ assert.equal(ui.puedeElegirModalidadEnvioUI(nuevoPedido),true);assert.equal(ui.puedeElegirVendedoraEnvioUI(nuevoPedido),true);assert.equal(ui.puedeInformarPagoEnvioUI(nuevoPedido),false)
+ const anterior={...ownRow,estado:'envio_pago_informado',comprobanteDisponible:true,envio:{...envioCompleto(2),modalidad:null}}
+ assert.equal(ui.puedeElegirModalidadEnvioUI(anterior),true);assert.equal(ui.puedeElegirVendedoraEnvioUI(anterior),false)
+ assert.equal(ui.puedeElegirModalidadEnvioUI({...anterior,estado:'enviado'}),false)
+ assert.equal(ui.puedeElegirModalidadEnvioUI({...nuevoPedido,envio:envioVacio}),false)
+ const vendor={...stored,estado:'recibido',envio:modoEnvio('vendedora')}
+ for(const estado of ['preparando','enviado','en_camino']){assert.equal(ui.requiereDatosDespachoUI(vendor,estado),false);assert.equal(ui.requiereRevisionComprobanteUI(vendor,estado),false)}
+ assert.equal(ui.requiereDatosDespachoUI({...vendor,envio:modoEnvio(null)},'enviado'),true)
+ const saved={...baseGuardada(nuevoPedido),revision:1,actualizadoAt:stamp,envio:modoEnvio('vendedora')}
+ assert.equal(ui.confirmarModalidadEnvioUI({seguimiento:saved},nuevoPedido,'vendedora').envio.modalidad,'vendedora')
+ for(const bad of [{...saved,revision:2},{...saved,envio:modoEnvio('clienta')},{...saved,envio:{...modoEnvio('vendedora'),datos:datosValidos}},{...saved,comprobanteDisponible:true},{...saved,estado:'envio_pago_informado'}])assert.equal(ui.confirmarModalidadEnvioUI({seguimiento:bad},nuevoPedido,'vendedora'),null)
+ const selected={...baseGuardada(anterior),revision:3,envio:{...anterior.envio,modalidad:'clienta'}}
+ assert.equal(ui.confirmarModalidadEnvioUI({seguimiento:selected},anterior,'clienta').comprobanteDisponible,true)
+ assert.equal(ui.confirmarModalidadEnvioUI({seguimiento:{...selected,envio:{...anterior.envio,modalidad:'vendedora'}}},anterior,'vendedora'),null)
+ assert.equal(ui.leerPedidosPropiosUI({estado:'lista',pedidos:[{...nuevoPedido,envio:modoEnvio('otro')}]}),null)
+})
+test('alumna elige envío a la vendedora, confirma una sola vez y nunca debe cargar datos o comprobante',async()=>{
+ const original=global.fetch,calls=[];const h=harness('src/components/pedidos/MisPedidos.tsx')
+ let row={...nuevoPedido,estado:'envio_pago_pendiente',revision:1,actualizadoAt:stamp,enlacePagoEnvio:enlaceEjemplo}
+ global.fetch=async(url,opts)=>{calls.push([url,opts]);if(opts.method==='POST'){assert.deepEqual([...opts.body.keys()],['id','revision','modalidad']);assert.equal(opts.body.get('modalidad'),'vendedora');row={...row,estado:'recibido',revision:2,actualizadoAt:stamp,enlacePagoEnvio:null,envio:modoEnvio('vendedora')};return r({seguimiento:baseGuardada(row)})}return r(url.includes('?id=')?{estado:'lista',pedido:row}:{estado:'lista',pedidos:[row]})}
+ const card=tree=>h.all(tree,n=>typeof n.type==='function'&&n.type.name==='TarjetaPedido')[0]
+ try{h.render();h.effects[0]();await tick();let tree=h.render(),html=h.html(tree);assert.match(html,/Envío a la vendedora/);assert.match(html,/Envío a la clienta/);assert.match(html,/Guardar destino/);assert.doesNotMatch(html,/Copiar enlace|Adjuntar comprobante|Datos para Andreani|checked=""/)
+ card(tree).props.onConfirmarModalidad();await tick();assert.equal(calls.filter(([,o])=>o.method==='POST').length,0)
+ card(tree).props.onElegirModalidad('vendedora');tree=h.render();assert.equal(card(tree).props.modalidadElegida,'vendedora');assert.equal(calls.length,1)
+ card(tree).props.onConfirmarModalidad();card(tree).props.onConfirmarModalidad();await tick();tree=h.render();html=h.html(tree)
+ assert.match(html,/Flor organizará el envío a la vendedora/);assert.doesNotMatch(html,/Guardar destino|Completar datos de envío|Adjuntar comprobante|Pago de envío pendiente|Copiar enlace/)
+ assert.deepEqual(calls.map(([url,o])=>[url,o.method??'GET']),[['/api/afiliadas/pedidos','GET'],['/api/afiliadas/pedidos','POST'],['/api/afiliadas/pedidos?id='+own,'GET']])
+ }finally{global.fetch=original}
+})
+test('cliente seleccionado conserva estado y abre formulario exacto; segundo envío exige datos y comprobante sin repetir modalidad',async()=>{
+ const original=global.fetch,calls=[];const h=harness('src/components/pedidos/MisPedidos.tsx')
+ let row={...nuevoPedido},writes=0;const proof=new File(['fake-pdf'],'recibo.pdf',{type:'application/pdf'})
+ global.fetch=async(url,opts)=>{calls.push([url,opts]);if(opts.method==='POST'){writes++;if(writes===1){assert.deepEqual([...opts.body.keys()],['id','revision','modalidad']);assert.equal(opts.body.get('modalidad'),'clienta');row={...row,revision:1,actualizadoAt:stamp,envio:modoEnvio('clienta')}}else{assert.deepEqual([...opts.body.keys()],['id','revision','datosEnvio','comprobante']);assert.equal(opts.body.get('revision'),'1');row={...row,estado:'envio_pago_informado',revision:2,comprobanteDisponible:true,envio:{...envioCompleto(2),modalidad:'clienta'}}}return r({seguimiento:baseGuardada(row)})}if(url.includes('?id='))return r({estado:'lista',pedido:{...row,envio:{...detalleVacio,modalidad:row.envio.modalidad}}});return r({estado:'lista',pedidos:[row]})}
+ const card=tree=>h.all(tree,n=>typeof n.type==='function'&&n.type.name==='TarjetaPedido')[0]
+ try{h.render();h.effects[0]();await tick();let tree=h.render();card(tree).props.onElegirModalidad('clienta');tree=h.render();card(tree).props.onConfirmarModalidad();await tick();tree=h.render();assert.match(h.html(tree),/Datos para Andreani/);assert.match(h.html(tree),/Adjuntar comprobante/);assert.equal(card(tree).props.datos.provincia,'Santa Fe')
+ card(tree).props.onDatos(datosValidos);tree=h.render();card(tree).props.onInformar();await tick();assert.equal(writes,1);card(tree).props.onArchivo(proof);tree=h.render();card(tree).props.onInformar();await tick();tree=h.render()
+ assert.equal(writes,2);assert.match(h.html(tree),/Envío informado · listo para revisión por Flor/);assert.equal(card(tree).props.pedido.envio.modalidad,'clienta')
+ }finally{global.fetch=original}
+})
+test('destino ambiguo requiere relectura antes de retry y conserva radio; histórico no obliga cambio',async()=>{
+ const original=global.fetch,calls=[];const h=harness('src/components/pedidos/MisPedidos.tsx')
+ let row={...nuevoPedido},fail=true
+ global.fetch=async(url,opts)=>{calls.push([url,opts]);if(opts.method==='POST'){if(fail)return r({},409);row={...row,revision:1,actualizadoAt:stamp,envio:modoEnvio('vendedora')};return r({seguimiento:baseGuardada(row)})}return r(url.includes('?id=')?{estado:'lista',pedido:row}:{estado:'lista',pedidos:[row]})}
+ const card=tree=>h.all(tree,n=>typeof n.type==='function'&&n.type.name==='TarjetaPedido')[0]
+ try{h.render();h.effects[0]();await tick();let tree=h.render();card(tree).props.onElegirModalidad('vendedora');tree=h.render();card(tree).props.onConfirmarModalidad();await tick();tree=h.render();assert.match(h.html(tree),/Volver a comprobar el destino/);assert.equal(card(tree).props.modalidadElegida,'vendedora');card(tree).props.onConfirmarModalidad();await tick();assert.equal(calls.filter(([,o])=>o.method==='POST').length,1)
+ card(tree).props.onComprobarModalidad();await tick();tree=h.render();assert.equal(card(tree).props.modalidadBloqueada,false);assert.equal(card(tree).props.modalidadElegida,'vendedora')
+ fail=false;card(tree).props.onConfirmarModalidad();await tick();tree=h.render();assert.match(h.html(tree),/Flor organizará el envío/)
+ row={...ownRow,estado:'envio_pago_informado',comprobanteDisponible:true,envio:{...envioCompleto(2),modalidad:null}};h.button(tree,'Actualizar').props.onClick();await tick();tree=h.render();assert.match(h.html(tree),/Destino sin definir · pedido anterior/);assert.match(h.html(tree),/Envío a la clienta/);assert.doesNotMatch(h.html(tree),/Envío a la vendedora/);assert.match(h.html(tree),/Ver comprobante guardado/)
+ row={...row,estado:'enviado'};h.button(tree,'Actualizar').props.onClick();await tick();tree=h.render();assert.match(h.html(tree),/Destino sin definir · pedido anterior/);assert.doesNotMatch(h.html(tree),/Guardar destino/)
+ }finally{global.fetch=original}
+})
