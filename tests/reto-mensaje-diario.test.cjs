@@ -7,7 +7,7 @@ test('31 mensajes únicos, saludo toma nombre y horario argentino, y cambio a me
  const messages=new Set()
  let previous=null
  for(let n=1;n<=31;n++){const d=new Date(`2026-12-${String(n).padStart(2,'0')}T14:00:00Z`),m=mod.construirMensajeDiarioReto('Ana Pérez',d)
-  assert.match(m.saludo,/Buenos días, Ana/);assert.ok(m.mensaje);assert.ok(mod.accionMensajeReto(m.accion));assert.notEqual(m.mensaje,previous);previous=m.mensaje;messages.add(m.mensaje)
+  assert.equal(m.saludo,'Buenos días, Ana.');assert.ok(m.mensaje);assert.ok(m.mensaje.length<=60);assert.ok(mod.accionMensajeReto(m.accion));assert.notEqual(m.mensaje,previous);previous=m.mensaje;messages.add(m.mensaje)
  }
  assert.equal(messages.size,31)
  const antes=mod.construirMensajeDiarioReto('Ana',new Date('2026-12-04T02:59:59Z')),despues=mod.construirMensajeDiarioReto('Ana',new Date('2026-12-04T03:00:00Z'));assert.equal(antes.fecha,'2026-12-03');assert.equal(despues.fecha,fecha);assert.notEqual(antes.mensaje,despues.mensaje)
@@ -76,8 +76,9 @@ test('programación editorial usa selector de diciembre accesible y una vista pr
  }
  const hoy=render('2026-12-04'),mañana=render('2026-12-05')
  assert.match(hoy,/<select[^>]*>/);assert.match(hoy,/<option value="2026-12-31">31 de diciembre<\/option>/)
- assert.match(hoy,/style="color:#FFF7ED">Buenos días, Socia. Un nuevo día/)
+ assert.match(hoy,/style="color:#294A38">Buenos días, Socia\.<\/h3>/)
+ assert.match(hoy,/¿Por dónde querés empezar hoy\?/)
  assert.match(hoy,/Guardar saludo/);assert.match(mañana,/Programar saludo/)
- assert.match(mañana,/Un mensaje, una conexión, una oportunidad/)
+ assert.match(mañana,/¿Tenés alguien a quien responderle\?/)
  assert.match(mañana,/Vista previa · 5 de diciembre/)
 })

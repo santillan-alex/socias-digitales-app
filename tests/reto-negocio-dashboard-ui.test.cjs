@@ -81,11 +81,11 @@ test('timeout exits loading with explicit retry error; filter cleanup abort does
  cleanup()
  app.chart(t).props.alPeriodo('10d');t=app.render();const clean=app.effects[app.effects.length-2]();clean();timers[1]();t=app.render();assert.equal(app.chart(t).props.error,'')
 })
-test('layout retains Poppins bold numbers, bento stack at phone widths, no horizontal masking and original module entrypoints',()=>{
+test('layout retains Poppins semibold numbers, bento stack at phone widths, no horizontal masking and original module entrypoints',()=>{
  const css=read('src/components/reto/RetoNegocioDashboard.module.css'),classroom=read('src/app/reto-diciembre/RetoClassroom.tsx')
  assert.match(css,/\.analyticsGrid\{grid-template-columns:minmax\(0,1\.55fr\) minmax\(260px,\.85fr\)/)
  assert.match(css,/\.metricGrid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
- assert.match(css,/font-family:var\(--font-poppins\),Arial,sans-serif;font-weight:700/)
+ assert.match(css,/font-family:var\(--font-poppins\),Arial,sans-serif;font-weight:600/)
  assert.doesNotMatch(css,/overflow-x\s*:\s*hidden/)
  assert.match(classroom,/<RetoNegocioDashboard agenda=\{agendaNegocio\} calendario=\{calendario\} negocio=\{negocio\}\/>/)
  assert.equal((classroom.match(/<RetoRedes\/>/g)||[]).length,1)

@@ -8,37 +8,37 @@ export const accionMensajeReto=(x:unknown):x is AccionMensajeReto=>x===null||x==
 export const accionesMensajeReto={agenda:'Organizá tu agenda',tareas:'Elegí tu próxima tarea',clases:'Mirá tus clases'} as const
 const dia=(fecha:string)=>Math.max(0,Math.min(30,Number(fecha.slice(-2))-1||0))
 const respaldo:readonly [string,AccionMensajeReto][]=[
- ['Diciembre empieza hoy. Elegí una acción que te acerque a tu objetivo.','tareas'],
- ['Una agenda clara ordena tu día. Reservá un ratito para vos y tu negocio.','agenda'],
- ['Otro día más para romperla. Empezá por lo que está en tus manos.','tareas'],
- ['Hoy hagamos que las ideas se conviertan en acciones. Elegí tu próxima prioridad.','tareas'],
- ['Un mensaje, una conexión, una oportunidad. Andá a tu ritmo y disfrutá del proceso.','agenda'],
- ['No todo tiene que quedar perfecto. Avanzá con intención, paso a paso.','tareas'],
- ['Tomate un momento para revisar qué aprendiste y qué querés mejorar.','clases'],
- ['¡Nueva energía! Organizá tu semana con un objetivo claro y posible.','agenda'],
- ['Cada conversación cuenta. Prepará tu lista de acciones de hoy.','tareas'],
- ['Hoy es un buen día para aprender algo que puedas aplicar enseguida.','clases'],
- ['Hacete espacio para intentarlo. Una pequeña acción ya es movimiento.','tareas'],
- ['Dale un lugar a lo importante: mirá tu agenda y elegí dónde poner tu energía.','agenda'],
- ['Tu recorrido es tuyo. Celebrá los pequeños pasos y seguí aprendiendo.','clases'],
- ['Antes de arrancar, elegí una cosa que quieras terminar hoy.','tareas'],
- ['Mitad del mes, aire nuevo. Revisá tus prioridades sin compararte con nadie.','agenda'],
- ['Un ratito para aprender y otro para ponerlo en práctica. Vos elegís el ritmo.','clases'],
- ['Tu marca personal también se construye con constancia. Anotá una idea para hoy.','tareas'],
- ['Ordená lo que viene. Tu agenda es un espacio para hacerlo posible.','agenda'],
- ['A veces una buena pregunta abre nuevas ideas. Volvé a una clase y tomá nota.','clases'],
- ['Hoy enfocá tu tiempo en lo que realmente te importa. Una prioridad alcanza.','tareas'],
- ['Cada experiencia te enseña algo. Reservá un momento para revisar el camino.','agenda'],
- ['Dale una nueva vuelta a esa idea que tenías pendiente.','tareas'],
- ['Tu tiempo vale. Agendá un momento para vos y otro para tu proyecto.','agenda'],
- ['Hoy disfrutá de lo que construiste y encontrá espacio para lo que querés compartir.','agenda'],
- ['Que tengas un lindo día. Si querés, anotá una idea para retomar cuando estés lista.','tareas'],
- ['Volvamos a conectar con el foco. Elegí una tarea que puedas empezar hoy.','tareas'],
- ['Un aprendizaje puede convertirse en tu próxima acción.','clases'],
- ['Cerramos el mes con calma e intención. Mirá qué te queda por organizar.','agenda'],
- ['Hoy revisá qué acciones querés llevarte al próximo desafío.','tareas'],
- ['Hacé lugar para las nuevas ideas y reconocé el esfuerzo de este mes.','agenda'],
- ['Cerramos diciembre juntas. Guardá lo que aprendiste para el próximo comienzo.','clases'],
+ ['¿Qué tenés pendiente hoy?','tareas'],
+ ['Agendá un rato para tu negocio.','agenda'],
+ ['Otro día más para romperla.','tareas'],
+ ['¿Por dónde querés empezar hoy?','tareas'],
+ ['¿Tenés alguien a quien responderle?','agenda'],
+ ['Marcá una tarea que puedas terminar hoy.','tareas'],
+ ['Ponete al día con alguna clase.','clases'],
+ ['¿Ya organizaste esta semana?','agenda'],
+ ['Revisá los mensajes que te quedaron pendientes.','tareas'],
+ ['Mirá una clase cuando tengas un rato.','clases'],
+ ['¿Qué podés resolver en diez minutos?','tareas'],
+ ['Reservá un ratito para vos y tu negocio.','agenda'],
+ ['Anotá algo de la clase que te sirvió.','clases'],
+ ['Elegí una cosa para terminar hoy.','tareas'],
+ ['Ya estamos a mitad de mes. Mirá tu agenda.','agenda'],
+ ['¿Te quedó alguna clase pendiente?','clases'],
+ ['Anotá qué querés mostrar hoy en redes.','tareas'],
+ ['¿Qué tenés previsto para mañana?','agenda'],
+ ['Volvé a mirar lo que necesites de alguna clase.','clases'],
+ ['Hacé esa tarea que venís dejando.','tareas'],
+ ['Dejá agendado lo importante de esta semana.','agenda'],
+ ['Revisá tus pendientes antes de cerrar el día.','tareas'],
+ ['Organizá tus horarios de los próximos días.','agenda'],
+ ['Si podés, dejá todo listo para descansar.','agenda'],
+ ['¡Feliz Navidad! Disfrutá tu día.','tareas'],
+ ['¿Hay algo que quieras retomar hoy?','tareas'],
+ ['Ponete al día con lo que te faltó mirar.','clases'],
+ ['Revisá tu agenda antes de terminar el mes.','agenda'],
+ ['¿Qué tarea te queda por cerrar?','tareas'],
+ ['Dejá un espacio para lo que viene.','agenda'],
+ ['¡Último día del Reto! Revisá las clases cuando quieras.','clases'],
 ]
 export function nombreMensajeReto(raw:unknown){
  if(typeof raw!=='string'||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(raw))return 'Socia'
@@ -51,9 +51,8 @@ export function momentoMensajeReto(ahora:Date=new Date()){
 }
 export function construirMensajeDiarioReto(nombre:unknown,ahora:Date,programado?:MensajeProgramadoReto|null):MensajeDiarioReto{
  const fecha=fechaMensajeReto(ahora),n=nombreMensajeReto(nombre),momento=momentoMensajeReto(ahora)
- if(!fechaEdicionMensaje(fecha))return {fecha,saludo:`${momento}, ${n}`,mensaje:'Volvé a mirar tus resultados del Reto Diciembre cuando quieras.',accion:null}
- const i=dia(fecha)
- const saludo=i%4===0?`${momento}, ${n}`:i%4===1?`¡${momento}, ${n}!`:i%4===2?`${momento}, ${n}. ¡Vamos juntas!`:`${momento}, ${n}. Un nuevo día`
+ const saludo=`${momento}, ${n}.`
+ if(!fechaEdicionMensaje(fecha))return {fecha,saludo,mensaje:'Tus resultados del Reto Diciembre están acá.',accion:null}
  const vigente=programado?.activo===true&&programado.fecha===fecha?programado:null
  const contenido=vigente??respaldoMensajeReto(fecha)
  return {fecha,saludo:vigente?.apertura?`${momento}, ${n}. ${vigente.apertura}`:saludo,mensaje:contenido.mensaje,accion:contenido.accion}

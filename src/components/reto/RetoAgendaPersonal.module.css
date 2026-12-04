@@ -1,10 +1,10 @@
-.agenda{--agenda-ink:#211c19;--agenda-muted:#74645f;--agenda-pink:#f4cad8;--agenda-green:#294a38;--agenda-line:#e8ddd2;min-width:0;border:1px solid #e7d8cf;border-radius:26px;background:#fffdf9;padding:22px;box-shadow:none;scroll-margin-top:24px;color:var(--agenda-ink)}
+.agenda{--agenda-ink:#342526;--agenda-muted:#74645f;--agenda-pink:#f4cad8;--agenda-green:#294a38;--agenda-line:#e8ddd2;min-width:0;border:1px solid #e7d8cf;border-radius:26px;background:#fffdf9;padding:22px;box-shadow:none;scroll-margin-top:24px;color:var(--agenda-ink)}
 .agenda button:focus-visible,.agenda input:focus-visible,.agenda textarea:focus-visible,.agenda a:focus-visible{outline:2px solid var(--agenda-green);outline-offset:3px}
 .agenda button:disabled{opacity:.5;cursor:not-allowed}
 .header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .header>div:first-child{min-width:0}
-.eyebrow{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;line-height:1.5;color:var(--agenda-green)}
-.header h3{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(29px,3vw,37px);font-weight:600;line-height:1.08;letter-spacing:-.035em;margin-top:5px!important;color:var(--agenda-ink)}
+.eyebrow{font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;line-height:1.5;color:var(--agenda-green)}
+.header h3{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(29px,3vw,37px);font-weight:500;line-height:1.12;letter-spacing:-.035em;margin-top:5px!important;color:var(--agenda-ink)}
 .header>div:first-child>p:last-child{font-size:12px;color:var(--agenda-muted);line-height:1.6;max-width:430px;margin-top:8px!important}
 .headerTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .iconButton,.softButton,.primaryButton,.pendingButton,.textButton{display:inline-flex;min-height:44px;min-width:0;max-width:100%;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:999px;font-size:12px;line-height:1.4;font-weight:700;text-align:center;cursor:pointer;overflow-wrap:anywhere}
@@ -12,21 +12,21 @@
 .iconButton svg,.primaryButton svg,.taskCheck svg,.itemIcon svg,.empty svg{width:19px!important;height:19px!important}
 .softButton{border:1px solid var(--agenda-line);background:#fffdf9;color:var(--agenda-green)}
 .primaryButton{background:var(--agenda-green);color:#fffdf9;border:1px solid var(--agenda-green)}
-.pendingButton{border:1px solid #e0bac9;background:#f4cad8;color:var(--agenda-green)}
+.pendingButton{border:1px solid #e0bac9;background:#fbf0f3;color:var(--agenda-green)}
 .pendingButton[aria-pressed=true]{background:var(--agenda-green);border-color:var(--agenda-green);color:white}
 .pendingButton span{font-family:var(--font-poppins),Arial,sans-serif;font-weight:700;background:#fffdf9;color:var(--agenda-green);border-radius:99px;padding:3px 6px;font-size:10px}
 .layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:20px;min-width:0}
 .calendar{min-width:0;background:#f4efea;border:1px solid var(--agenda-line);border-radius:20px;padding:16px}
 .calendarToolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.segment{display:flex;gap:3px;padding:3px;border-radius:13px;background:#eae4df}
+.segment{display:flex;gap:3px;padding:3px;border-radius:13px;background:#f1ece6}
 .segment button{min-height:44px;min-width:65px;padding:8px;border-radius:10px;color:var(--agenda-muted);font-size:12px;font-weight:600;cursor:pointer}
-.segment button[aria-pressed=true]{background:#294a38;color:#fffdfa;box-shadow:none}
+.segment button[aria-pressed=true]{background:#fffdf9;color:var(--agenda-green);box-shadow:none}
 .monthNav{display:flex;justify-content:space-between;align-items:center;gap:7px;min-width:0;flex:1}
 .monthNav strong{min-width:0;font-size:13px;text-transform:capitalize;text-align:center;line-height:1.4;overflow-wrap:anywhere;color:var(--agenda-ink)}
 .monthNav button{min-width:44px;min-height:44px;border-radius:12px;background:#fffdf9;color:var(--agenda-green);font-size:24px;line-height:1;cursor:pointer}
 .calendarGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:15px;text-align:center;min-width:0}
 .weekday{font-size:11px;color:var(--agenda-muted);font-weight:700;padding-bottom:2px}
-.day{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:52px;padding:7px 0 3px;border:1px solid transparent;border-radius:12px;background:#fffdf9;color:var(--agenda-ink);font-family:var(--font-poppins),Arial,sans-serif;font-size:15px;font-weight:700;line-height:1;cursor:pointer}
+.day{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:52px;padding:7px 0 3px;border:1px solid transparent;border-radius:12px;background:#fffdf9;color:var(--agenda-ink);font-family:var(--font-poppins),Arial,sans-serif;font-size:15px;font-weight:600;line-height:1;cursor:pointer}
 .day:hover{border-color:#cb9daf}
 .day.outside{background:#f1ebe4;color:#a09590}
 .day.today{border-color:#b05c78}
@@ -82,7 +82,7 @@
 .kindPicker legend{font-size:11px;font-weight:700;color:var(--agenda-muted);margin-bottom:6px}
 .kindPicker label{display:flex;align-items:center;gap:5px;min-height:44px;padding:7px 12px;border-radius:12px;background:#fffdf9;border:1px solid var(--agenda-line);font-size:12px;color:var(--agenda-muted);cursor:pointer}
 .kindPicker input{width:16px;height:16px;accent-color:var(--agenda-green)}
-.kindPicker .kindSelected{border-color:#e29cb6;background:#f4cad8;color:var(--agenda-green);font-weight:700}
+.kindPicker .kindSelected{border-color:#c47b94;background:#f4cad8;color:var(--agenda-green);font-weight:700}
 .field{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:700;color:var(--agenda-ink)}
 .field input,.field textarea{min-width:0;max-width:100%;width:100%;min-height:44px;border:1px solid #decfd0;border-radius:12px;background:#fffdf9;color:var(--agenda-ink);font-size:16px;font-weight:400;padding:9px 12px}
 .field textarea{resize:vertical}

@@ -242,7 +242,8 @@ test('Mi negocio saluda según la hora argentina y mantiene el mensaje sin modif
  for(const [time,expected] of [['2026-12-03T08:59:59Z','Buenas noches'],['2026-12-03T09:00:00Z','Buenos días'],['2026-12-03T14:59:59Z','Buenos días'],['2026-12-03T15:00:00Z','Buenas tardes'],['2026-12-03T22:59:59Z','Buenas tardes'],['2026-12-03T23:00:00Z','Buenas noches'],['2026-12-04T02:00:00Z','Buenas noches']])assert.equal(saludo(new Date(time)),expected)
  const vista=html({...connected,nombre:'Flor Schauman'},4)
  assert.match(vista,/(?:Buenos días|Buenas tardes|Buenas noches), Flor/)
- assert.match(vista,/Otro día más para romperla\./)
+ assert.doesNotMatch(vista,/Otro día más para romperla\.|Un nuevo día|Tu avance, en movimiento\./)
+ assert.match(vista,/Resumen<\/h3>/)
  assert.match(vista,/1 USD facturado = 1 punto/)
 })
 
