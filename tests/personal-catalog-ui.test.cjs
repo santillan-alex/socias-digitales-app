@@ -84,11 +84,11 @@ test('ordering two different personal catalogues preserves the exact affiliate n
  assert.equal(nativeUsed.size,4)
 })
 test('reviewed personal href is preserved exactly; missing and rejected links have no purchase action',async()=>{
- const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',links={[p1.id]:url,[p2.id]:'https://example.invalid/invalid'};const html=await markup(publicPage({links}));assert.match(html,new RegExp('href="'+url.replace('?','\\?')+'"'));assert.match(html,/rel="noopener noreferrer sponsored"/);assert.match(html,/aria-label="Comprar Cartera de muestra"/);assert.doesNotMatch(html,/example\.invalid|Comprar Producto sin enlace/);assert.match(html,/Sin enlace de compra/);assert.match(html,/Compra segura\. El envío puede tener un costo adicional\./);const footer=html.match(/<footer[\s\S]*?<\/footer>/)?.[0];assert.match(footer,/El precio final, la disponibilidad y el costo de envío se confirman al finalizar la compra\./);assert.match(footer,/enlaces de afiliación aportados por la titular; atribución no verificada\./);assert.doesNotMatch(footer,/Whop|comisión/)
+ const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',links={[p1.id]:url,[p2.id]:'https://example.invalid/invalid'};const html=await markup(publicPage({links}));assert.match(html,new RegExp('href="'+url.replace('?','\\?')+'"'));assert.match(html,/rel="noopener noreferrer sponsored"/);assert.match(html,/aria-label="Comprar Cartera de muestra"/);assert.doesNotMatch(html,/example\.invalid|Comprar Producto sin enlace/);assert.match(html,/Sin enlace de compra/);assert.match(html,/ENVÍO NO INCLUIDO/);const footer=html.match(/<footer[\s\S]*?<\/footer>/)?.[0];assert.match(footer,/El precio final y la disponibilidad se confirman al finalizar la compra\. Confirmá el costo de envío antes de comprar\./);assert.match(footer,/enlaces de afiliación aportados por la titular; atribución no verificada\./);assert.doesNotMatch(footer,/Whop|comisión/)
 })
 test('verified personal catalogue footer confirms final price, availability and possible shipping with one neutral affiliation disclosure',async()=>{
  const html=await markup(publicPage({checkoutIds:[p1.id]})),footer=html.match(/<footer[\s\S]*?<\/footer>/)?.[0]
- assert.match(footer,/El precio final, la disponibilidad y el costo de envío se confirman al finalizar la compra\. Este catálogo utiliza enlaces de afiliación\./)
+ assert.match(footer,/El precio final y la disponibilidad se confirman al finalizar la compra\. Confirmá el costo de envío antes de comprar\. Este catálogo utiliza enlaces de afiliación\./)
  assert.equal((footer.match(/enlaces de afiliación/g)||[]).length,1)
  assert.doesNotMatch(footer,/Whop|comisión|atribución no verificada/)
 })

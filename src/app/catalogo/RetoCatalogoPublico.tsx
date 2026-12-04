@@ -58,6 +58,8 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
       <div className="sd-catalog-width">
         <CatalogoNavidadHero titleId="navidad-catalogo" eyebrow="Navidad · Edición diciembre" description="Regalos que hacen la diferencia. Maquillaje, carteras, perfumes y lencería para sorprender o regalarte en estas fiestas." actionLabel="Encontrá tu regalo" collectionHref={catalogo.estado === 'lista' || espejo.productos.length > 0 ? '#productos-reto' : undefined} />
 
+        <aside aria-label="Información de envío" className="sd-catalog-envio-aviso"><span aria-hidden="true" className="sd-catalog-envio-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h12v12H3zM15 9h3l3 4v4h-6M7 19v.1M18 19v.1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span><div><strong>ENVÍO NO INCLUIDO</strong><p>El envío no está incluido en el precio. Whop puede mostrar “Envío gratis”, pero el costo de envío debe confirmarse antes de comprar.</p></div></aside>
+
         {catalogo.estado === 'error' && !espejo.productos.length ? (
           <section className="sd-catalog-empty">
             <h2>Catálogo no disponible</h2>

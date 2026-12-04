@@ -101,7 +101,7 @@ test('general catalog may link exact provider product slug, personal catalog can
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
  const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
  assert.ok(render(React.createElement(cards,{productos:mirror.productos,comprasGenerales:true})).includes('href="'+url+'"'))
- assert.doesNotMatch(render(React.createElement(cards,{productos:mirror.productos})),/href=|Comprar|comprar/)
+ assert.doesNotMatch(render(React.createElement(cards,{productos:mirror.productos})),/href=|<button\b|>Comprar(?: en Whop)?<|aria-label="Comprar/)
  const {leerMuestraConEspejo}=load('src/lib/catalogo-personal-espejo.ts',{'./whop-public-catalog':domain})
  const display={alias:'lucas-ventas',productos:[]}
  assert.doesNotMatch(JSON.stringify(await leerMuestraConEspejo(display.alias,async()=>display,async()=>mirror)),/productoUrl|https:\/\/whop\.com/)

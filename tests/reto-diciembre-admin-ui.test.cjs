@@ -10,7 +10,7 @@ function rows(n,overrides={}){return{id:id(n),nombre:`Alumna ${n}`,email:`alumna
 test('Flor distingue estados y bloquea aprobar mientras falte correo, encuesta o cuenta activa',()=>{
  const Comp=load('src/app/admin/reto-diciembre/RetoAdmin.tsx',{
   'next/navigation':{useRouter:()=>({refresh(){}})},
-  './RetoUpload':{default:()=>null},'./RetoRegistroLink':{default:()=>null},'./RetoMensajeDiarioAdmin':{default:()=>null},'./RetoWorkflowNav':{default:()=>null},'@/components/reto/RetoPremios':{RetoPremiosBadge:()=>null},
+  './RetoUpload':{default:()=>null},'./RetoRegistroLink':{default:()=>null},'./RetoMensajeDiarioAdmin':{default:()=>null},'./RetoModulosAdmin':{default:()=>null},'./RetoWorkflowNav':{default:()=>null},'@/components/reto/RetoPremios':{RetoPremiosBadge:()=>null},
  })
  const markup=renderToStaticMarkup(React.createElement(Comp,{miembros:[rows(1),rows(2,{confirmada:false}),rows(3,{encuestaCompleta:false}),rows(4,{cuentaActiva:false}),rows(5,{encuestaCompleta:null}),rows(6,{estado:'aprobada'}),rows(7,{estado:'revocada'})],clases:[]}))
  assert.match(markup,/Socias Reto Diciembre/)

@@ -252,11 +252,16 @@ export function leerTokenCarga(
 }
 
 // The seasonal cohort never accepts the general classroom upload token.
-export function tokenCargaReto(state:CargaVideo){
+export interface CargaVideoReto extends CargaVideo {
+ // New uploads bind the exact destination and its publication state.
+ // Tokens already in flight do not contain this optional signed proof.
+ confirmacion?: {titulo:string;activo:boolean;reemplazo:boolean}
+}
+export function tokenCargaReto(state:CargaVideoReto){
  const data=Buffer.from(JSON.stringify(state)).toString('base64url')
  return data+'.'+createHmac('sha256',process.env.R2_SECRET_ACCESS_KEY!).update('sd-reto-diciembre-upload-v1:'+data).digest('base64url')
 }
-export function leerTokenCargaReto(token:unknown,userId:string):CargaVideo|null{
+export function leerTokenCargaReto(token:unknown,userId:string):CargaVideoReto|null{
  if(typeof token!=='string'||token.length>6000||!process.env.R2_SECRET_ACCESS_KEY)return null
  const [data,sig,...rest]=token.split('.')
  if(!data||!sig||rest.length)return null
@@ -264,11 +269,17 @@ export function leerTokenCargaReto(token:unknown,userId:string):CargaVideo|null{
  const actual=Buffer.from(sig,'base64url')
  if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null
  try{
-  const s=JSON.parse(Buffer.from(data,'base64url').toString()) as CargaVideo
+  const s=JSON.parse(Buffer.from(data,'base64url').toString()) as CargaVideoReto
   if(s.userId!==userId||!esUuid(s.claseId)||!Number.isSafeInteger(s.bytes)||s.bytes<=0||s.bytes>MAX_VIDEO_BYTES||
     !Number.isFinite(s.exp)||s.exp<Date.now()||typeof s.uploadId!=='string'||!s.uploadId||
     typeof s.key!=='string'||!s.key.startsWith(`reto-diciembre/${s.claseId}/`)||
-    !/^reto-diciembre\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.mp4$/.test(s.key))return null
+    !/^reto-diciembre\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.mp4$/.test(s.key)||
+    !(s.anterior===null||(typeof s.anterior==='string'&&s.anterior.startsWith(`reto-diciembre/${s.claseId}/`)&&/^reto-diciembre\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.mp4$/.test(s.anterior)))||
+    s.anterior===s.key)return null
+  if(s.confirmacion!==undefined){
+   const c=s.confirmacion
+   if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.titulo!=='string'||!c.titulo.trim()||c.titulo.length>180||typeof c.activo!=='boolean'||typeof c.reemplazo!=='boolean'||c.reemplazo!==(s.anterior!==null||c.activo))return null
+  }
   return s
  }catch{return null}
 }

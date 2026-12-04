@@ -7,17 +7,18 @@ import RetoRedes from '@/components/reto/RetoRedesDeferred'
 import RetoNegocioDashboard,{RetoCopiarCatalogo} from '@/components/reto/RetoNegocioDashboard'
 import RetoMensajeDiarioRefresh from '@/components/reto/RetoMensajeDiarioRefresh'
 import type {AgendaNegocioReto} from '@/components/reto/RetoCalendarioNegocio'
+import type {ModuloReto} from '@/lib/reto-modulos'
 import {clasesDesbloqueadasReto} from '@/lib/reto-class-sequence'
 import {aliasCatalogoPersonal} from '@/lib/catalogo-personal'
 import {grupoWhatsAppRetoValido} from '@/lib/reto-whatsapp-group-server'
 import styles from './RetoClassroom.module.css'
 
-export type ClaseRetoPublica={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;tipo?:'bienvenida'|'clase';completada?:boolean}
+export type ClaseRetoPublica={id:string;titulo:string;descripcion:string;orden:number;activo:boolean;tipo?:'bienvenida'|'clase';completada?:boolean;moduloId?:string|null;moduloAcceso?:'secuencial'|'libre'}
 export type OnboardingReto={estado:'sin_conectar'|'pendiente'|'verificando'|'activa'|'error';enlaceUrl?:string;catalogoUrl?:string;error?:string}
 export type NegocioReto={facturacionUSD:number|null;comisionUSD:number|null;puntos:number|null}
 export type FotoComunidadReto={src:string;alt:string}
 export type RetoClassroomProps={
- clases:ClaseRetoPublica[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode;agendaNegocio?:AgendaNegocioReto;nombre?:string;mensajeDiario?:{fecha:string;saludo:string;mensaje:string;accion:'agenda'|'tareas'|'clases'|null}
+ clases:ClaseRetoPublica[]|null;modulos?:ModuloReto[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode;agendaNegocio?:AgendaNegocioReto;nombre?:string;mensajeDiario?:{fecha:string;saludo:string;mensaje:string;accion:'agenda'|'tareas'|'clases'|null}
  onboarding?:OnboardingReto;bienvenida?:ClaseRetoPublica|null;videoBienvenida?:ReactNode;negocio?:NegocioReto;ranking?:ReactNode;ventas?:ReactNode;premios?:ReactNode;pedidos?:ReactNode
  comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean;secuencia?:boolean;ayudaHabilitada?:boolean;grupoWhatsAppUrl?:string|null
 }
@@ -49,7 +50,7 @@ const fotosReales:FotoComunidadReto[]=[
  {src:'/reto-diciembre/flor-viaje-india.webp',alt:'Flor visitando el Taj Mahal durante un viaje'},
 ]
 
-export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=false,calendario,agendaNegocio,nombre,mensajeDiario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false,grupoWhatsAppUrl=null}:RetoClassroomProps){
+export default function RetoClassroom({clases,modulos,error,mostrarUpgrade,exclusivo=false,calendario,agendaNegocio,nombre,mensajeDiario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false,grupoWhatsAppUrl=null}:RetoClassroomProps){
  const grupo=grupoWhatsAppRetoValido(grupoWhatsAppUrl)
  const nombrePropio=typeof nombre==='string'&&nombre.trim()&&!/[\u0000-\u001f\u007f-\u009f]/.test(nombre)?nombre.trim().split(/\s+/)[0].slice(0,48):'Socia'
  const conectada=onboarding.estado==='activa',puntos=conectada?numero(negocio?.puntos):null
@@ -61,7 +62,13 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  const catalogoDestino=catalogoPublico?{target:'_blank',rel:'noopener noreferrer'}:{}
  const mensaje=onboarding.estado==='activa'?'Tu afiliación está conectada.':onboarding.estado==='pendiente'?'Afiliación pendiente.':onboarding.estado==='verificando'?'Estamos comprobando tu afiliación.':onboarding.estado==='error'?'No pudimos comprobar tu afiliación.':'Activá tu espacio de ventas.'
  const video=videoBienvenida??(bienvenida?<RetoVideo id={bienvenida.id} registro={registroProgreso&&typeof bienvenida.completada==='boolean'} completada={registroProgreso&&bienvenida.completada===true} bienvenida/>:null)
- const clasesDelReto=(clases??[]).filter(c=>c.activo&&c.id!==bienvenida?.id).slice().sort((a,b)=>a.orden-b.orden||a.id.localeCompare(b.id))
+ const modulosConfigurados=modulos!==undefined
+ const modulosOrdenados=(modulos??[]).slice().sort((a,b)=>a.orden-b.orden||a.id.localeCompare(b.id))
+ const porModulo=new Map(modulosOrdenados.map(m=>[m.id,m]))
+ const clasesPublicadas=(clases??[]).filter(c=>c.activo&&c.tipo!=='bienvenida'&&c.id!==bienvenida?.id).slice().sort((a,b)=>a.orden-b.orden||a.id.localeCompare(b.id))
+ const clasesDelReto=modulosConfigurados?clasesPublicadas.filter(c=>{const grupo=porModulo.get(c.moduloId??'');return !!grupo&&grupo.acceso===c.moduloAcceso}):clasesPublicadas
+ const clasesSinModulo=modulosConfigurados&&modulos!==null&&clasesPublicadas.length!==clasesDelReto.length
+ const errorModulos=modulosConfigurados&&(modulos===null||clases===null||error)
  const progresoBienvenidaDisponible=registroProgreso&&typeof bienvenida?.completada==='boolean'
  const bienvenidaVista=progresoBienvenidaDisponible&&bienvenida?.completada===true
  const topNav=<nav aria-label="Tu espacio del Reto" className={styles.topNav}>
@@ -72,12 +79,14 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
  const aulaBloqueadaProgreso=conectada&&secuencia&&!progresoClasesDisponible&&clasesDelReto.length>0
  const idsCompletadas=new Set(conectada&&progresoClasesDisponible?clasesDelReto.filter(c=>c.completada===true).map(c=>c.id):[])
  const completadas=idsCompletadas.size
- const desbloqueadas=clasesDesbloqueadasReto(clasesDelReto,idsCompletadas,conectada&&(!secuencia||progresoClasesDisponible),secuencia)
+ const desbloqueadas=modulosConfigurados
+  ?clasesDesbloqueadasReto(clasesDelReto,idsCompletadas,conectada&&!errorModulos,secuencia,progresoClasesDisponible)
+  :clasesDesbloqueadasReto(clasesDelReto,idsCompletadas,conectada&&(!secuencia||progresoClasesDisponible),secuencia)
  const ruta=[
   {numero:'01',titulo:'Bienvenida',detalle:bienvenidaVista?'Completada':video?'Mirá el video':'Próximamente',completado:bienvenidaVista},
   {numero:'02',titulo:'Tu afiliación',detalle:conectada?'Conectada':'Vinculá tu cuenta',completado:conectada},
   {numero:'03',titulo:'Grupo de WhatsApp',detalle:grupo?'Informativo':'Próximamente',completado:false},
-  {numero:'04',titulo:'Tus clases',detalle:conectada?(clasesDelReto.length?progresoClasesDisponible?`${completadas} de ${clasesDelReto.length} completadas`:secuencia?'Avance por comprobar':'Disponibles':'Próximamente'):'Por desbloquear',completado:conectada&&progresoClasesDisponible&&clasesDelReto.length>0&&completadas===clasesDelReto.length},
+  {numero:'04',titulo:'Tus clases',detalle:conectada?(errorModulos||clasesSinModulo?'Por comprobar':clasesDelReto.length?progresoClasesDisponible?`${completadas} de ${clasesDelReto.length} completadas`:secuencia?'Avance por comprobar':'Disponibles':'Próximamente'):'Por desbloquear',completado:conectada&&!errorModulos&&!clasesSinModulo&&progresoClasesDisponible&&clasesDelReto.length>0&&completadas===clasesDelReto.length},
   {numero:'05',titulo:'Mi negocio',detalle:conectada?(catalogoPublico?'Listo para vender':'Tu espacio está activo'):'Por desbloquear',completado:conectada},
  ] as const
 
@@ -102,7 +111,32 @@ export default function RetoClassroom({clases,error,mostrarUpgrade,exclusivo=fal
   <p>{paso==='clases'?'Conectá tu afiliación para habilitar las clases de esta edición.':'Conectá tu afiliación para acceder a tu catálogo, tus ventas y tus puntos.'}</p>
   <RetoTabButton paso={1} className={styles.darkButton}>Ir a mi afiliación <IconoReto tipo="flecha"/></RetoTabButton>
  </section>
- const clasesPanel=!conectada?bloqueado('clases'):<section id="clases-reto" aria-labelledby="clases-titulo" className={styles.classes}>
+ const modulosConClases=modulosOrdenados.map(modulo=>({modulo,clases:clasesDelReto.filter(c=>c.moduloId===modulo.id)}))
+ const moduloInicial=modulosConClases.find(m=>m.clases.some(c=>desbloqueadas.has(c.id)&&!idsCompletadas.has(c.id)))??modulosConClases.find(m=>m.clases.length>0)
+ const clasesPorModulo=<section id="clases-reto" aria-labelledby="clases-titulo" className={`${styles.classes} ${styles.moduloAula}`}>
+    <div className={styles.moduloAulaHeading}><div><p className={styles.eyebrow}>Formación · Reto Diciembre</p><h2 id="clases-titulo">Tus clases del Reto.</h2><p>Elegí el módulo que querés ver y avanzá a tu ritmo.</p></div><div className={styles.moduloAulaBadge} aria-hidden="true"><IconoReto tipo="play"/></div></div>
+    {errorModulos?<p role="alert" className={styles.notice}>No pudimos cargar los módulos. <Link href="/reto-diciembre">Volver a intentar</Link></p>:<>{clasesSinModulo&&<p role="alert" className={styles.notice}>No pudimos organizar algunas clases en sus módulos. <Link href="/reto-diciembre">Volver a intentar</Link></p>}
+     {!modulosConClases.length?<p role="status" className={styles.notice}>Todavía no hay módulos publicados para esta edición.</p>:<div className={styles.moduloLista}>{modulosConClases.map(({modulo,clases:lecciones},index)=>{
+      const total=lecciones.length,paso=lecciones.filter(c=>idsCompletadas.has(c.id)).length,libre=modulo.acceso==='libre',pendienteProgreso=!libre&&secuencia&&!progresoClasesDisponible&&total>0
+      return <details key={modulo.id} data-reto-modulo={modulo.id} className={`${styles.moduloCard} ${libre?styles.moduloLibre:styles.moduloSecuencial}`} open={moduloInicial?.modulo.id===modulo.id}>
+       <summary className={styles.moduloSummary}>
+        <span className={styles.moduloIcon} aria-hidden="true">{libre?<IconoReto tipo="bolso"/>:<IconoReto tipo="play"/>}</span>
+        <span className={styles.moduloResumen}><span className={styles.moduloKicker}>Módulo {String(index+1).padStart(2,'0')} <span>{libre?'Acceso libre':secuencia?'Paso a paso':'Formación'}</span></span><strong className={styles.moduloTitulo}>{modulo.titulo}</strong>{modulo.descripcion&&<span className={styles.moduloDescripcion}>{modulo.descripcion}</span>}
+         <span className={styles.moduloConteo}>{total?total+' '+(total===1?'clase':'clases'):'Próximamente · Todavía no hay clases publicadas'}{total>0&&progresoClasesDisponible&&<span> · {paso} de {total} completadas</span>}{total>0&&!progresoClasesDisponible&&secuencia&&!libre&&<span> · Avance por comprobar</span>}</span>
+         {total>0&&progresoClasesDisponible&&<progress aria-label={'Progreso de '+modulo.titulo} className={styles.moduloProgreso} max={total} value={paso}/>}
+        </span><span className={styles.moduloFlecha} aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="m7 10 5 5 5-5"/></svg></span>
+       </summary>
+       <div className={styles.moduloContenido}>
+       {total===0?<p role="status" className={styles.moduloVacio}>Las clases de este módulo van a aparecer acá cuando estén disponibles.</p>:<>{pendienteProgreso?<p role="alert" className={styles.moduloAviso}>No pudimos comprobar tu avance en este módulo. <Link href="/reto-diciembre">Volver a intentar</Link></p>:!libre&&secuencia?<p className={styles.moduloIntro}>Completá cada clase para desbloquear la siguiente.</p>:null}
+        <div className={styles.moduloLecciones}>{lecciones.map((clase,numeroClase)=>{const disponible=desbloqueadas.has(clase.id),completada=idsCompletadas.has(clase.id);return <article key={clase.id} className={`${styles.moduloLeccion} ${!disponible?styles.moduloLeccionInactiva:completada?styles.moduloLeccionCompleta:styles.moduloLeccionDisponible}`}>
+         <div className={styles.moduloLeccionCabecera}><span className={styles.moduloLeccionNumero}>{String(numeroClase+1).padStart(2,'0')}</span><div><p className={styles.moduloLeccionEstado}>{completada?'Completada':disponible?'Disponible':pendienteProgreso?'Avance por comprobar':'Por desbloquear'}</p><h3>{clase.titulo}</h3>{clase.descripcion&&<p className={styles.moduloLeccionDescripcion}>{clase.descripcion}</p>}</div><span className={styles.moduloLeccionIcono} aria-hidden="true"><IconoReto tipo={completada?'check':disponible?'play':'candado'}/></span></div>
+         <div className={styles.moduloLeccionAccion}>{disponible?<RetoVideo id={clase.id} registro={progresoClasesDisponible} completada={completada}/>:<span>{pendienteProgreso?'Volvé a comprobar tu avance.':'Completá la clase anterior para seguir.'}</span>}</div>
+        </article>})}</div></>}
+       </div>
+      </details>
+     })}</div>}</>}
+   </section>
+ const clasesPanel=!conectada?bloqueado('clases'):modulosConfigurados?clasesPorModulo:<section id="clases-reto" aria-labelledby="clases-titulo" className={styles.classes}>
     <div className={styles.sectionHeading}><div><h2 id="clases-titulo">Tus clases del Reto.</h2></div><span className={styles.smallStatus}>{aulaBloqueadaProgreso?'Avance por comprobar':clasesDelReto.length&&progresoClasesDisponible?`${completadas} de ${clasesDelReto.length} completadas`:'Tu aula está activa'}</span></div>
     {aulaBloqueadaProgreso&&!error?<p role="alert" className={styles.notice}>No pudimos comprobar tu avance. Volvé a intentar para continuar con tus clases. <Link href="/reto-diciembre">Volver a intentar</Link></p>:secuencia&&progresoClasesDisponible&&clasesDelReto.length>0?<><p className={styles.mutedIntro}>Completá cada clase para desbloquear la siguiente.</p><progress className={styles.lessonProgress} aria-label="Progreso de tus clases" max={clasesDelReto.length} value={completadas}/></>:null}
     {error?<p role="alert" className={styles.notice}>No pudimos cargar las clases. <Link href="/reto-diciembre">Volver a intentar</Link></p>:!clasesDelReto.length?<p role="status" className={styles.notice}>Todavía no hay clases publicadas para esta edición.</p>:<div className={styles.lessonGrid}>{clasesDelReto.map((clase,index)=>{const disponible=desbloqueadas.has(clase.id),completada=idsCompletadas.has(clase.id);return <article key={clase.id} className={`${styles.lesson} ${!disponible?styles.lessonInactive:completada?styles.lessonComplete:styles.lessonCurrent}`}>

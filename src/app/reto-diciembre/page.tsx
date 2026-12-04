@@ -30,23 +30,30 @@ import RetoRanking from '@/components/reto/RetoRanking'
 import RetoPremios from '@/components/reto/RetoPremios'
 import RetoVideo from './RetoVideo'
 import type {ClaseRetoPublica,OnboardingReto} from './RetoClassroom'
+import {leerModulosReto} from '@/lib/reto-modulos-server'
+import type {ModuloReto} from '@/lib/reto-modulos'
+type ClasesOrganizadasReto={clases:ClaseRetoPublica[];modulos:ModuloReto[]|null|undefined}
 export const metadata={title:'Reto Diciembre · Socias Digitales',robots:{index:false,follow:false}}
 export const dynamic='force-dynamic'
 // Server snapshot only: client then maintains the clock for upcoming events.
 function fechaAgendaServidor(){return Date.now()}
-async function leerClasesReto(aprendizaje:boolean):Promise<ClaseRetoPublica[]|null>{
+async function leerClasesReto(aprendizaje:boolean):Promise<ClasesOrganizadasReto|null>{
  try{
   const db=createAdminClient()
-  const q=aprendizaje?db.from('reto_diciembre_clases').select('id,titulo,descripcion,orden,activo,tipo',{count:'exact'}):db.from('reto_diciembre_clases').select('id,titulo,descripcion,orden,activo',{count:'exact'})
-  const r=await q.eq('activo',true).order('orden').order('id').limit(1000)
+  const q=aprendizaje?db.from('reto_diciembre_clases').select('id,titulo,descripcion,orden,activo,tipo,modulo_id',{count:'exact'}):db.from('reto_diciembre_clases').select('id,titulo,descripcion,orden,activo',{count:'exact'})
+  const [r,modulos]=await Promise.all([q.eq('activo',true).order('orden').order('id').limit(1000),aprendizaje?leerModulosReto(db):Promise.resolve(undefined)])
+  const porId=new Map((modulos??[]).map(m=>[m.id,m]))
   if(r.error||!Array.isArray(r.data)||r.count!==r.data.length)return null
   const seen=new Set<string>(),clases:ClaseRetoPublica[]=[]
   for(const raw of r.data){
    const c=raw as Record<string,unknown>
    if(!esUuid(c.id)||seen.has(c.id)||typeof c.titulo!=='string'||!c.titulo.trim()||c.titulo.length>180||c.descripcion!==null&&typeof c.descripcion!=='string'||typeof c.descripcion==='string'&&c.descripcion.length>3000||typeof c.orden!=='number'||!Number.isInteger(c.orden)||c.orden<0||c.orden>9999||c.activo!==true||aprendizaje&&c.tipo!=='bienvenida'&&c.tipo!=='clase')return null
-   seen.add(c.id);clases.push({id:c.id,titulo:c.titulo,descripcion:typeof c.descripcion==='string'?c.descripcion:'',orden:c.orden,activo:true,...(aprendizaje?{tipo:c.tipo as 'bienvenida'|'clase'}:{})})
+   if(aprendizaje&&c.tipo==='clase'&&!modulos){seen.add(c.id);continue}
+   if(aprendizaje&&(c.tipo==='bienvenida'?c.modulo_id!==null:!esUuid(c.modulo_id)||!porId.has(c.modulo_id)))return null
+   const mod=typeof c.modulo_id==='string'?porId.get(c.modulo_id):undefined
+   seen.add(c.id);clases.push({id:c.id,titulo:c.titulo,descripcion:typeof c.descripcion==='string'?c.descripcion:'',orden:c.orden,activo:true,...(aprendizaje?{tipo:c.tipo as 'bienvenida'|'clase',moduloId:mod?.id??null,...(mod?{moduloAcceso:mod.acceso}:{})}:{})})
   }
-  return clases.filter(c=>c.tipo==='bienvenida').length>1?null:clases
+  return clases.filter(c=>c.tipo==='bienvenida').length>1?null:{clases,modulos:aprendizaje?modulos??null:undefined}
  }catch(e){unstable_rethrow(e);return null}
 }
 // Preserve the existing classroom while the new OAuth-dependent experience is
@@ -85,9 +92,9 @@ export default async function RetoPage(){
  // class progress still awaits the validated class IDs and financial reads still
  // await a verified affiliation. All initial reads finish before the final gate.
  const clasesYProgreso=async()=>{
-  const clasesBase=await leerClasesReto(aprendizaje)
+  const organizadas=await leerClasesReto(aprendizaje),clasesBase=organizadas?.clases??null
   const progreso=clasesBase&&aprendizaje?await leerProgresoReto(clasesBase.filter(c=>estado==='aprobada'||c.tipo==='bienvenida').map(c=>c.id)):{estado:'deshabilitado' as const,completadas:[]}
-  return {clasesBase,progreso}
+  return {clasesBase,progreso,modulos:organizadas?.modulos??(aprendizaje?null:undefined)}
  }
  const negocioYRanking=async()=>{
   const afiliacion=await leerMiAfiliacionReto()
@@ -106,7 +113,7 @@ export default async function RetoPage(){
   }
   return {agenda,agendaError}
  }
- const [{clasesBase,progreso},{negocio,ranking},muestra,comunidad,afiliadas,{agenda,agendaError}]=await Promise.all([
+ const [{clasesBase,progreso,modulos},{negocio,ranking},muestra,comunidad,afiliadas,{agenda,agendaError}]=await Promise.all([
   clasesYProgreso(),negocioYRanking(),leerMiMuestra(),autorizarComunidad(),leerAccesoAfiliadas(supabase,usuariaId,perfilVerificado),leerAgenda(),
  ])
  const completadas=new Set(progreso.completadas),clases=clasesBase?.map(c=>({...c,...(progreso.estado==='lista'&&(estado==='aprobada'||c.tipo==='bienvenida')?{completada:completadas.has(c.id)}:{})}))??null
@@ -119,5 +126,5 @@ export default async function RetoPage(){
  const activa=actual.estado==='aprobada'&&afiliacionActual.estado==='verificada'
  const mensajeDiario=activa?await leerMensajeDiarioReto(perfilVerificado.nombre):undefined
  const onboarding:OnboardingReto={estado:activa?'activa':afiliacionActual.estado==='sin_conectar'?'sin_conectar':afiliacionActual.estado==='pendiente'?'pendiente':'error',enlaceUrl:'/afiliadas/catalogo-personal',...(activa&&muestra.elegible&&muestra.muestra?.publica&&aliasCatalogoPersonal(muestra.muestra.alias)?{catalogoUrl:'/catalogo/'+muestra.muestra.alias}:{})}
- return <RetoClassroom mensajeDiario={mensajeDiario} ayudaHabilitada={soporteRetoHabilitado()} grupoWhatsAppUrl={leerGrupoWhatsAppReto()} clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} agendaNegocio={activa?agendaNegocio:undefined} nombre={activa&&typeof perfilVerificado.nombre==='string'?perfilVerificado.nombre:undefined} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} premios={activa&&negocio.estado==='listo'?<RetoPremios/>:undefined} ventas={activa?<RetoVentasCliente mostrarResumen={false} demoEnvios={esCuentaDemoEnviosFlor(usuariaId)} seguimientoHabilitado={process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'}/>:undefined} ranking={activa?<RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
+ return <RetoClassroom mensajeDiario={mensajeDiario} ayudaHabilitada={soporteRetoHabilitado()} grupoWhatsAppUrl={leerGrupoWhatsAppReto()} modulos={modulos} clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} agendaNegocio={activa?agendaNegocio:undefined} nombre={activa&&typeof perfilVerificado.nombre==='string'?perfilVerificado.nombre:undefined} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} premios={activa&&negocio.estado==='listo'?<RetoPremios/>:undefined} ventas={activa?<RetoVentasCliente mostrarResumen={false} demoEnvios={esCuentaDemoEnviosFlor(usuariaId)} seguimientoHabilitado={process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'}/>:undefined} ranking={activa?<RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
 }
