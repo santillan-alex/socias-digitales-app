@@ -71,7 +71,7 @@ test('Flor ve contacto de afiliada separado de la compradora, consulta históric
  try{
   h.render(props);h.effects[0]();await tick();let tree=h.render(props)
   assert.match(h.html(tree),/Cartera anterior/);assert.match(h.html(tree),/Seguimientos guardados/)
-  h.button(tree,'Consultar ventas').props.onClick();await tick();tree=h.render(props);let html=h.html(tree)
+  assert.ok(h.button(tree,'Actualizar pedidos'));let html=h.html(tree)
   assert.match(html,/Compradora de prueba/);assert.match(html,/Teléfono de la compradora/);assert.match(html,/Afiliada de esta venta/);assert.match(html,/Afiliada ejemplo/);assert.match(html,/https:\/\/wa\.me\/5493411111111/);assert.doesNotMatch(html,/https:\/\/wa\.me\/5493412222222/)
   assert.equal((html.match(/Cartera actual/g)||[]).length,1);assert.match(html,/Cartera anterior/)
   function control(tree,paymentId){return h.all(tree,n=>typeof n.type==='function'&&n.type.name==='SeguimientoControl'&&n.props.s?.id===paymentId)[0]}
@@ -170,10 +170,10 @@ test('Flor recibe el comprobante privado y debe confirmar su revisión antes de 
  try{
   h.render(props);h.effects[0]();await tick();let tree=h.render(props),html=h.html(tree)
   assert.match(html,/Envío pagado informado · comprobante pendiente de revisión/);assert.match(html,/\/api\/admin\/pedidos\/seguimiento\/pay_Example123\/comprobante/)
-  control(tree).props.onElegir('preparando');tree=h.render(props);html=h.html(tree);assert.match(html,/Revisé el comprobante y confirmé el pago del envío/);control(tree).props.onGuardar();await tick();assert.equal(calls.filter(([,o])=>o.method==='POST').length,0)
+  control(tree).props.onElegir('preparando');tree=h.render(props);html=h.html(tree);assert.match(html,/Revisé el comprobante y confirmé el pago del envío/);control(tree).props.onGuardar();await tick();assert.equal(calls.filter(([u,o])=>u==='/api/admin/pedidos/seguimiento'&&o.method==='POST').length,0)
   control(tree).props.onRevisar(true);tree=h.render(props);control(tree).props.onGuardar();await tick();tree=h.render(props);html=h.html(tree)
   assert.match(html,/Comprobante de envío revisado por Flor/);assert.equal(control(tree).props.s.estado,'preparando');assert.equal(control(tree).props.s.comprobanteRevisado,true)
-  assert.deepEqual(calls.filter(([,o])=>o.method==='POST').map(([,o])=>JSON.parse(o.body)),[{id,revision:1,estado:'preparando',enlacePagoEnvio:null,comprobanteRevisado:true}])
+  assert.deepEqual(calls.filter(([u,o])=>u==='/api/admin/pedidos/seguimiento'&&o.method==='POST').map(([,o])=>JSON.parse(o.body)),[{id,revision:1,estado:'preparando',enlacePagoEnvio:null,comprobanteRevisado:true}])
   assert.equal(ui.leerSeguimientoAdminUI({...state,comprobanteDisponible:false},id),null)
  }finally{global.fetch=original}
 })
@@ -199,7 +199,7 @@ test('Flor completa una venta directa, confirma cobertura de envío anterior sin
  const form=tree=>h.all(tree,n=>typeof n.type==='function'&&n.type.name==='DatosEnvioAdmin'&&n.props.s?.id===id)[0]
  try{
  h.render(props);h.effects[0]();await tick();let tree=h.render(props)
- assert.doesNotMatch(h.html(tree),/12345678|Ana Ejemplo/);control(tree).props.onElegir('enviado');tree=h.render(props);control(tree).props.onGuardar();await tick();assert.equal(calls.filter(([,o])=>o.method==='POST').length,0)
+ assert.doesNotMatch(h.html(tree),/12345678|Ana Ejemplo/);control(tree).props.onElegir('enviado');tree=h.render(props);control(tree).props.onGuardar();await tick();assert.equal(calls.filter(([u,o])=>u==='/api/admin/pedidos/seguimiento'&&o.method==='POST').length,0)
  form(tree).props.onAbrir();await tick();tree=h.render(props);assert.match(h.html(tree),/Confirmo que este pedido ofrecía envío gratis/)
  form(tree).props.onDatos(datosValidos);tree=h.render(props);form(tree).props.onCubierto(true);tree=h.render(props);form(tree).props.onGuardar();await tick();tree=h.render(props)
  assert.match(h.html(tree),/Envío cubierto por Flor/);assert.match(h.html(tree),/Sin afiliada comprobada/);assert.doesNotMatch(h.html(tree),/12345678|Ver comprobante de envío/)

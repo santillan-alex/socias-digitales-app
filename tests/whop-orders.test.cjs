@@ -63,12 +63,12 @@ test('real commercial mirror exact physical pairs join the existing allowlist; i
  const snapshot={key:'mujerblack',revision:15,observed_at:new Date().toISOString(),items:[reale]}
  const server=load('src/lib/whop-orders-server.ts',{...serverDeps(snapshot),'server-only':{},'./whop-connection':account,'./whop-connection-server':{},'./whop-orders':domain})
  const env={SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify(known)}
- assert.deepEqual(await server.leerMapaFisicoActual(env),[...known,{productId:reale.productId,variantId:reale.variantId,title:reale.title}])
- assert.deepEqual(await server.leerMapaFisicoActual({}),[{productId:reale.productId,variantId:reale.variantId,title:reale.title}])
+ assert.deepEqual(await server.leerMapaFisicoActual(env),[...server.PARES_FISICOS_HISTORICOS,...known,{productId:reale.productId,variantId:reale.variantId,title:reale.title}])
+ assert.deepEqual(await server.leerMapaFisicoActual({}),[...server.PARES_FISICOS_HISTORICOS,{productId:reale.productId,variantId:reale.variantId,title:reale.title}])
  assert.equal(await server.leerMapaFisicoActual({SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify([{productId:'prod_Foreign',variantId:reale.variantId}])}),null)
  assert.equal(await server.leerMapaFisicoActual({SOCIAS_WHOP_PRODUCTOS_FISICOS:'malformed'}),null)
  for(const bad of [{...snapshot,key:'wrong'},{...snapshot,items:[{...reale,variantId:'bad'}]},{...snapshot,items:[reale,reale]},{...snapshot,observed_at:'2000-01-01T00:00:00Z'},{...snapshot,items:[{...reale,productId:'prod_ocZucfjy5TLeg'}]}]){
-  const d=await server.leerMapaFisicoActual(env,adminMock(bad));assert.deepEqual(d,known)
+  const d=await server.leerMapaFisicoActual(env,adminMock(bad));assert.deepEqual(d,[...server.PARES_FISICOS_HISTORICOS,...known])
   assert.equal(await server.leerMapaFisicoActual({},adminMock(bad)),null)
  }
 })
@@ -117,4 +117,39 @@ test('missing SKU alone does not block a proven paid physical line with quantity
  assert.equal(noSku.lines[0].sku,null);assert.ok(!noSku.blocks.includes('items_review'))
  const malformedContact=domain.proyectarPedidoWhop({...pay,customer_phone:'not a number'},known);assert.equal(malformedContact.phone,null);assert.ok(malformedContact.blocks.includes('contact_missing'))
  for(const bad of [{...line,quantity:null},{...line,subtotal:null}])assert.ok(domain.proyectarPedidoWhop({...pay,line_items:[bad]},known).blocks.includes('items_review'))
+})
+
+test('historical removed physical catalog pairs remain fulfillment-only and exact; unknown variants and mixed/test exclusions stay intact',async()=>{
+ const current={productId:'prod_Current',variantId:'plan_Current',title:'Producto actual',priceARS:'100.00'}
+ const snapshot={key:'mujerblack',revision:18,observed_at:new Date().toISOString(),items:[current]}
+ const old={productId:'prod_IbxPx4aib5Eov',variantId:'plan_VxDMRaCsNXXXn',title:"VICTORIA'S SECRET THONG-LESS LACE MONOGRAM BLACK – TALLE L"}
+ const physical={...line,id:'li_Historical',product_id:old.productId,variant_id:old.variantId,label:old.title,quantity:1,subtotal:money('35000.00')}
+ const good={...pay,id:'pay_HistoricalFixture',product_id:old.productId,variant_id:old.variantId,line_items:[physical],amount_charged:money('35000.00')}
+ const wrongPlan={...good,id:'pay_WrongHistoricalPlan',variant_id:'plan_Unreviewed',line_items:[{...physical,variant_id:'plan_Unreviewed'}]}
+ const wrongProduct={...good,id:'pay_WrongHistoricalProduct',product_id:'prod_Unreviewed',line_items:[{...physical,product_id:'prod_Unreviewed'}]}
+ const sameTitle={...good,id:'pay_NameOnly',product_id:'prod_Different',variant_id:'plan_Different',line_items:[{...physical,product_id:'prod_Different',variant_id:'plan_Different'}]}
+ const asTest={...good,id:'pay_HistoricalTest'}
+ const env={VERCEL_ENV:'production',SOCIAS_WHOP_PEDIDOS_ENABLED:'true',WHOP_API_KEY:'fixture'}
+ let raw={data:[good,wrongPlan,wrongProduct,sameTitle,asTest],page_info:{has_next_page:false,total_count:5,total_count_capped:false}},calls=[]
+ const server=load('src/lib/whop-orders-server.ts',{...serverDeps(snapshot,[asTest.id]),'server-only':{},'./whop-connection':account,'./whop-connection-server':{comprobarConexionWhop:async()=>({estado:'verificado',cuenta:{id}}),leerAcotado:async()=>raw},'./whop-orders':domain})
+ const transport=async(url,options)=>{calls.push([url,options.method]);return new Response('{}')}
+ const hist=server.PARES_FISICOS_HISTORICOS;assert.equal(hist.length,141);assert.equal(new Set(hist.map(x=>x.variantId)).size,141);assert.equal(new Set(hist.map(x=>x.productId)).size,141);assert.deepEqual(hist.find(x=>x.productId===old.productId),old);assert.ok(hist.every(x=>!domain.esProductoInternoWhop(x.productId)));assert.ok(hist.some(x=>x.productId==='prod_1Yp3O7PDzBqNV'&&x.variantId==='plan_xAWNzeWcgWbfA'));assert.ok(hist.some(x=>x.productId==='prod_y8zqDzTq2JDk7'&&x.variantId==='plan_O6k0iWW8abgBm'))
+ const map=await server.leerMapaFisicoActual(env);assert.equal(map.length,142);assert.ok(map.some(x=>x.productId===old.productId&&x.variantId===old.variantId))
+ // Only public snapshot can drive storefront; retired identity remains absent there.
+ assert.deepEqual(catalogo.mirrorSnapshot(snapshot).ids,[current.productId])
+ const got=await server.leerPedidosWhop(env,transport,new Date(date))
+ assert.equal(got.estado,'lista');assert.deepEqual(got.pedidos.map(x=>x.paymentId),[good.id]);assert.equal(got.sinClasificar,3);assert.equal(got.pruebasOmitidas,1)
+ assert.equal(got.pedidos[0].paymentStatus,'pagado');assert.equal(got.pedidos[0].lines[0].productId,old.productId)
+ raw=good;assert.equal((await server.leerPedidoWhopPorId(good.id,env,transport)).estado,'lista')
+ raw=wrongPlan;assert.equal((await server.leerPedidoWhopPorId(wrongPlan.id,env,transport)).estado,'no_comprobado')
+ raw=asTest;assert.equal((await server.leerPedidoWhopPorId(asTest.id,env,transport)).estado,'no_comprobado')
+ assert.ok(calls.every(x=>x[1]==='GET'))
+ // An independently republished exact pair may update title metadata; an
+ // identity contradiction with a historical or configured variant fails closed.
+ const restored={...snapshot,items:[{...old,title:'Título actualizado',priceARS:'35000.00'}]}
+ assert.equal((await server.leerMapaFisicoActual({},adminMock(restored))).find(x=>x.variantId===old.variantId).title,'Título actualizado')
+ assert.equal(await server.leerMapaFisicoActual({},adminMock({...restored,items:[{...restored.items[0],productId:'prod_NotHistorical'}]})),null)
+ assert.equal(await server.leerMapaFisicoActual({SOCIAS_WHOP_PRODUCTOS_FISICOS:JSON.stringify([{productId:'prod_Conflicting',variantId:old.variantId}])}),null)
+ // Invalid primary source never becomes an all-historical live catalog.
+ assert.equal(await server.leerMapaFisicoActual({},adminMock({...snapshot,observed_at:'2000-01-01T00:00:00Z'})),null)
 })

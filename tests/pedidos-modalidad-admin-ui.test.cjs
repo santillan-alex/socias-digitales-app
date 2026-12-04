@@ -28,7 +28,7 @@ test('Flor filtra modalidades recientes e históricas sin ocultar ventas directa
  const control=(tree,id)=>h.all(tree,n=>typeof n.type==='function'&&n.type.name==='SeguimientoControl'&&n.props.s?.id===id)[0]
  const filter=(tree,mode)=>h.modalidad(tree).props.onChange({target:{value:mode}})
  try{
-  h.render();h.effects[0]();await tick();let tree=h.render();h.button(tree,'Consultar ventas').props.onClick();await tick();tree=h.render()
+  h.render();h.effects[0]();await tick();let tree=h.render();assert.ok(h.button(tree,'Actualizar pedidos'))
   let html=h.html(tree)
   for(const title of ['Vendedora reciente','Clienta reciente','Directa reciente','Vendedora anterior','Clienta anterior','Sin atribucion anterior'])assert.match(html,new RegExp(title))
   assert.match(html,/Sin afiliada comprobada/);assert.match(html,/Envío a la vendedora/);assert.match(html,/Envío a la clienta/);assert.match(html,/Sin definir/)
