@@ -6,7 +6,7 @@ const styles=new Proxy({},{get:(_,key)=>String(key)})
 function load(p,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(read(p),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText)(n=>Object.hasOwn(deps,n)?deps[n]:require(n),m,m.exports);return m.exports}
 function tag(name,omit=[]){return({children,...props})=>{for(const key of omit)delete props[key];return React.createElement(name,props,children)}}
 let selected=3
-const tabs=load('src/app/reto-diciembre/RetoClassroomTabs.tsx',{'./RetoClassroom.module.css':{default:styles},react:{...React,useState:initial=>[selected??initial,()=>{}],useRef:()=>({current:[]})}})
+const tabs=load('src/app/reto-diciembre/RetoClassroomTabs.tsx',{'./RetoClassroom.module.css':{default:styles},react:{...React,useEffect:()=>{},useState:initial=>[selected??initial,()=>{}],useRef:()=>({current:[]})}})
 const sequence=load('src/lib/reto-class-sequence.ts')
 const Classroom=load('src/app/reto-diciembre/RetoClassroom.tsx',{
  'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},

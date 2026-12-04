@@ -1,6 +1,7 @@
 import {redirect,unstable_rethrow} from 'next/navigation'
 import {leerMensajeDiarioReto} from '@/lib/reto-mensaje-diario-server'
 import {esCuentaDemoEnviosFlor} from '@/lib/reto-envios-demo-server'
+import {esCuentaDemoEnviosAlex} from '@/lib/reto-envios-demo-alex-server'
 import {soporteRetoHabilitado} from '@/lib/reto-support-server'
 import {leerGrupoWhatsAppReto} from '@/lib/reto-whatsapp-group-server'
 import {estadoRetoDiciembre,retoAprendizajeHabilitado} from '@/lib/reto-diciembre-server'
@@ -74,7 +75,7 @@ async function aulaAnterior(usuariaId:string){
  }
  return <LegacyRetoClassroom clases={clases} error={Boolean(error)} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} calendario={calendario}/>
 }
-export default async function RetoPage(){
+export default async function RetoPage({searchParams}:{searchParams?:Promise<Record<string,string|string[]|undefined>>}={}){
  const {estado,usuariaId}=await estadoRetoDiciembre()
  if(estado==='sin_sesion')redirect(DESTINO_INGRESO_RETO_DICIEMBRE)
  if(estado==='encuesta')redirect(usuariaId&&encuestaRetoPara(usuariaId)?'/reto-diciembre/encuesta':'/bienvenida')
@@ -126,5 +127,6 @@ export default async function RetoPage(){
  const activa=actual.estado==='aprobada'&&afiliacionActual.estado==='verificada'
  const mensajeDiario=activa?await leerMensajeDiarioReto(perfilVerificado.nombre):undefined
  const onboarding:OnboardingReto={estado:activa?'activa':afiliacionActual.estado==='sin_conectar'?'sin_conectar':afiliacionActual.estado==='pendiente'?'pendiente':'error',enlaceUrl:'/afiliadas/catalogo-personal',...(activa&&muestra.elegible&&muestra.muestra?.publica&&aliasCatalogoPersonal(muestra.muestra.alias)?{catalogoUrl:'/catalogo/'+muestra.muestra.alias}:{})}
- return <RetoClassroom mensajeDiario={mensajeDiario} ayudaHabilitada={soporteRetoHabilitado()} grupoWhatsAppUrl={leerGrupoWhatsAppReto()} modulos={modulos} clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} agendaNegocio={activa?agendaNegocio:undefined} nombre={activa&&typeof perfilVerificado.nombre==='string'?perfilVerificado.nombre:undefined} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} premios={activa&&negocio.estado==='listo'?<RetoPremios/>:undefined} ventas={activa?<RetoVentasCliente mostrarResumen={false} demoEnvios={esCuentaDemoEnviosFlor(usuariaId)} seguimientoHabilitado={process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'}/>:undefined} ranking={activa?<RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
+ const paso=(await searchParams)?.paso,pasoInicial=typeof paso==='string'&&['bienvenida','afiliacion','whatsapp','clases','negocio'].includes(paso)?paso:undefined
+ return <RetoClassroom pasoInicial={pasoInicial} mensajeDiario={mensajeDiario} ayudaHabilitada={soporteRetoHabilitado()} grupoWhatsAppUrl={leerGrupoWhatsAppReto()} modulos={modulos} clases={clases} error={clases===null} mostrarUpgrade={mostrarUpgrade} exclusivo={exclusivo} agendaNegocio={activa?agendaNegocio:undefined} nombre={activa&&typeof perfilVerificado.nombre==='string'?perfilVerificado.nombre:undefined} onboarding={onboarding} bienvenida={bienvenida} videoBienvenida={bienvenida?<RetoVideo id={bienvenida.id} registro={progreso.estado==='lista'} completada={bienvenida.completada} bienvenida/>:undefined} registroProgreso={progreso.estado==='lista'} secuencia={aprendizaje&&process.env.SOCIAS_RETO_LESSON_SEQUENCE_ENABLED==='true'} negocio={activa?negocio.negocio:negocioRetoDesconocido()} premios={activa&&negocio.estado==='listo'?<RetoPremios/>:undefined} ventas={activa?<RetoVentasCliente mostrarResumen={false} demoEnvios={esCuentaDemoEnviosFlor(usuariaId)||esCuentaDemoEnviosAlex(usuariaId)} seguimientoHabilitado={process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED==='true'&&process.env.SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY==='true'}/>:undefined} ranking={activa?<RetoRanking lectura={ranking} vistaPrevia={negocio.estado==='vista_previa'}/>:undefined} comunidad={{habilitada:!('error' in comunidad)&&!comunidad.admin&&comunidad.userId===usuariaId}} brochureUrl="/socias/reto-diciembre"/>
 }

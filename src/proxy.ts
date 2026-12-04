@@ -7,12 +7,19 @@ import { puedeVerClasesPrivadas, type PerfilClases } from '@/lib/class-access'
 import { esPerfilBaseReto, esMembresiaReto } from '@/lib/reto-diciembre-segment'
 
 export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
   const { pathname } = request.nextUrl
 
-  // Las vistas de aprobación son públicas y nunca consultan datos reales.
-  if (pathname.startsWith('/preview')) return supabaseResponse
+  // Legacy preview URLs are redirects only. Never publish QA fixtures or
+  // skip the real destination's authentication. Reject all other preview paths.
+  if (pathname === '/preview' || pathname.startsWith('/preview/')) {
+    const destinoPreview = pathname === '/preview/admin' ? '/admin'
+      : pathname === '/preview/usuario' ? '/inicio'
+      : pathname === '/preview/lanzamiento' ? '/lanzamiento' : null
+    return destinoPreview ? NextResponse.redirect(new URL(destinoPreview, request.url))
+      : new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'private, no-store' } })
+  }
 
+  let supabaseResponse = NextResponse.next({ request })
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

@@ -27,7 +27,7 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
   </header>
   <div className="sd-catalog-width">
    <CatalogoNavidadHero titleId="personal-titulo" eyebrow="Navidad · Edición diciembre" description="Regalos que hacen la diferencia. Maquillaje, carteras, perfumes y lencería para sorprender o regalarte en estas fiestas." actionLabel="Encontrá tu regalo" collectionHref={totalProductos>0?'#productos-personales':undefined} />
-   <aside aria-label="Información de envío" className="sd-catalog-envio-aviso"><span aria-hidden="true" className="sd-catalog-envio-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h12v12H3zM15 9h3l3 4v4h-6M7 19v.1M18 19v.1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span><div><strong>ENVÍO NO INCLUIDO</strong><p>El envío no está incluido en el precio. Whop puede mostrar “Envío gratis”, pero el costo de envío debe confirmarse antes de comprar.</p><p className="font-semibold">Cada compra es individual, de un producto por vez.</p></div></aside>
+   <aside aria-label="Información de envío" className="sd-catalog-envio-aviso"><span aria-hidden="true" className="sd-catalog-envio-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h12v12H3zM15 9h3l3 4v4h-6M7 19v.1M18 19v.1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span><div><p>El envío no está incluido. Confirmá el costo antes de comprar.</p><p>Cada compra es individual, de un producto por vez.</p><p>Tu vendedora podrá consultar tus datos de contacto y envío solo para coordinar tu pedido, no para promociones.</p></div></aside>
    <section aria-labelledby="productos-personales" className="sd-catalog-shop">
     <div className="sd-catalog-collection-heading">
      <div className="min-w-0"><p className="sd-catalog-kicker"><span aria-hidden="true">01 /</span> La selección</p><h2 id="productos-personales">La colección de diciembre.</h2></div>
@@ -43,14 +43,13 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
       {p.marca&&<p className="mt-1 break-words text-xs text-[#746A64]">{p.marca}</p>}
       {p.descripcion&&<p className="mt-2 whitespace-pre-wrap break-words text-sm leading-5 text-[#746A64]">{p.descripcion}</p>}
       {p.opciones&&<p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#655B56]">{p.opciones}</p>}
-      <div className="sd-catalog-envio-producto"><strong>ENVÍO NO INCLUIDO</strong></div>
      </article>}))}
      espejoCards={espejo.productos.map(p=>({id:p.id,tarjeta:<WhopMirrorCards productos={[p]} checkoutAlias={alias} checkoutProductIds={checkoutIds.includes(p.id)?[p.id]:[]}/>}))}/>}
    </section>
    <footer className="sd-catalog-footer">
     <p className="sd-catalog-footer-edition"><span aria-hidden="true">✦</span> Edición especial · Diciembre 2026</p>
     <Image src="/academy-horizontal-color.png" alt="Socias Digitales Academy" width={3922} height={1366} sizes="140px"/>
-    <p>{hayCheckout?'El precio final y la disponibilidad se confirman al finalizar la compra. Confirmá el costo de envío antes de comprar. Este catálogo utiliza enlaces de afiliación.':'Catálogo informativo, sin compra en línea.'}</p>
+    <p>{hayCheckout?'El precio final y la disponibilidad se confirman al finalizar la compra. Este catálogo utiliza enlaces de afiliación.':'Catálogo informativo, sin compra en línea.'}</p>
    </footer>
   </div>
  </main>

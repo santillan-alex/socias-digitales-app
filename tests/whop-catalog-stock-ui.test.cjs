@@ -54,7 +54,7 @@ test('sold-out photo is exactly the same source, responsive optimizer, alt, dime
  assert.match(image(sold), /transform:none/)
  assert.ok(sold.includes('Ropa interior')); assert.ok(sold.includes(product.nombre))
  assert.match(sold, /class="relative flex aspect-square[^\"]*overflow-hidden[^\"]*"[^>]*>[\s\S]*?sd-catalog-stock-badge[^>]*>AGOTADO<\/span><\/div>/)
- assert.match(sold, /ENVÍO NO INCLUIDO/)
+ assert.doesNotMatch(sold, /ENVÍO NO INCLUIDO|sd-catalog-envio-producto/)
  assert.equal((sold.match(/28\.000/g)||[]).length,1)
  const missing=html([{...product,foto:'pendiente',fotoUrl:undefined,agotado:true}])
  assert.match(missing,/Foto pendiente/); assert.match(missing,badge); assert.match(missing,disabledAction)

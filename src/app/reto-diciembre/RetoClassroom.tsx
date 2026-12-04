@@ -18,7 +18,7 @@ export type OnboardingReto={estado:'sin_conectar'|'pendiente'|'verificando'|'act
 export type NegocioReto={facturacionUSD:number|null;comisionUSD:number|null;puntos:number|null}
 export type FotoComunidadReto={src:string;alt:string}
 export type RetoClassroomProps={
- clases:ClaseRetoPublica[]|null;modulos?:ModuloReto[]|null;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode;agendaNegocio?:AgendaNegocioReto;nombre?:string;mensajeDiario?:{fecha:string;saludo:string;mensaje:string;accion:'agenda'|'tareas'|'clases'|null}
+ clases:ClaseRetoPublica[]|null;modulos?:ModuloReto[]|null;pasoInicial?:string;error:boolean;mostrarUpgrade:boolean;exclusivo?:boolean;calendario?:ReactNode;agendaNegocio?:AgendaNegocioReto;nombre?:string;mensajeDiario?:{fecha:string;saludo:string;mensaje:string;accion:'agenda'|'tareas'|'clases'|null}
  onboarding?:OnboardingReto;bienvenida?:ClaseRetoPublica|null;videoBienvenida?:ReactNode;negocio?:NegocioReto;ranking?:ReactNode;ventas?:ReactNode;premios?:ReactNode;pedidos?:ReactNode
  comunidad?:{habilitada:boolean;fotos?:FotoComunidadReto[]};activos?:{portadaSrc?:string;florSrc?:string};brochureUrl?:string;registroProgreso?:boolean;secuencia?:boolean;ayudaHabilitada?:boolean;grupoWhatsAppUrl?:string|null
 }
@@ -50,7 +50,7 @@ const fotosReales:FotoComunidadReto[]=[
  {src:'/reto-diciembre/flor-viaje-india.webp',alt:'Flor visitando el Taj Mahal durante un viaje'},
 ]
 
-export default function RetoClassroom({clases,modulos,error,mostrarUpgrade,exclusivo=false,calendario,agendaNegocio,nombre,mensajeDiario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false,grupoWhatsAppUrl=null}:RetoClassroomProps){
+export default function RetoClassroom({clases,modulos,pasoInicial,error,mostrarUpgrade,exclusivo=false,calendario,agendaNegocio,nombre,mensajeDiario,onboarding={estado:'sin_conectar'},bienvenida=null,videoBienvenida,negocio,ranking,ventas,premios,pedidos,comunidad,activos,brochureUrl,registroProgreso=false,secuencia=false,ayudaHabilitada=false,grupoWhatsAppUrl=null}:RetoClassroomProps){
  const grupo=grupoWhatsAppRetoValido(grupoWhatsAppUrl)
  const nombrePropio=typeof nombre==='string'&&nombre.trim()&&!/[\u0000-\u001f\u007f-\u009f]/.test(nombre)?nombre.trim().split(/\s+/)[0].slice(0,48):'Socia'
  const conectada=onboarding.estado==='activa',puntos=conectada?numero(negocio?.puntos):null
@@ -177,7 +177,7 @@ export default function RetoClassroom({clases,modulos,error,mostrarUpgrade,exclu
    {topNav}
    <h1 className={styles.srOnly}>Reto Diciembre</h1>
    {portada&&<header className={styles.hero}><div className={styles.cover}><Image src={portada} width={1600} height={750} priority sizes="(max-width: 1100px) 100vw, 1120px" alt="The Revolution Argentina · Reto Diciembre"/></div></header>}
-   <RetoClassroomTabs ruta={ruta} paneles={[bienvenidaPanel,afiliacionPanel,grupoPanel,clasesPanel,negocioPanel]}/>
+   <RetoClassroomTabs ruta={ruta} pasoInicial={pasoInicial} paneles={[bienvenidaPanel,afiliacionPanel,grupoPanel,clasesPanel,negocioPanel]}/>
   </div>
  </main>
 }

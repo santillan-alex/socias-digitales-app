@@ -293,7 +293,7 @@ test('both catalogue spreads use a consistent holiday masthead, visible burgundy
     assert.match(view, /Edición especial de Navidad/)
     assert.match(view, /<CatalogoNavidadHero(?:\s|\/)/)
     assert.match(view, /La colección de diciembre\./)
-    assert.match(view, /ENVÍO NO INCLUIDO/); assert.match(view, /Whop puede mostrar “Envío gratis”, pero el costo de envío debe confirmarse antes de comprar\./); assert.doesNotMatch(view, /envío gratuito|envío sin cargo/i)
+    assert.equal((view.match(/El envío no está incluido\. Confirmá el costo antes de comprar\./g)||[]).length,1); assert.doesNotMatch(view, /ENVÍO NO INCLUIDO|envío gratis|envío gratuito|envío sin cargo/i)
   }
   assert.match(css, /--catalog-wine:\s*#731e31/)
   assert.match(css, /\.sd-catalog-grid article :is\(h2, h3\)\s*\{[^}]*text-transform:\s*uppercase/)

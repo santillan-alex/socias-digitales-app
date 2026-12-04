@@ -1,6 +1,7 @@
 'use client'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import EstadoPedido from './EstadoPedido'
+import ContactoPedido from './ContactoPedido'
 import {fechaHoraSeguimientoUI,fechaSeguimientoUI,leerPedidosPropiosUI,confirmarPagoInformadoUI,confirmarModalidadEnvioUI,puedeElegirModalidadEnvioUI,puedeElegirVendedoraEnvioUI,puedeInformarPagoEnvioUI,leerPedidoPropioDetalleUI,envioResumenUI,comprobanteEnvioValidoUI,type PedidoPropio,type ModalidadEnvio} from '@/lib/pedidos-seguimiento-ui'
 import DatosEnvioForm,{ReferenciaDatosWhop,ResumenDatosEnvio} from './DatosEnvioForm'
 import {datosEnvioVacios,normalizarDatosEnvioUI,type DatosEnvio,type ReferenciaWhop} from '@/lib/pedidos-datos-envio-ui'
@@ -25,6 +26,7 @@ function TarjetaPedido({pedido:p,compacto=false,confirmando,ocupado,informando,a
   {compacto&&<p className="mb-2 text-[10px] font-semibold uppercase tracking-[.15em] text-[#294A38]">Envío de esta venta</p>}
   <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1">{!compacto&&<p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#746A64]">Compra · {fechaSeguimientoUI(p.fecha)}</p>}<h4 className="mt-1 text-sm font-semibold leading-5 text-[#211C19] [overflow-wrap:anywhere]">{p.producto.titulo??'Producto sin detalle disponible'}</h4></div><EstadoPedido estado={p.estado}/></div>
   <p className="mt-2 text-xs leading-5 text-[#655B56]">{p.actualizadoAt?'Actualizado: '+fechaHoraSeguimientoUI(p.actualizadoAt):'Todavía no hay una actualización de envío registrada.'}</p>
+  {p.estado!=='entregado'&&<ContactoPedido id={p.id} revision={p.revision} habilitado={!ocupado}/>}
   {puedeElegir&&<fieldset disabled={ocupado} className="mt-3 min-w-0 rounded-xl border border-[#E7DDD5] bg-[#F7F2ED] p-3">
    <legend className="px-1 text-xs font-semibold text-[#294A38]">¿A quién enviamos este pedido?</legend>
    <p className="mb-3 text-xs leading-5 text-[#655B56]">{puedeVendedora?'Elegí el destino y guardalo. Esta elección se registra una sola vez para que Flor pueda organizar el envío.':'Este pedido anterior ya tiene información de envío. Podés registrar el destino a la clienta sin perder el seguimiento guardado.'}</p>

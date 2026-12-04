@@ -233,6 +233,36 @@ function resumenGuardado(raw:Record<string,unknown>,id:string,estado:Seguimiento
  return envio?{id,estado,revision,actualizadoAt:raw.actualizadoAt,enlacePagoEnvio:raw.enlacePagoEnvio as string|null,comprobanteDisponible:raw.comprobanteDisponible,comprobanteRevisado:raw.comprobanteRevisado,envio}:null
 }
 const detalleArgs=(a:Extract<Auth,{status:200}>,rol:'admin'|'alumna',id:string,physicalPairs:string[])=>({p_actor:a.actor,p_session:a.session,p_rol:rol,p_id:id,p_pairs:physicalPairs})
+/** Contact/destination exists only for a current verified paid own physical
+ * order that still needs shipping coordination. It is never part of list DTOs,
+ * never sourced from billing, profile, manual recipient data, or client input. */
+export async function leerContactoPedidoAfiliada(id:string){
+ const fail=(status:number)=>({status,error:status===401?'Iniciá sesión nuevamente.':'No pudimos comprobar los datos de contacto de este pedido. Actualizá tus ventas.'})
+ if(!datosEnvioHabilitados()||!idReto(id))return fail(404)
+ const a=await authorize('alumna');if(a.status!==200)return fail(a.status)
+ try{
+  const mapa=await leerMapaFisicoActual(process.env,a.db);if(!mapa)return fail(503)
+  const target=await a.db.rpc('leer_reto_envio_datos_detalle_v4',detalleArgs(a,'alumna',id,mapa.map(x=>x.productId+':'+x.variantId).sort()))
+  if(target.error||!obj(target.data)||target.data.status!=='ready'||!whopPaymentId(target.data.payment_id))return fail(403)
+  const payment=target.data.payment_id,order=await leerPedidoWhopPorId(payment)
+  if(order.estado!=='lista'||order.pedido.paymentId!==payment||!eligible(order.pedido))return fail(409)
+  // Re-resolve current confirmed subject/session before exposing a contact;
+  // then check exact physical attribution and current own delivery state again.
+  const now=await authorize('alumna');if(!sameAuth(a,now)||now.status!==200)return fail(403)
+  const exactPairs=pairs(order.pedido),[exact,list]=await Promise.all([
+   now.db.rpc('leer_reto_envio_datos_detalle_v4',detalleArgs(now,'alumna',id,exactPairs)),
+   now.db.rpc('leer_reto_mis_pedidos_v4',{p_actor:now.actor,p_session:now.session,p_pairs:exactPairs})
+  ])
+  if(exact.error||!obj(exact.data)||exact.data.status!=='ready'||exact.data.payment_id!==payment)return fail(403)
+  if(list.error||!Array.isArray(list.data)||list.data.length>500)return fail(503)
+  const rows=list.data.filter(x=>obj(x)&&x.id===id);if(rows.length!==1||!estadoSeguimientoPedido(rows[0].estado)||rows[0].estado==='entregado')return fail(404)
+  const p=order.pedido,d=p.destination
+  const direccion=d?{linea1:textoEnvio(d.line1,240),linea2:textoEnvio(d.line2,240),localidad:textoEnvio(d.city,120),provincia:textoEnvio(d.state,120),cp:textoEnvio(d.postalCode,24),pais:typeof d.country==='string'&&/^[A-Z]{2}$/.test(d.country)?d.country:null}:null
+  const contacto={nombre:textoEnvio(d?.name,160),telefono:telefonoEnvio(p.phone),email:emailEnvio(p.buyerEmail),direccion:direccion&&Object.values(direccion).some(x=>x!==null)?direccion:null}
+  return {status:200,estado:'lista' as const,id,contacto}
+ }catch{return fail(503)}
+}
+
 /** Own detail returns only that approved sale; payment ID stays server-side. */
 export async function leerDetalleEnvioAfiliada(id:string){
  if(!datosEnvioHabilitados()||!idReto(id))return failed(404)

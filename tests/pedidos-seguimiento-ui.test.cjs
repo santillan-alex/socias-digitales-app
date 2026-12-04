@@ -35,7 +35,7 @@ test('proyección afiliada propia rechaza pago raw, buyer PII, filas duplicadas 
 function harness(file,extra={}){
  const vals=[],refs=[],effects=[];let cursor=0,refCursor=0
  const hooks={useState:v=>{const i=cursor++;if(!(i in vals))vals[i]=typeof v==='function'?v():v;return [vals[i],next=>{vals[i]=typeof next==='function'?next(vals[i]):next}]},useRef:v=>{const i=refCursor++;return refs[i]??={current:v}},useCallback:fn=>fn,useEffect:fn=>effects.push(fn)}
- const Comp=load(file,{react:hooks,'@/lib/pedidos-seguimiento-ui':ui,'./EstadoPedido':{default:Badge},'@/components/pedidos/EstadoPedido':{default:Badge},'@/lib/pedidos-datos-envio-ui':dataUI,'./DatosEnvioForm':Form,'@/components/pedidos/DatosEnvioForm':Form,...extra}).default
+ const Comp=load(file,{react:hooks,'@/lib/pedidos-seguimiento-ui':ui,'./EstadoPedido':{default:Badge},'./ContactoPedido':{default:()=>null},'@/components/pedidos/EstadoPedido':{default:Badge},'@/lib/pedidos-datos-envio-ui':dataUI,'./DatosEnvioForm':Form,'@/components/pedidos/DatosEnvioForm':Form,...extra}).default
  const render=props=>{cursor=0;refCursor=0;return Comp(props)}
  function all(n,fn){if(Array.isArray(n))return n.flatMap(v=>all(v,fn));if(!n||!n.props)return [];return [...(fn(n)?[n]:[]),...all(n.props.children,fn)]}
  const text=n=>Array.isArray(n)?n.map(text).join(''):typeof n==='string'?n:n?.props?text(n.props.children):''

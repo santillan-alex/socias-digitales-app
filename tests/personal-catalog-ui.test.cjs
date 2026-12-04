@@ -87,7 +87,7 @@ test('legacy approved native links no longer emit a purchase CTA; only current c
 })
 test('verified personal catalogue footer confirms final price, availability and possible shipping with one neutral affiliation disclosure',async()=>{
  const html=await markup(publicPage({checkoutIds:[p1.id]})),footer=html.match(/<footer[\s\S]*?<\/footer>/)?.[0]
- assert.match(footer,/El precio final y la disponibilidad se confirman al finalizar la compra\. Confirmá el costo de envío antes de comprar\. Este catálogo utiliza enlaces de afiliación\./)
+ assert.match(footer,/El precio final y la disponibilidad se confirman al finalizar la compra\. Este catálogo utiliza enlaces de afiliación\./)
  assert.equal((footer.match(/enlaces de afiliación/g)||[]).length,1)
  assert.doesNotMatch(footer,/Whop|comisión|atribución no verificada/)
 })

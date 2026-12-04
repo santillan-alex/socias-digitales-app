@@ -7,7 +7,7 @@ const sections = load('src/lib/admin-sections.ts'), navigation = load('src/lib/a
 const Link = ({ prefetch, children, ...p }) => { void prefetch; return React.createElement('a', p, children) }
 const avisos={useAdminConsultasAvisos:()=>({resumen:null,desactualizada:false}),CantidadConsultasAdmin:()=>null,AdminConsultasAvisosProvider:({children})=>children,AlertaConsultasAdmin:()=>null,CampanaConsultasAdmin:()=>null}
 const icon = { default: () => React.createElement('span', { 'data-icon': true, 'aria-hidden': true }) }
-function sidebar(ruta = '/admin', react = React) { return load('src/components/AdminSidebar.tsx', { react, 'next/link': { default: Link }, 'next/navigation': { usePathname: () => ruta }, './NavigationIcon': icon, './soporte/AdminConsultasAvisos':avisos, '@/lib/admin-sections': sections, '@/lib/admin-navigation': navigation }).default }
+function sidebar(ruta = '/admin', react = React, contexto = avisos) { return load('src/components/AdminSidebar.tsx', { react, 'next/link': { default: Link }, 'next/navigation': { usePathname: () => ruta }, './NavigationIcon': icon, './soporte/AdminConsultasAvisos':contexto, '@/lib/admin-sections': sections, '@/lib/admin-navigation': navigation }).default }
 function nodes(node) { if (!node || typeof node !== 'object') return []; return [node, ...React.Children.toArray(node.props?.children).flatMap(nodes)] }
 function by(tree, pred) { const node = nodes(tree).find(pred); assert.ok(node, 'Control esperado ausente'); return node }
 const label = n => React.Children.toArray(n.props.children).filter(c => typeof c === 'string').join('')
@@ -112,4 +112,31 @@ test('adaptador no duplica navegación dentro del marco; cabeceras de acciones y
   for (const file of ['src/app/admin/classroom/ClassroomAdmin.tsx', 'src/app/admin/productos/ProductosAdmin.tsx', 'src/app/admin/notificaciones/NotificacionesAdmin.tsx', 'src/app/admin/configuracion/ConfiguracionAdmin.tsx']) assert.ok(!read(file).includes('data-admin-section-header'))
   for (const file of ['src/components/AdminShellFrame.tsx', 'src/components/AdminSidebar.tsx']) { const source = read(file); assert.ok(source.includes('min-h-11')); assert.ok(!source.includes('backdrop-blur')); assert.ok(!source.includes('overflow-x-auto')); assert.ok(source.includes('#E7DDD5')) }
   const header = read('src/components/AdminShellFrame.tsx'); assert.ok(header.includes('aria-haspopup="dialog"')); assert.ok(header.includes('onClose=')); assert.ok(!header.includes('preventDefault()'))
+})
+
+test('Vista general, Calendario y Notificaciones tienen límites y tratamiento raíz idénticos, sin flechas falsas',()=>{
+ const html=renderToStaticMarkup(React.createElement(sidebar('/admin/reto-diciembre/ventas'),{datos}))
+ for(const ruta of ['/admin','/admin/agenda','/admin/notificaciones']){
+  const inicio=html.indexOf(`data-admin-nav-root="${ruta}"`),fin=html.indexOf('</div>',inicio),bloque=html.slice(inicio,fin)
+  assert.ok(inicio>=0); assert.match(bloque,/border-t border-\[#E7DDD5\] pt-2/); assert.match(bloque,/data-admin-nav-level="root"/)
+  assert.match(bloque,/min-h-11.*px-3.*py-3 text-\[13px\] font-semibold leading-5/); assert.doesNotMatch(bloque,/group-open:rotate-180|<summary/)
+ }
+ assert.equal((html.match(/data-admin-nav-level="root"/g)||[]).length,8)
+ assert.equal((html.match(/group-open:rotate-180/g)||[]).length,5)
+ assert.match(html,/data-admin-nav-root="comercial"[^>]*>.*?<\/details><div data-admin-nav-root="\/admin\/agenda"/s)
+ assert.doesNotMatch(html,/href="\/admin\/notificaciones\/consultas"/)
+})
+test('Notificaciones sólo despliega dos rutas reales bajo el gate de consultas, con selección y badge preservados',()=>{
+ const contexto={...avisos,useAdminConsultasAvisos:()=>({habilitada:true,resumen:{mensajesSinLeer:3},desactualizada:true}),CantidadConsultasAdmin:({cantidad,desactualizada})=>React.createElement('span',{'data-badge':cantidad,'data-stale':desactualizada},cantidad)}
+ for(const ruta of ['/admin','/admin/agenda','/admin/notificaciones','/admin/notificaciones/consultas','/admin/notificaciones/consultas/']){
+  const Sidebar=sidebar(ruta,React,contexto),tree=Sidebar({datos}),group=nodes(tree).find(n=>n.type==='details'&&n.props['data-admin-nav-root']==='notificaciones'),html=renderToStaticMarkup(React.createElement(Sidebar,{datos}));assert.ok(group)
+  assert.equal(group.props.open,ruta.startsWith('/admin/notificaciones')); assert.equal(nodes(tree).filter(n=>n.type==='details').length,6)
+  assert.equal((html.match(/href="\/admin\/notificaciones"/g)||[]).length,1);assert.equal((html.match(/href="\/admin\/notificaciones\/consultas"/g)||[]).length,1)
+  assert.match(html,/href="\/admin\/notificaciones"[^>]*data-admin-nav-level="child"[^>]*>.*?Avisos<\/span>/s)
+  assert.match(html,/href="\/admin\/notificaciones\/consultas"[^>]*data-admin-nav-level="child"[^>]*>.*?Consultas privadas<\/span>/s)
+  assert.equal((html.match(/data-badge="3" data-stale="true"/g)||[]).length,2); assert.match(html,/group-open:hidden"><span data-badge="3"/)
+  assert.equal((html.match(/aria-current="(?:page|location)"/g)||[]).length,1)
+  if(ruta.startsWith('/admin/notificaciones'))assert.ok(html.includes('href="'+ruta.replace(/\/$/,'')+'" aria-current="page"'))
+  assert.equal(group.props.children[0].props['data-admin-nav-level'],'root')
+ }
 })

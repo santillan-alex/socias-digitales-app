@@ -79,7 +79,7 @@ test('admin header, sidebar and consultation tab show same count, only consultat
  const sections=load('src/lib/admin-sections.ts'),nav=load('src/lib/admin-navigation.ts',{'./admin-sections':sections})
  const Sidebar=load('src/components/AdminSidebar.tsx',{...modules,'next/navigation':{usePathname:()=>'/admin'},'./NavigationIcon':{default:()=>null},'@/lib/admin-navigation':nav}).default
  const sidebar=renderToStaticMarkup(React.createElement(Sidebar,{datos:{nombre:'Flor',solicitudesPendientes:1,solicitudesFarmasiPendientes:2}}))
- assert.match(sidebar,/Notificaciones[^<]*<\/span><\/span><span[^>]*3 mensajes de alumnas sin leer/);assert.match(sidebar,/3 solicitudes pendientes de Desafío y Farmasi/)
+ assert.match(sidebar,/Notificaciones[^<]*<\/span><\/span><span[^>]*><span class="group-open:hidden"><span[^>]*3 mensajes de alumnas sin leer/);assert.match(sidebar,/Consultas privadas<\/span><\/span><span[^>]*3 mensajes de alumnas sin leer/);assert.match(sidebar,/3 solicitudes pendientes de Desafío y Farmasi/)
  const layout=read('src/app/admin/layout.tsx'),frame=read('src/components/AdminShellFrame.tsx')
  assert.match(layout,/consultasHabilitadas=\{soporteRetoHabilitado\(\)\}/);assert.match(frame,/AdminConsultasAvisosProvider habilitada=\{consultasHabilitadas\}/);assert.match(frame,/<AlertaConsultasAdmin\/>/)
  assert.match(read('src/app/admin/notificaciones/consultas/ConsultasAdmin.tsx'),/avisarBandejaConsultasActualizada\(\)/)

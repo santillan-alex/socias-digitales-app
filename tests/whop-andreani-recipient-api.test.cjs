@@ -13,12 +13,12 @@ const base={estado:'recibido',revision:0,actualizado_at:null,fecha:'2026-12-03',
 const ownRow={...base,id:sale},adminRow={...base,payment_id:pay,fecha:null,bloqueado:false,afiliada_nombre:null,afiliada_whatsapp:null,comprobante_revisado:false}
 const flags={SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_ENABLED:'true',SOCIAS_WHOP_PEDIDOS_SEGUIMIENTO_SCHEMA_READY:'true'}
 function fixture(opts={}){
- const calls=[],provider=[],uploads=[],downloads=[];let authN=0
+ const calls=[],provider=[],uploads=[],downloads=[];let authN=0,targetN=0
  const auth={auth:{getUser:async()=>({error:null,data:{user:{id:opts.switchAfter&&++authN>opts.switchAfter?other:actor,email:'acct@example.invalid',email_confirmed_at:stamp,is_anonymous:false}}}),getClaims:async()=>({error:null,data:{claims:{sub:actor,session_id:session}}})},from(){const q={select(){return q},eq(){return q},maybeSingle:async()=>({error:null,data:{id:actor,rol:opts.role??'alumna',estado:'activa'}})};return q}}
  const metadata={status:'ready',key:proof.keyEnvioV3(pay,1,hash,'application/pdf'),digest:hash,mime:'application/pdf'}
  const db={storage:{from(bucket){assert.equal(bucket,'reto-envio-comprobantes');return {upload:async(key,bytes,o)=>{uploads.push({key,bytes,o});return {error:null}},download:async key=>{downloads.push(key);return {error:null,data:new Blob([pdf],{type:'application/pdf'})}}}}},rpc:async(name,args)=>{
   calls.push([name,args])
-  if(name==='leer_reto_envio_datos_detalle_v4')return {error:null,data:opts.target??{status:'ready',payment_id:pay,datos:null,origen:null,revision:0,cubierto:false,modalidad:null}}
+  if(name==='leer_reto_envio_datos_detalle_v4')return {error:null,data:opts.targets?.[targetN++]??opts.target??{status:'ready',payment_id:pay,datos:null,origen:null,revision:0,cubierto:false,modalidad:null}}
   if(name==='leer_reto_mis_pedidos_v4')return {error:null,data:opts.ownRows??[ownRow]}
   if(name==='leer_reto_pedidos_seguimiento_admin_v4')return {error:null,data:opts.adminRows??[adminRow]}
   if(name==='elegir_reto_envio_modalidad')return {error:null,data:opts.selection??{status:'saved',id:args.p_id,estado:'recibido',revision:args.p_expected+1,actualizadoAt:stamp,enlacePagoEnvio:null,comprobanteDisponible:false,comprobanteRevisado:false,envioRevision:0,envioOrigen:null,envioCubierto:false,modalidad:args.p_modalidad}}
@@ -107,4 +107,29 @@ test('seller mode never leaks native customer prefill or accepts Andreani receip
  assert.equal(x.status,200);assert.equal(x.pedido.envio.datos,null);assert.equal(x.pedido.envio.referenciaWhop,null);assert.equal(x.pedido.envio.modalidad,'vendedora')
  const r=await f.m.informarPagoEnvioAfiliada({id:sale,revision:0,datosEnvio:datos},{bytes:pdf,mime:'application/pdf'})
  assert.equal(r.status,409);assert.equal(f.uploads.length,0)
+})
+
+
+test('contact read is exact on-demand for a verified paid own physical order and contains only native shipping fields',async()=>{
+ const f=fixture(),r=await f.m.leerContactoPedidoAfiliada(sale)
+ assert.deepEqual(r,{status:200,estado:'lista',id:sale,contacto:{nombre:order.destination.name,telefono:datos.telefono,email:datos.email,direccion:{linea1:order.destination.line1,linea2:order.destination.line2,localidad:'Rosario',provincia:'Santa Fe',cp:'2000',pais:'AR'}}})
+ assert.deepEqual(f.provider,[pay]);assert.equal(f.uploads.length,0);assert.deepEqual(f.calls.map(x=>x[0]),['leer_reto_envio_datos_detalle_v4','leer_reto_envio_datos_detalle_v4','leer_reto_mis_pedidos_v4']);assert.equal(f.calls[0][1].p_actor,actor);assert.equal(f.calls[0][1].p_id,sale);assert.equal(f.calls[0][1].p_rol,'alumna')
+ assert.doesNotMatch(JSON.stringify(r),/pay_FixtureAndreani|01234567|billing|card|owner_id|shipment_id/)
+ const unknown=await fixture({order:{...order,destination:null,phone:null,buyerEmail:null,billing_address:{name:'never use',line1:'never use'},buyer:{name:'never use'}}}).m.leerContactoPedidoAfiliada(sale)
+ assert.deepEqual(unknown.contacto,{nombre:null,telefono:null,email:null,direccion:null})
+ const partial=await fixture({order:{...order,destination:{name:null,line1:null,line2:null,city:null,state:null,postalCode:'2000',country:'AR'},phone:'bad',buyerEmail:datos.email}}).m.leerContactoPedidoAfiliada(sale)
+ assert.deepEqual(partial.contacto,{nombre:null,telefono:null,email:datos.email,direccion:{linea1:null,linea2:null,localidad:null,provincia:null,cp:'2000',pais:'AR'}})
+})
+test('contact fails closed for foreign/manual/unattributed, inactive/unlinked/test/role, refunded/reviewed/mixed or delivered, changed own session or exact attribution',async()=>{
+ for(const opts of [{target:{status:'denied'}},{target:{status:'review'}},{target:{status:'ready',payment_id:null}},{unlinked:true},{qa:true},{role:'admin'}]){const f=fixture(opts);const result=await f.m.leerContactoPedidoAfiliada(sale);assert.notEqual(result.status,200);assert.equal(result.contacto,undefined);assert.equal(f.provider.length,0)}
+ for(const opts of [{order:{...order,paymentStatus:'reembolsado'}},{order:{...order,paymentStatus:'reembolso_parcial'}},{order:{...order,blocks:['items_review']}},{order:{...order,blocks:['payment_review']}},{order:{...order,paymentId:'pay_Other'}},{ownRows:[]},{ownRows:[{...ownRow,id:other}]},{ownRows:[{...ownRow,estado:'entregado'}]},{ownRows:[ownRow,ownRow]},{switchAfter:1},{targets:[{status:'ready',payment_id:pay},{status:'denied'}]},{targets:[{status:'ready',payment_id:pay},{status:'ready',payment_id:'pay_Other'}]}]){
+  const f=fixture(opts),result=await f.m.leerContactoPedidoAfiliada(sale);assert.notEqual(result.status,200);assert.equal(result.contacto,undefined);assert.equal(f.uploads.length,0)
+ }
+ const f=fixture();assert.equal((await f.m.leerContactoPedidoAfiliada('pay_FixtureAndreani')).status,404);assert.equal(f.provider.length,0)
+})
+test('private contact endpoint requires same-origin exact empty JSON POST, no automatic GET or arbitrary owner/payment selection',async()=>{
+ class Large extends Error{};const f=fixture(),route=load('src/app/api/afiliadas/pedidos/[id]/contacto/route.ts',{'@/lib/whop-pedidos-seguimiento-server':f.m,'@/lib/whop-connection-server':{whopJson:(x,status=200)=>Response.json(x,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}})},'@/lib/class-cover-server':{leerImagenAcotada:async(r,n)=>{const bytes=new Uint8Array(await r.arrayBuffer());if(bytes.length>n)throw new Large();return bytes},ImagenDemasiadoGrande:Large}})
+ const base='https://fixture.invalid',url=base+'/api/afiliadas/pedidos/'+sale+'/contacto',ctx={params:Promise.resolve({id:sale})},req=(body='{}',origin=base,query='',type='application/json')=>new Request(url+query,{method:'POST',headers:{origin,'content-type':type},body})
+ assert.equal(route.GET,undefined);assert.equal((await route.POST(req('{}','https://other.invalid'),ctx)).status,403);assert.equal((await route.POST(req('{}',base,'?owner=otro'),ctx)).status,403);assert.equal((await route.POST(req('{}',base,'','text/plain'),ctx)).status,415);assert.equal((await route.POST(req('{"id":1}'),ctx)).status,400);assert.equal((await route.POST(req('x'.repeat(17)),ctx)).status,413);assert.equal(f.provider.length,0)
+ const r=await route.POST(req(),ctx);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(r.headers.get('referrer-policy'),'no-referrer');const data=await r.json();assert.equal(data.id,sale);assert.ok(data.contacto.telefono);assert.equal(data.paymentId,undefined)
 })

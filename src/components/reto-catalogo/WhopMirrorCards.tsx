@@ -125,7 +125,6 @@ function MirrorCard({p,comprasGenerales,checkoutAlias,comprable}:{p:MirrorItem;c
   <p className="mt-3 text-xs font-medium tracking-wide text-[#294A38]">{WHOP_MIRROR_CATEGORY_LABELS[p.categoria]??'Otros productos'}</p>
   <h2 className="mt-2 break-words text-base font-medium uppercase leading-tight sm:text-lg">{p.nombre}</h2>
   <p className="mt-auto pt-3 text-base font-semibold tabular-nums text-[#294A38]">{formatearARS(p.precioARS)} <span className="text-xs font-normal">ARS</span></p>
-  <div className="sd-catalog-envio-producto"><strong>ENVÍO NO INCLUIDO</strong></div>
   {agotado?<button type="button" disabled className="sd-catalog-stock-action">Sin stock por el momento</button>:(checkoutAlias||comprasGenerales)&&(comprable?<PersonalBuy alias={checkoutAlias} id={p.id} general={!checkoutAlias&&comprasGenerales} onAgotado={()=>setAgotadoObservado(p)}/>:<p className='mt-3 text-xs text-[#746A64]'>Compra no disponible</p>)}
  </article>
 }
