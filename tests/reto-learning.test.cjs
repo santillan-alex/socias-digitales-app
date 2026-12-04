@@ -48,13 +48,19 @@ test('progress API accepts only one class ID from same origin; no owner, totals 
  assert.deepEqual(calls,[]);const ok=await route.POST(request(JSON.stringify({claseId:id})));assert.equal(ok.status,200);assert.deepEqual(await ok.json(),{claseId:id,completada:true});assert.deepEqual(calls,[id]);assert.equal(route.GET,undefined)
 })
 function player(props,responses=[true],videoResponses=[true]){
- const slots=[],calls=[],refreshes=[];let cursor=0
- const hooks={useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value}]},useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i]}}
- const Comp=load('src/app/reto-diciembre/RetoVideo.tsx',{'react':hooks,'./RetoClassroom.module.css':{default:new Proxy({},{get:(_,k)=>String(k)})},'next/navigation':{useRouter:()=>({refresh:()=>refreshes.push(true)})}},{fetch:async(url,options)=>{calls.push({url,options});if(url.endsWith('/video')){const ok=videoResponses.shift()??true;return {ok,json:async()=>ok?{url:'https://example.invalid/private.mp4'}:{error:'Tu acceso cambió. Volvé a ingresar.'}}};const ok=responses.shift()??true;return {ok,json:async()=>ok?{claseId:id,completada:true}:{error:'unavailable'}}}}).default
+ const slots=[],calls=[],refreshes=[],timers=new Map(),listeners=new Map();let cursor=0,now=1000000,timerId=0
+ const fakeDocument={hidden:false,addEventListener(type,fn){listeners.set(type,fn)},removeEventListener(type,fn){if(listeners.get(type)===fn)listeners.delete(type)}}
+ const fakeTimers={setTimeout(fn,ms){const id=++timerId;timers.set(id,{fn,at:now+ms});return id},clearTimeout(id){timers.delete(id)}}
+ const hooks={useEffect(fn,deps){const i=cursor++,old=slots[i];if(!old||JSON.stringify(old.deps)!==JSON.stringify(deps)){old?.cleanup?.();slots[i]={deps,cleanup:fn()}}},useState(value){const i=cursor++;if(!(i in slots))slots[i]=value;return [slots[i],value=>{slots[i]=typeof value==='function'?value(slots[i]):value}]},useRef(value){const i=cursor++;if(!(i in slots))slots[i]={current:value};return slots[i]}}
+ const Comp=load('src/app/reto-diciembre/RetoVideo.tsx',{'react':hooks,'./RetoClassroom.module.css':{default:new Proxy({},{get:(_,k)=>String(k)})},'next/navigation':{useRouter:()=>({refresh:()=>refreshes.push(true)})}},{...fakeTimers,document:fakeDocument,Date:{now:()=>now},fetch:async(url,options)=>{calls.push({url,options});if(url.endsWith('/video')){const ok=videoResponses.shift()??true;return {ok,json:async()=>ok?{url:'https://example.invalid/private.mp4',expiresIn:300}:{error:'Tu acceso cambió. Volvé a ingresar.'}}};const ok=responses.shift()??true;return {ok,json:async()=>ok?{claseId:id,completada:true}:{error:'unavailable'}}}}).default
  const render=()=>{cursor=0;return Comp({id,...props})}
  function find(tree,type,label){if(!tree||typeof tree!=='object')return null;if(tree.type===type&&(label===undefined||tree.props.children===label))return tree;for(const child of React.Children.toArray(tree.props?.children)){const got=find(child,type,label);if(got)return got}return null}
  const settle=()=>new Promise(r=>setImmediate(r))
- return {render,find,calls,refreshes,settle}
+ const attach=media=>{const v=find(render(),'video');v.props.ref.current=media;return v}
+ function advance(ms){const end=now+ms;for(;;){const due=[...timers].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!due)break;now=due[1].at;timers.delete(due[0]);due[1].fn()}now=end}
+ const hidden=value=>{fakeDocument.hidden=value;listeners.get('visibilitychange')?.()}
+ const unmount=()=>{for(const state of slots)state?.cleanup?.()}
+ return {render,find,calls,refreshes,settle,attach,advance,hidden,unmount,timers}
 }
 test('player records only at ended, confirms congratulations after backend success and avoids duplicate events',async()=>{
  const f=player({registro:true});let tree=f.render();assert.doesNotMatch(html(tree),/Clase completada/);await f.find(tree,'button','Ver clase').props.onClick();tree=f.render();const v=f.find(tree,'video');assert.ok(v);assert.equal(f.calls.length,1);v.props.onEnded();v.props.onEnded();await f.settle();tree=f.render();assert.equal(f.calls.length,2);assert.deepEqual(JSON.parse(f.calls[1].options.body),{claseId:id});assert.match(html(tree),/¡Clase completada! Seguís avanzando/);assert.equal(f.refreshes.length,1);f.find(tree,'video').props.onEnded();await f.settle();assert.equal(f.calls.length,2)
@@ -121,4 +127,53 @@ test('migration separates learning from sales, keeps one active welcome and uses
 
 test('learning endpoints do not read or write progress for a nonpilot owner',async()=>{
  const f=fixture({nonPilot:true});assert.equal((await f.server.leerProgresoReto([id])).estado,'sin_acceso');assert.equal((await f.server.registrarProgresoReto(id)).status,403);assert.equal(f.calls.length,0)
+})
+
+test('regular audio reload obtains new authorized URL and preserves exact playing or paused position; no early progress',async()=>{
+ for(const paused of [false,true]){
+  const f=player({registro:true});await f.find(f.render(),'button','Ver clase').props.onClick()
+  const initial={currentTime:198.25,paused,error:null,duration:398.524,ended:false,seeking:false};const v=f.attach(initial)
+  if(!paused)v.props.onPlay();v.props.onTimeUpdate({currentTarget:initial})
+  const action=f.find(f.render(),'button','¿Sin sonido? Recargar desde donde estaba');assert.ok(action)
+  action.props.onClick();action.props.onClick();await f.settle()
+  assert.equal(f.calls.length,2);assert.equal(f.calls[1].url,'/api/reto-diciembre/'+id+'/video');assert.equal(f.calls[1].options.credentials,'same-origin')
+  let plays=0;const resumed={currentTime:0,paused:true,error:null,duration:398.524,play(){plays++;return Promise.resolve()}}
+  f.attach(resumed).props.onLoadedMetadata({currentTarget:resumed});assert.equal(resumed.currentTime,198.25);assert.equal(plays,paused?0:1)
+  assert.doesNotMatch(html(f.render()),/Clase completada/);assert.equal(f.calls.length,2)
+ }
+ const denied=player({registro:true},[true],[true,false]);await denied.find(denied.render(),'button','Ver clase').props.onClick()
+ denied.attach({currentTime:201,paused:false,ended:false,error:null,duration:398.524});denied.find(denied.render(),'button','¿Sin sonido? Recargar desde donde estaba').props.onClick();await denied.settle()
+ assert.equal(denied.find(denied.render(),'video'),null);assert.match(html(denied.render()),/Tu acceso cambió/);assert.doesNotMatch(html(denied.render()),/Clase completada/);assert.equal(denied.calls.length,2)
+})
+test('regular stalled and waiting recovery requires near-expiry signature and genuinely stopped playhead, once only',async()=>{
+ const f=player({registro:true});await f.find(f.render(),'button','Ver clase').props.onClick()
+ const media={currentTime:260,paused:false,error:null,duration:398.524,ended:false,seeking:false};let v=f.attach(media);v.props.onPlay()
+ // Young signature: network jitter isn't a reason to reauthorize or swap.
+ v.props.onWaiting({currentTarget:media});f.advance(8000);await f.settle();assert.equal(f.calls.length,1)
+ f.advance(263000)
+ // Healthy progress despite stalled event: cancel watchdog.
+ v.props.onStalled({currentTarget:media});media.currentTime+=1;v.props.onTimeUpdate({currentTarget:media});f.advance(9000);await f.settle();assert.equal(f.calls.length,1)
+ // Waiting + stalled are one watchdog, not two concurrent requests.
+ v.props.onWaiting({currentTarget:media});v.props.onStalled({currentTarget:media});assert.equal(f.timers.size,1)
+ f.advance(7999);await f.settle();assert.equal(f.calls.length,1)
+ f.advance(1);await f.settle();assert.equal(f.calls.length,2)
+ let plays=0;const resumed={currentTime:0,paused:false,error:null,duration:398.524,ended:false,seeking:false,play(){plays++;return Promise.resolve()}}
+ v=f.attach(resumed);v.props.onLoadedMetadata({currentTarget:resumed});assert.equal(resumed.currentTime,261);assert.equal(plays,1)
+ v.props.onPlay();f.advance(300000);v.props.onStalled({currentTarget:resumed});v.props.onWaiting({currentTarget:resumed});f.advance(9000);await f.settle();assert.equal(f.calls.length,2);assert.doesNotMatch(html(f.render()),/Clase completada/)
+})
+test('stall cancellation on playing, seeking, pause, background, unmount and welcome never forces healthy playback',async()=>{
+ for(const stop of ['playing','seeking','pause','hidden','unmount']){
+  const f=player({registro:true});await f.find(f.render(),'button','Ver clase').props.onClick()
+  const media={currentTime:100,paused:false,error:null,duration:398.524,ended:false,seeking:false};const v=f.attach(media);v.props.onPlay();f.advance(280000)
+  v.props.onWaiting({currentTarget:media});assert.equal(f.timers.size,1)
+  if(stop==='playing')v.props.onPlaying()
+  if(stop==='seeking'){media.seeking=true;v.props.onSeeking({currentTarget:media})}
+  if(stop==='pause'){media.paused=true;v.props.onPause({currentTarget:media})}
+  if(stop==='hidden'){f.hidden(true);f.hidden(false)}
+  if(stop==='unmount')f.unmount()
+  assert.equal(f.timers.size,0);f.advance(10000);await f.settle();assert.equal(f.calls.length,1,stop)
+ }
+ const welcome=player({registro:true,bienvenida:true});await welcome.find(welcome.render(),'button').props.onClick()
+ const media={currentTime:290,paused:false,seeking:false,ended:false,error:null,duration:321};const video=welcome.attach(media);video.props.onPlay();welcome.advance(310000);video.props.onWaiting({currentTarget:media});welcome.advance(10000);await welcome.settle()
+ assert.equal(welcome.calls.length,1);assert.equal(welcome.find(welcome.render(),'button','¿Sin sonido? Recargar desde donde estaba'),null)
 })
