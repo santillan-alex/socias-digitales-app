@@ -159,24 +159,29 @@ test('perfil ausente, equivocado o fallido muestra recuperación y no editor vac
   }
 })
 
-function profileClient({ admin = false, editando = true } = {}) {
+function profileClient({ admin = false, editando = true, desdeNegocio = false, falloSubida = false } = {}) {
   let index = 0
   const values = [], calls = []
   const react = { ...React, useEffect() {}, useState(initial) { const current = index++; values[current] ??= current === 13 ? editando : initial; return [values[current], value => { values[current] = value }] } }
   const p = { ...perfil, rol: admin ? 'admin' : 'alumna', nombre: 'Socia Ficticia', whatsapp: '+549000000000', fecha_nacimiento: '1990-01-01', ocupacion: 'Profesional', titulo_profesional: 'Diseñadora', es_mama: false, ingresos_actuales: 'Prefiero no responder', pais: 'Argentina', provincia: 'Córdoba', avatar_url: null, progreso: 87 }
   const db = {
+    storage:{from(bucket){return {
+      async upload(key,file,opts){calls.push(['upload',bucket,key,file.type,opts]);return {error:falloSubida?{}:null}},
+      getPublicUrl(key){return {data:{publicUrl:'https://proyecto-perfil.example.test/storage/v1/object/public/avatars/'+key}}}
+    }}},
     from(table) { return { update(fields) { calls.push(['update', table, fields]); return { eq(campo, id) { calls.push(['eq', campo, id]); return { select(columns) { calls.push(['select', columns]); return { maybeSingle: async () => ({ data: { id }, error: null }) } } } } } } } },
   }
   const Component = load('src/app/perfil/PerfilCliente.tsx', {
-    react, 'next/link': link, 'next/navigation': { useRouter: () => ({ refresh() { calls.push('refresh') } }), useSearchParams: () => ({ get: () => null }) },
+    react, 'next/link': link, 'next/navigation': { useRouter: () => ({ refresh() { calls.push('refresh') } }), useSearchParams: () => ({ get: name => name==='desde'&&desdeNegocio?'reto-negocio':null }) },
     '@/lib/supabase/client': { createClient: () => db },
     '@/components/EmailPreference': { default: () => React.createElement('section', { 'data-email-preference': true }) },
     '@/components/PushPreference': { default: () => React.createElement('section', { 'data-push-preference': true }) },
     '@/components/InvitationLinks': { default: () => React.createElement('section', { 'data-invitaciones': true }) },
     '@/lib/perfil-preguntas': load('src/lib/perfil-preguntas.ts'),
+    '@/lib/reto-avatar': load('src/lib/reto-avatar.ts'),
   }).default
-  const element = Component({ user: { id: perfil.id, email: 'socia@example.test' }, perfil: p, formacion: React.createElement('section', { 'data-learning-slot': true }, 'Mi avance real') })
-  return { element, calls }
+  const render = () => {index=0;return Component({ user: { id: perfil.id, email: 'socia@example.test' }, perfil: p, formacion: React.createElement('section', { 'data-learning-slot': true }, 'Mi avance real') })}
+  return { element:render(), calls, render }
 }
 function findElement(node, predicate) {
   if (!React.isValidElement(node)) return null
@@ -223,4 +228,35 @@ test('lectura formativa reutiliza campus sin nuevas tablas, escrituras, credenci
   assert.ok(source.startsWith("import 'server-only'")); assert.match(source, /await leerCampusAprendizaje\(supabase, usuariaId, perfil\)/)
   for (const peligro of ['.from(', '.insert(', '.update(', '.upsert(', '.delete(', 'createAdminClient', 'user_metadata', 'process.env', 'useEffect(', 'useState(']) assert.ok(!source.includes(peligro))
   assert.ok(!source.includes('backdrop-blur')); assert.ok(!source.includes('overflow-hidden'))
+})
+
+test('desde Mi negocio, elegir foto propia exige Guardar cambios y retorna al destino fijo',async()=>{
+ const p=profileClient({desdeNegocio:true}),find=node=>findElement(node,item=>item.props['aria-label']==='Cambiar foto de perfil')
+ const initial=p.element
+ assert.match(renderToStaticMarkup(initial),/href="\/reto-diciembre\?paso=negocio"/)
+ await find(initial).props.onChange({target:{files:[{type:'image/svg+xml',size:20}],value:'mock'}})
+ assert.equal(p.calls.some(c=>c[0]==='upload'),false)
+ assert.match(renderToStaticMarkup(p.render()),/Elegí una foto JPG, PNG o WebP/)
+ await find(p.render()).props.onChange({target:{files:[{type:'image/jpeg',size:20}],value:'mock'}})
+ const upload=p.calls.find(c=>c[0]==='upload')
+ assert.deepEqual(upload.slice(0,2),['upload','avatars']);assert.match(upload[2],/^cuenta-propia\/avatar-\d+\.jpg$/)
+ assert.equal(upload[4].upsert,false)
+ assert.equal(p.calls.some(c=>c[0]==='update'),false)
+ const pending=p.render(),pendingHtml=renderToStaticMarkup(pending)
+ assert.match(pendingHtml,/Foto elegida\. Guardá los cambios/)
+ assert.match(pendingHtml,/form="perfil-formulario"/)
+ assert.doesNotMatch(pendingHtml,/href="\/reto-diciembre\?paso=negocio"/)
+ const form=findElement(pending,item=>item.type==='form')
+ await form.props.onSubmit({preventDefault(){}})
+ const update=p.calls.find(c=>c[0]==='update')
+ assert.equal(update[2].avatar_url,'https://proyecto-perfil.example.test/storage/v1/object/public/avatars/'+upload[2])
+ const savedHtml=renderToStaticMarkup(p.render())
+ assert.match(savedHtml,/Foto de perfil guardada\./)
+ assert.match(savedHtml,/href="\/reto-diciembre\?paso=negocio"[^>]*>← Volver a Mi negocio/)
+})
+test('upload failure does not change profile or claim that the photo was saved',async()=>{
+ const p=profileClient({desdeNegocio:true,falloSubida:true}),input=findElement(p.element,item=>item.props['aria-label']==='Cambiar foto de perfil')
+ await input.props.onChange({target:{files:[{type:'image/jpeg',size:20}],value:'mock'}})
+ assert.match(renderToStaticMarkup(p.render()),/No pudimos subir tu foto/)
+ assert.equal(p.calls.some(c=>c[0]==='update'),false)
 })

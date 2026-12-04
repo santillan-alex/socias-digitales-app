@@ -381,14 +381,14 @@
 /* Mi negocio — editorial Academy masthead and practical tools. Other tabs keep
    their independent Reto palette and cover. */
 .negocioPanel{--reto-wine:#294a38;--reto-green:#294a38;--reto-pink:#f4cad8;--reto-rose:#ec9bb6;min-width:0}
-.businessGreeting{position:relative;display:grid;grid-template-columns:minmax(0,1fr) clamp(118px,15.5vw,174px);align-items:stretch;gap:20px;min-height:152px;padding:15px;border-radius:27px;border:1px solid #294a38;background:#294a38;color:#fffdfa;box-shadow:none}
-.businessGreeting>div.businessWelcomeCopy{min-width:0;max-width:none;position:relative;padding:2px 10px 2px;align-self:center}
-.businessGreeting .eyebrow{font-size:11px;line-height:1.5;color:#f4cad8;text-transform:uppercase;letter-spacing:.12em;font-weight:500}
-.dashboard .businessGreeting h2{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(34px,3.8vw,46px);line-height:1.1;letter-spacing:-.035em;font-weight:500;margin-top:4px;color:#fffdfa;overflow-wrap:anywhere}
-.businessGreeting>div.businessWelcomeCopy>p:not(.eyebrow){font-size:clamp(13px,1.6vw,15px);max-width:560px;line-height:1.4;color:#e8efe6;margin-top:5px;font-weight:400}
-.businessVisual{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;min-width:0;min-height:132px;border-radius:16px;overflow:hidden;background:#42624d}
-.businessPortraitImage{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 47%;display:block}
-.businessEdition{position:absolute;right:8px;bottom:8px;display:inline-flex;align-items:center;justify-content:center;min-height:25px;border:1px solid #fffdfa;border-radius:99px;background:#fffdfa;color:#294a38;padding:5px 8px;font-size:10px;font-weight:500;white-space:nowrap}
+.businessGreeting{position:relative;display:grid;grid-template-columns:minmax(0,1fr) clamp(175px,22vw,285px);align-items:stretch;gap:22px;min-height:152px;padding:14px;border-radius:27px;border:1px solid #e7ddd5;background:#fffdfa;color:#294a38;box-shadow:none}
+.businessGreeting>div.businessWelcomeCopy{min-width:0;max-width:none;position:relative;padding:3px 10px 3px;align-self:center}
+.businessIdentity{display:flex;align-items:center;flex-wrap:wrap;gap:5px 16px;margin-bottom:6px;min-width:0}.businessPersonalAvatar{display:inline-flex;align-items:center;gap:7px;min-width:0;color:#294a38;font-size:11px}.businessPersonalAvatar>span{width:62px;height:62px;font-size:24px}.businessPersonalAvatar a{min-height:44px;text-underline-offset:3px}.businessGreeting .eyebrow{font-size:10px;line-height:1.5;color:#655b56;text-transform:uppercase;letter-spacing:.12em;font-weight:500;margin:0!important}
+.dashboard .businessGreeting h2{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(34px,3.8vw,46px);line-height:1.1;letter-spacing:-.035em;font-weight:500;margin-top:0;color:#294a38;overflow-wrap:anywhere}
+.businessGreeting>div.businessWelcomeCopy>p:not(.eyebrow){font-size:clamp(13px,1.6vw,15px);max-width:560px;line-height:1.4;color:#655b56;margin-top:5px;font-weight:400}
+.businessVisual{position:relative;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,.85fr);gap:7px;min-width:0;min-height:150px;align-self:stretch}
+.businessPhotoMain,.businessPhotoSecondary{position:relative;min-width:0;overflow:hidden;border-radius:16px;background:#e6e1d8}.businessPhotoSecondary{margin-top:18px;margin-bottom:18px;border-radius:12px}.businessPortraitImage{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .28s ease}.businessPhotoEncounter .businessPortraitImage{object-position:50% 32%}.businessPhotoLifestyle .businessPortraitImage{object-position:50% 44%}
+.businessEdition{position:absolute;left:7px;bottom:8px;display:inline-flex;align-items:center;justify-content:center;min-height:24px;border:1px solid #fffdfa;border-radius:99px;background:#fffdfa;color:#294a38;padding:5px 8px;font-size:10px;font-weight:500;white-space:nowrap}
 .focusAction{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:99px;padding:9px 15px;background:#f4cad8;color:#294a38;font-size:12px;font-weight:500;text-decoration:none;margin-top:8px;border:1px solid #f4cad8}
 .dashboard .focusAction svg{width:18px;height:18px}
 .business .businessTools{gap:11px;margin-top:13px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}
@@ -399,7 +399,7 @@
 .business .catalogTool .toolCard{padding:16px 15px;min-height:0;background:transparent;border:0}
 .business .toolCard{min-height:88px;border-radius:20px;box-shadow:none;color:#294a38;text-decoration:none}
 .business .toolCard :is(strong,small,span){text-decoration:none}
-.business .toolCard:focus-visible{outline:2px solid #527461;outline-offset:3px}
+.business .toolCard:focus-visible{outline:2px solid #527461;outline-offset:3px}.businessPersonalAvatar a:focus-visible{outline:2px solid #294a38;outline-offset:3px}
 .business .toolCard:nth-child(2){background:#fffdfa;border-color:#e7ddd5}
 .business .toolCard:nth-child(3){background:#eaf1e8;border-color:#d4e2d3}
 .business .toolCard strong{font-weight:550;color:#294a38}
@@ -428,11 +428,11 @@
 .business .goal progress::-moz-progress-bar,.business .goalReached progress::-moz-progress-bar{background:#294a38}
 .business .goalProgress{font-size:12px;font-weight:500;color:#655b56}
 @media(max-width:680px){
- .businessGreeting{min-height:140px;padding:12px;grid-template-columns:minmax(0,1fr) clamp(75px,22vw,98px);gap:10px;border-radius:22px;align-items:stretch}
- .businessGreeting>div.businessWelcomeCopy{max-width:100%;padding:1px 0}
+ .businessGreeting{min-height:140px;padding:12px;grid-template-columns:minmax(0,1fr) clamp(88px,25vw,112px);gap:10px;border-radius:22px;align-items:stretch}
+ .businessGreeting>div.businessWelcomeCopy{max-width:100%;padding:1px 0}.businessIdentity{gap:3px 8px;margin-bottom:5px}.businessIdentity .eyebrow{font-size:9px;letter-spacing:.08em}.businessPersonalAvatar{font-size:10px;gap:5px}.businessPersonalAvatar>span{width:52px;height:52px;font-size:21px}.businessIdentity .eyebrow{display:none}
  .dashboard .businessGreeting h2{font-size:clamp(27px,7.5vw,35px);max-width:100%}
- .businessVisual{border-radius:13px;min-height:104px}
- .businessEdition{right:4px;bottom:4px;padding:4px 5px;font-size:8px;min-height:20px}
+ .businessVisual{display:block;min-height:121px}.businessPhotoMain{position:absolute;inset:0;border-radius:14px}.businessPhotoSecondary{display:none}
+ .businessEdition{left:4px;bottom:6px;padding:4px 5px;font-size:8px;min-height:20px}
  .focusAction{padding-inline:11px;font-size:11px;min-height:44px;max-width:100%;overflow-wrap:anywhere}
  .business .businessTools{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
  .business .catalogTool{grid-column:1/-1;border-radius:18px}
@@ -444,8 +444,9 @@
  .business .goal{padding:17px}
  .business .goalsHeading>span{font-size:10px;max-width:91px}
 }
-@media(max-width:360px){.business .toolCard>svg:last-child{width:14px;height:14px}.businessGreeting{padding:11px;grid-template-columns:minmax(0,1fr) 68px;gap:8px}.dashboard .businessGreeting h2{font-size:26px}.businessVisual{min-height:100px}.businessPortraitImage{object-position:50% 45%}.businessEdition{font-size:7px;padding:4px 3px;right:2px;bottom:3px}.business .toolCard strong{font-size:11px}.business .toolCard small{font-size:9px}}
-@media(prefers-reduced-motion:no-preference){.focusAction{transition:background .15s ease}@media(hover:hover){.focusAction:hover{background:#fffdfa}}}
+@media(max-width:360px){.business .toolCard>svg:last-child{width:14px;height:14px}.businessGreeting{padding:11px;grid-template-columns:minmax(0,1fr) 76px;gap:8px}.dashboard .businessGreeting h2{font-size:26px}.businessVisual{min-height:114px}.businessPhotoEncounter .businessPortraitImage{object-position:50% 34%}.businessPhotoLifestyle .businessPortraitImage{object-position:50% 45%}.businessEdition{font-size:7px;padding:4px 3px;left:2px;bottom:4px}.businessIdentity .eyebrow{font-size:8px}.businessPersonalAvatar>span{width:46px;height:46px;font-size:18px}.business .toolCard strong{font-size:11px}.business .toolCard small{font-size:9px}}
+@media(prefers-reduced-motion:no-preference){.focusAction,.business .toolCard,.business .catalogTool{transition:background .16s ease,border-color .16s ease,transform .16s ease}@media(hover:hover){.focusAction:hover{background:#eeb2c5;transform:translateY(-1px)}.business .toolCard:hover,.business .catalogTool:hover{transform:translateY(-2px);border-color:#93a99a}.businessVisual:hover .businessPortraitImage{transform:scale(1.025)}}}
+@media(prefers-reduced-motion:reduce){.businessPortraitImage,.business .toolCard,.business .catalogTool,.focusAction{transition:none;transform:none}}
 
 /* Módulos reales del Reto: compactos y desplegables, con avance por módulo. */
 .moduloAula{display:grid;gap:17px;min-width:0}

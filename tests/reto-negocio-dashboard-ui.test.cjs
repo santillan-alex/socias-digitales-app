@@ -32,7 +32,7 @@ test('personal objective is USD decimal, CAS and progress not rounded up early; 
 test('real chart shows explicit range/count/gross and no false zero commission; empty and unknown states are visually distinct',()=>{
  const props={periodo:'mes',loading:false,error:'',ocupado:false,alPeriodo(){},reintentar(){}}
  const result=html(dashboard.VentasNegocioReto,{...props,data})
- assert.match(result,/3 ventas/);assert.match(result,/Por verificar/);assert.match(result,/Ver detalle diario/);assert.match(result,/1 dic/);assert.match(result,/3 dic/);assert.equal((result.match(/<rect /g)||[]).length,3)
+ assert.match(result,/3 ventas/);assert.match(result,/Por verificar/);assert.match(result,/Ver detalle diario/);assert.match(result,/1 dic/);assert.match(result,/3 dic/);assert.equal((result.match(/<rect[^>]*class="chartBar(?: |")/g)||[]).length,3);assert.equal((result.match(/data-dia=/g)||[]).length,3)
  assert.match(result,/Comisión del período<\/span><strong>—/)
  const zeroDays=dias.map(d=>({...d,facturacionUSD:0,comisionUSD:0,ventas:0,comisionesSinVerificar:0}))
  assert.match(html(dashboard.GraficoVentasReto,{dias:zeroDays}),/Sin ventas verificadas en este período/)
@@ -97,7 +97,7 @@ test('bento uses one real metric set; loading/error do not turn unknown commissi
  const initial=html(dashboard.MetricasNegocioReto,base)
  assert.match(initial,/Mi facturación/);assert.match(initial,/Por verificar/);assert.doesNotMatch(initial,/role="img"/)
  const verified=html(dashboard.MetricasNegocioReto,{...base,data,loading:false})
- assert.equal((verified.match(/role="img"/g)||[]).length,2);assert.match(verified,/Comisión verificada por día/)
+ assert.equal((verified.match(/role="img"/g)||[]).length,1);assert.match(verified,/Promedio por venta/);assert.match(verified,/Comisión verificada por día/)
  const missing=html(dashboard.MetricasNegocioReto,{...base,error:'No se pudo comprobar',loading:false})
  assert.doesNotMatch(missing,/role="img"/);assert.match(missing,/Mi comisión/);assert.doesNotMatch(missing,/\$\s*0/)
  const gap=dashboard.segmentosSerie([2,null,0,1,null,4])
@@ -116,4 +116,16 @@ test('editorial chart insights use only verified active days and actual peak; ze
 test('financial figures precede the exact practical tools; charts follow them without duplicate links',()=>{
  const source=read('src/components/reto/RetoNegocioDashboard.tsx'),pos=source.lastIndexOf('<MetricasNegocioReto');assert.ok(pos>0&&source.indexOf('{herramientas}',pos)>pos&&source.indexOf('<VentasNegocioReto',pos)>source.indexOf('{herramientas}',pos));
  const classroom=read('src/app/reto-diciembre/RetoClassroom.tsx');assert.equal((classroom.match(/className=\{styles.businessTools\}/g)||[]).length,1);assert.equal((classroom.match(/https:\/\/www.andreani.com\/\?tab=cotizar-envio/g)||[]).length,1);
+})
+
+test('real chart tooltip follows hovered and tapped day, arrow controls are keyboard-native, unknown remains unknown',()=>{
+ const values=[],hooks={...React,useState:v=>{let i=index++;if(!(i in values))values[i]=typeof v==='function'?v():v;return [values[i],n=>{values[i]=typeof n==='function'?n(values[i]):n}]},useId:()=>':chart:'};let index=0
+ const chart=load('src/components/reto/RetoNegocioDashboard.tsx',{...deps,react:hooks}).GraficoVentasReto
+ const render=()=>{index=0;return chart({dias})};const find=(tree,check)=>nodes(tree,check)[0]
+ let tree=render();const prev=find(tree,n=>n.props['aria-label']==='Día anterior'),next=find(tree,n=>n.props['aria-label']==='Día siguiente');assert.ok(prev);assert.equal(next.props.disabled,true);assert.equal(prev.props.type,'button');
+ prev.props.onClick();tree=render();const selected=find(tree,n=>n.props.className==='chartDayNav');assert.match(renderToStaticMarkup(selected),/2 dic/);
+ const hit=find(tree,n=>n.props['data-dia']==='2026-12-01');hit.props.onPointerEnter({pointerType:'mouse'});tree=render();assert.match(renderToStaticMarkup(find(tree,n=>n.props.className==='chartTooltip')),/1 dic/);assert.match(renderToStaticMarkup(find(tree,n=>n.props.className==='chartTooltip')),/100/);
+ find(tree,n=>n.type==='svg'&&n.props.role==='img').props.onPointerLeave({pointerType:'mouse'});tree=render();assert.equal(find(tree,n=>n.props.className==='chartTooltip'),undefined);
+ find(tree,n=>n.props['data-dia']==='2026-12-03').props.onPointerDown();tree=render();assert.match(renderToStaticMarkup(find(tree,n=>n.props.className==='chartTooltip')),/Comisión por verificar/);assert.match(renderToStaticMarkup(find(tree,n=>n.props.className==='chartDayValues')),/Por verificar/);
+ const css=read('src/components/reto/RetoNegocioDashboard.module.css');assert.match(css,/@keyframes chartBarIn\{from\{transform:scaleY\(0\)\}to\{transform:scaleY\(1\)\}/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.chartBar,\.chartTooltip\{animation:none/);assert.match(css,/\.chartDayArrow\{[^}]*min-width:44px;min-height:44px/);
 })

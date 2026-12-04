@@ -12,7 +12,7 @@ const Classroom=load('src/app/reto-diciembre/RetoClassroom.tsx',{
  'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},
  './RetoClassroomTabs':tabs,'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')},
  '@/lib/reto-class-sequence':sequence,'@/lib/catalogo-personal':{aliasCatalogoPersonal:()=>true},'@/lib/reto-whatsapp-group-server':{grupoWhatsAppRetoValido:()=>null},
- '@/components/reto/RetoRedesDeferred':{default:()=>null},'@/components/reto/RetoNegocioDashboard':{default:()=>null,RetoCopiarCatalogo:()=>null},'@/components/reto/RetoMensajeDiarioRefresh':{default:()=>null}
+ '@/components/reto/RetoRedesDeferred':{default:()=>null},'@/components/reto/RetoNegocioDashboard':{default:()=>null,RetoCopiarCatalogo:()=>null},'@/components/reto/RetoMensajeDiarioRefresh':{default:()=>null},'@/components/reto/RetoAvatarNegocio':{default:({avatar,nombre})=>React.createElement('span',{'data-avatar-mock':avatar??'',title:nombre},avatar?'Cambiar foto':'Subir foto')}
 }).default
 const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',c='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const bootcamp={id:a,titulo:'Bootcamp',descripcion:'Aprendé a vender',orden:1,acceso:'secuencial',revision:1}

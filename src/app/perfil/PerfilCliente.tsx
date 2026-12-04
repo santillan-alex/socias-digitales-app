@@ -9,6 +9,7 @@ import EmailPreference from '@/components/EmailPreference'
 import PushPreference from '@/components/PushPreference'
 import InvitationLinks from '@/components/InvitationLinks'
 import { OCUPACIONES, INGRESOS, normalizarNombre } from '@/lib/perfil-preguntas'
+import {extensionAvatar, RETO_NEGOCIO_URL} from '@/lib/reto-avatar'
 
 interface Perfil {
   id: string
@@ -51,8 +52,12 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
   const [avatarUrl, setAvatarUrl] = useState(perfil?.avatar_url ?? null)
   const [editando, setEditando] = useState(true)
   const [bannerProximamente, setBannerProximamente] = useState(false)
+  const [avatarGuardado, setAvatarGuardado] = useState(perfil?.avatar_url ?? null)
+  const [mensajeFoto, setMensajeFoto] = useState('')
 
   const searchParams = useSearchParams()
+  const desdeNegocio=searchParams.get('desde')==='reto-negocio'
+  const fotoPendiente=avatarUrl!==avatarGuardado
   useEffect(() => {
     if (searchParams.get('proximamente') !== '1') return
     const showTimer = window.setTimeout(() => setBannerProximamente(true), 0)
@@ -67,6 +72,7 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
 
   async function guardarPerfil(e: React.FormEvent) {
     e.preventDefault()
+    if(guardando||subiendoFoto)return
     setGuardando(true)
     setMensaje('')
 
@@ -90,6 +96,8 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
       setMensaje('Error al guardar. Intentá de nuevo.')
     } else {
       setNombre(normalizarNombre(nombre))
+      setAvatarGuardado(avatarUrl)
+      setMensajeFoto('')
       setMensaje('¡Perfil guardado con éxito!')
       router.refresh()
     }
@@ -98,16 +106,21 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
 
   async function subirFoto(e: React.ChangeEvent<HTMLInputElement>) {
     const archivo = e.target.files?.[0]
-    if (!archivo) return
+    e.target.value=''
+    if (!archivo||subiendoFoto||guardando) return
+    const extension=extensionAvatar(archivo.type,archivo.size)
+    if(!extension){setMensajeFoto('Elegí una foto JPG, PNG o WebP de hasta 5 MB.');return}
     setSubiendoFoto(true)
-    const extension = archivo.name.split('.').pop()
-    const nombreArchivo = `${user.id}/avatar-${Date.now()}.${extension}`
-    const { error } = await supabase.storage.from('avatars').upload(nombreArchivo, archivo, { upsert: true })
-    if (!error) {
-      const { data } = supabase.storage.from('avatars').getPublicUrl(nombreArchivo)
+    setMensajeFoto('')
+    setMensaje('')
+    try{
+      const nombreArchivo = `${user.id}/avatar-${Date.now()}.${extension}`
+      const {error} = await supabase.storage.from('avatars').upload(nombreArchivo, archivo, {contentType:archivo.type,upsert:false})
+      if(error)throw Error()
+      const {data}=supabase.storage.from('avatars').getPublicUrl(nombreArchivo)
       setAvatarUrl(data.publicUrl)
-    }
-    setSubiendoFoto(false)
+    }catch{setMensajeFoto('No pudimos subir tu foto. Volvé a intentar.')}
+    finally{setSubiendoFoto(false)}
   }
 
   async function cerrarSesion() {
@@ -192,7 +205,7 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
           </div>
 
           {/* Avatar */}
-          <div className="flex flex-col items-center mb-8">
+          <div id="foto-perfil" className="flex scroll-mt-24 flex-col items-center mb-8">
             <div className="relative w-28 h-28 mb-3">
               {avatarUrl ? (
                 <img src={avatarUrl} alt="Foto de perfil" className="w-28 h-28 rounded-full object-cover border-4 border-[#F4CAD8]" />
@@ -202,11 +215,17 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
             </div>
             <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 py-2 text-sm font-medium text-[#294A38] underline underline-offset-4 hover:text-[#171413] focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-[#294A38]">
               {subiendoFoto ? 'Subiendo...' : 'Cambiar foto'}
-              <input type="file" accept="image/*" aria-label="Cambiar foto de perfil" onChange={subirFoto} className="sr-only" />
+              <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Cambiar foto de perfil" onChange={subirFoto} disabled={subiendoFoto||guardando} className="sr-only" />
             </label>
+            <p role="status" className="mt-1 text-center text-sm text-[#655B56]">{mensajeFoto||(fotoPendiente?'Foto elegida. Guardá los cambios para usarla en tu perfil.':desdeNegocio&&mensaje==='¡Perfil guardado con éxito!'?'Foto de perfil guardada.':desdeNegocio?'Esta foto se muestra en Mi negocio.':'')}</p>
+            {desdeNegocio&&fotoPendiente?<div className="mt-3 flex flex-col items-center gap-2">
+              {mensaje&&mensaje.startsWith('Error')?<p role="alert" className="text-center text-sm text-red-700">{mensaje}</p>:null}
+              <button type="submit" form="perfil-formulario" disabled={guardando||subiendoFoto} className="inline-flex min-h-11 items-center rounded-full bg-[#294A38] px-5 text-sm font-semibold text-white disabled:opacity-50">{guardando?'Guardando...':'Guardar cambios'}</button>
+            </div>:null}
+            {desdeNegocio&&!fotoPendiente&&!subiendoFoto?<Link href={RETO_NEGOCIO_URL} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#294A38] underline underline-offset-4">← Volver a Mi negocio</Link>:null}
           </div>
 
-          <form onSubmit={guardarPerfil} className="space-y-5">
+          <form id="perfil-formulario" onSubmit={guardarPerfil} className="space-y-5">
 
             {/* Nombre */}
             <div>
@@ -293,7 +312,7 @@ export default function PerfilCliente({ user, perfil, formacion }: Props) {
               </p>
             )}
 
-            <button type="submit" disabled={guardando}
+            <button type="submit" disabled={guardando||subiendoFoto}
               className="w-full bg-[#294A38] hover:bg-[#203a2c] disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg transition-colors">
               {guardando ? 'Guardando...' : 'Guardar cambios'}
             </button>
