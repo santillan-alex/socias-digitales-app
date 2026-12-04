@@ -21,7 +21,7 @@ test('only exact confirmed active approved Alex student and current claim may ac
 })
 test('demo page chooses local Alex before shared Flor reads, preserves original Flor branch, rejects other accounts',async()=>{
  function fixture(a,f){const calls=[],Local=()=>null,Shared=()=>null;const p=load('src/app/reto-diciembre/mis-ventas-demo/page.tsx',{'next/navigation':{notFound(){throw Error('notFound')},redirect(u){throw Error(u)}},'next/link':{default:'a'},'@/components/pedidos/DemoEnviosAlex':{default:Local},'@/components/pedidos/DemoEnviosFlor':{default:Shared},'@/lib/reto-envios-demo-alex-server':{accesoDemoEnviosAlex:async()=>{calls.push('alex');return a}},'@/lib/reto-envios-demo-server':{accesoDemoEnviosFlor:async()=>{calls.push('flor');return f},leerDemoEnviosFlor:async()=>{calls.push('shared-state');return {role:'alumna',estado:'recibido',revision:0}}}}).default;return {p,calls,Local,Shared}}
- const a=fixture('permitida','denegada'),ta=await a.p();assert.deepEqual(a.calls,['alex']);assert.equal(ta.props.children[1].type,a.Local);assert.equal(ta.props.children[0].props.href,'/reto-diciembre?paso=negocio')
+ const a=fixture('permitida','denegada'),ta=await a.p();assert.deepEqual(a.calls,['alex']);assert.match(ta.props.className,/bg-\[#F4EFEA\]/);assert.equal(ta.props.children.props.children[1].type,a.Local);assert.equal(ta.props.children.props.children[0].props.href,'/reto-diciembre?paso=negocio')
  const f=fixture('denegada','permitida'),tf=await f.p();assert.deepEqual(f.calls,['alex','flor','shared-state']);assert.equal(tf.props.children[1].type,f.Shared)
  await assert.rejects(fixture('denegada','denegada').p(),/notFound/);await assert.rejects(fixture('sin_sesion','sin_sesion').p(),/login\?next=/)
 })
@@ -46,4 +46,16 @@ test('local seller path never asks for Andreani or proof; direct buyer submits d
  t=f.click('Enviar comprobante de ejemplo');assert.equal(f.state(t),'envio_pago_informado');assert.equal(f.button(t,'Simular preparación').props.disabled,true);t=f.click('Ver comprobante ficticio');assert.equal(f.button(t,'Simular preparación').props.disabled,true)
  const check=f.walk(t,n=>n.type==='input'&&n.props.type==='checkbox');check.props.onChange({currentTarget:{checked:true}});t=f.click('Simular preparación');assert.equal(f.state(t),'preparando');assert.equal(f.calls.length,0)
  assert.doesNotMatch(read(modPath),/\bfetch\s*\(|localStorage|sessionStorage|\/api\/|clipboard|type="file"/)
+})
+
+test('selected demonstration controls have disjoint explicit colors and the delivery title is readable in dark theme',()=>{
+ const f=ui();let t=f.click('Envío directo a la clienta')
+ for(const label of ['Envío directo a la clienta','Ver formulario de clienta (demo)']){
+  const cls=f.button(t,label).props.className.split(/\s+/)
+  assert.ok(cls.includes('bg-[#294A38]'));assert.ok(cls.includes('text-white'));assert.ok(!cls.includes('bg-white'));assert.ok(!cls.includes('text-[#294A38]'))
+ }
+ t=f.click('Ver formulario de clienta (demo)')
+ const heading=f.walk(t,n=>n.type==='h3'&&f.txt(n)==='Datos de entrega')
+ assert.ok(heading.props.className.includes('text-[#294A38]'))
+ assert.ok(t.props.className.includes('text-[#211C19]'))
 })

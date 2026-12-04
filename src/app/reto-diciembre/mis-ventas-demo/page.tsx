@@ -8,7 +8,7 @@ export const metadata = { title:'Mis ventas · Demostración | Socias Digitales'
 export const dynamic = 'force-dynamic'
 export default async function MisVentasDemoPage() {
   const alex=await accesoDemoEnviosAlex()
-  if(alex==='permitida')return <main className="mx-auto min-w-0 max-w-3xl px-5 py-8 sm:px-8"><Link href="/reto-diciembre?paso=negocio" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#294A38]">← Volver a Mi negocio</Link><DemoEnviosAlex/></main>
+  if(alex==='permitida')return <main className="min-h-dvh min-w-0 bg-[#F4EFEA] text-[#211C19]"><div className="mx-auto min-w-0 max-w-3xl px-5 py-8 sm:px-8"><Link href="/reto-diciembre?paso=negocio" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#294A38]">← Volver a Mi negocio</Link><DemoEnviosAlex/></div></main>
   const acceso=await accesoDemoEnviosFlor()
   if(acceso==='sin_sesion')redirect('/login?next=%2Freto-diciembre%2Fmis-ventas-demo')
   if(acceso!=='permitida')notFound()
