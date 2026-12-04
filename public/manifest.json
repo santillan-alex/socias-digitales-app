@@ -1,12 +1,12 @@
 {
   "name": "Socias Digitales",
   "short_name": "Socias",
-  "description": "Tu plataforma de afiliadas",
-  "start_url": "/perfil",
+  "description": "Tu espacio de aprendizaje, comunidad y negocio digital.",
+  "start_url": "/inicio",
   "display": "standalone",
-  "background_color": "#FFDBE5",
-  "theme_color": "#E27396",
-  "orientation": "portrait",
+  "background_color": "#FAF7F3",
+  "theme_color": "#F4CAD8",
+  "orientation": "any",
   "icons": [
     {
       "src": "/logo.png",

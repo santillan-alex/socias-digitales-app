@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="188" height="76" viewBox="-2 -4 192 82" fill="none" role="presentation">
+  <!-- Original miniature engraved silhouette: sleigh, reins and a leaping reindeer. -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 43Q20 55 40 57H69Q77 52 86 34Q79 39 73 37H44Q34 42 29 35L16 35Q7 38 11 43Z" fill="#731E31" fill-opacity=".10" stroke="#731E31" stroke-width="1.65"/>
+    <path d="M16 45Q23 51 42 52H69Q75 47 79 42M28 55l-3 10m37-8 5 7" stroke="#9C5064" stroke-width="1.2"/>
+    <path d="M9 60Q12 68 28 68H73Q84 68 88 59Q90 54 95 55Q98 59 92 64Q86 72 72 72H26Q14 72 9 67" stroke="#B4945E" stroke-width="1.8"/>
+    <!-- A gift sack and the unmistakable peaked hat of a tiny seated Santa. -->
+    <path d="M17 34Q13 23 19 21Q17 15 23 13Q32 14 39 26L38 36Z" fill="#9C5064" fill-opacity=".24" stroke="#731E31" stroke-width="1.3"/>
+    <path d="M21 19q6 1 10 8M19 15l4 4" stroke="#B4945E" stroke-width="1"/>
+    <path d="M46 37Q45 29 50 25L54 22Q50 20 50 15Q50 10 55 9Q62 7 65 13Q68 17 64 20L61 22Q65 24 66 29L68 32L72 35L70 37Z" fill="#731E31" fill-opacity=".83" stroke="#731E31" stroke-width="1"/>
+    <path d="M50 11Q50 3 57 2Q63 1 67 6L68 10Q65 9 63 8L63 11Z" fill="#731E31" stroke="#731E31" stroke-width="1.05"/>
+    <path d="M49 11Q56 9 64 11" stroke="#B4945E" stroke-width="1.4"/>
+    <circle cx="68.6" cy="10.4" r="2.3" fill="#B4945E"/>
+    <path d="M63 18Q65 20 62 23Q58 26 54 21" stroke="#D9BB83" stroke-width="1.1"/>
+    <path d="M65 28Q83 38 108 29Q128 22 151 25" stroke="#B4945E" stroke-width=".85"/>
+    <path d="M66 29Q84 40 109 31Q134 24 153 27" stroke="#9C5064" stroke-width=".65"/>
+    <!-- Reindeer: quiet side-view silhouette in a long flying stride. -->
+    <path d="M105 29Q108 23 120 24L136 27Q144 25 147 20L151 11L157 8L160 10L159 14L166 16L168 19L163 21L156 20Q155 26 153 32Q151 36 145 38L138 38L130 41Q115 43 107 36Q102 35 98 30Q103 28 105 29Z" fill="#731E31" stroke="#731E31" stroke-width="1.3"/>
+    <path d="M110 36L102 45L91 48L93 51L105 48L118 40M117 40L108 53L109 58L112 57L115 51L129 41M143 37L150 48L163 48L168 44M150 35L160 42L172 38L177 33" stroke="#731E31" stroke-width="2.1"/>
+    <path d="M155 10L151 4L146 2M152 6L149 0M156 9L159 3L166 1M159 5L159 0M160 5L164 4" stroke="#731E31" stroke-width="1.45"/>
+    <path d="M160 13L165 11" stroke="#731E31" stroke-width="1.2"/>
+    <circle cx="161" cy="15.5" r=".7" fill="#D9BB83"/>
+    <path d="M149 22l6 3" stroke="#B4945E" stroke-width="1.6"/>
+    <path d="M2 26H21M5 21h8M0 32h7" stroke="#B4945E" stroke-width=".85" opacity=".6"/>
+    <path d="M182 10v10m-5-5h10" stroke="#B4945E" stroke-width="1.1" opacity=".8"/>
+    <path d="M97 5v8m-4-4h8" stroke="#9C5064" stroke-width=".85" opacity=".75"/>
+  </g>
+</svg>

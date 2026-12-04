@@ -1,0 +1,18 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
+const publicPage=read('src/app/catalogo/RetoCatalogoPublico.tsx'),cards=read('src/components/reto-catalogo/WhopMirrorCards.tsx'),personalPage=read('src/app/catalogo/[alias]/page.tsx')
+test('catalogue removes duplicate pricing notices and keeps one concise checkout note',()=>{
+ for(const source of [publicPage,cards,personalPage])assert.doesNotMatch(source,/Precio consultado en Whop|Precios de MujerBlack consultados|Las compras habilitadas se realizan en Whop/)
+ assert.equal((publicPage.match(/Precio final y stock en Whop\./g)||[]).length,1)
+ assert.doesNotMatch(cards,/Precio final y stock/)
+})
+test('checkout link, prices and personal attribution state remain visible and conditional',()=>{
+ assert.ok(cards.includes('formatearARS(p.precioARS)'))
+ assert.ok(cards.includes('checkoutProductIds.includes(p.id)'))
+ assert.ok(cards.includes('/api/catalogo/publico/checkout-general'))
+ assert.doesNotMatch(cards,/href=\{p\.productoUrl\}|native\.test/)
+ assert.doesNotMatch(personalPage,/ManualNativeMirrorCards|leerEnlacesNativosPublicos|atribución no verificada/)
+ assert.match(personalPage,/checkoutAlias=\{alias\}/)
+ assert.ok(personalPage.includes('Catálogo informativo, sin compra en línea'))
+ assert.ok(publicPage.includes('No pudimos comprobar los productos de MujerBlack'))
+})

@@ -1,0 +1,7 @@
+import {autorizarVentasReto,leerVentasReto,leerDesgloseReto,ventasRetoJson} from '@/lib/reto-business-sales-server'
+import {leerMiNegocioReto} from '@/lib/reto-business-server'
+import {enviarVentaReto,origenVentasReto} from '@/lib/reto-business-sales-http'
+export const runtime='nodejs'
+export const dynamic='force-dynamic'
+export async function GET(request:Request){try{if(new URL(request.url).search)return ventasRetoJson({error:'Consulta no válida.'},400);const auth=await autorizarVentasReto();if(auth.error)return auth.error;const [ventas,desglose,resumen]=await Promise.all([leerVentasReto(auth),leerDesgloseReto(auth),leerMiNegocioReto()]);if(resumen.estado!=='listo'&&resumen.estado!=='vista_previa')return ventasRetoJson({error:'No pudimos comprobar el acceso y los totales. Volvé a intentar.'},resumen.estado==='denegado'?403:503);return ventasRetoJson({ventas,desglose,negocio:resumen.negocio,estadoNegocio:resumen.estado,vistaPrevia:auth.test})}catch{return ventasRetoJson({error:'No pudimos comprobar tus ventas. Volvé a intentar.'},503)}}
+export async function POST(request:Request){try{if(!origenVentasReto(request))return ventasRetoJson({error:'Solicitud no válida.'},403);const auth=await autorizarVentasReto();return auth.error?auth.error:await enviarVentaReto(auth,request)}catch{return ventasRetoJson({error:'No pudimos confirmar el envío. Conservá los datos y reintentá.'},503)}}

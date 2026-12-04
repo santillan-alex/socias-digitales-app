@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="580" viewBox="0 0 800 580" fill="none" role="presentation">
+  <defs>
+    <linearGradient id="roseInk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A65B6B" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#731E31" stop-opacity=".05"/>
+    </linearGradient>
+    <g id="star" stroke="#B4945E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z"/>
+      <path d="m-5-5 10 10m0-10L-5 5" stroke="#9C5064" stroke-width=".8" opacity=".65"/>
+    </g>
+    <g id="bow" stroke="#731E31" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-5 0C-19-15-42-25-47-11C-51 1-25 8-5 3M5 0C19-17 44-25 47-11C50 1 27 8 5 3" fill="url(#roseInk)" stroke-width="2"/>
+      <path d="M-4-1C-17-8-30-10-40-12M4-1C18-9 30-10 39-13" stroke="#9C5064" stroke-width="1.05"/>
+      <path d="M-6 3C-10 15-19 29-25 39L-8 31L0 8M6 3C11 15 21 28 26 40L30 28C19 20 12 10 8 4" fill="url(#roseInk)" stroke-width="1.65"/>
+      <path d="M-5-4Q0-7 6-3L7 4Q0 9-6 5Z" fill="#A65B6B" fill-opacity=".17" stroke-width="1.55"/>
+    </g>
+    <g id="tinyDiamond" stroke="#B4945E" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0-5L4 0 0 5-4 0Z"/>
+    </g>
+  </defs>
+  <!-- Small corner flourishes framing the large clear area reserved for the editorial collage. -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-8 42C49 13 93 5 151-2" stroke="#B4945E" stroke-width="1.3"/>
+    <path d="M-4 51C54 24 106 13 155 4" stroke="#9C5064" stroke-width=".9" stroke-dasharray="2 5"/>
+    <path d="M13 33Q26 25 36 30Q25 40 13 33ZM48 20Q62 12 72 17Q61 27 48 20Z" stroke="#B4945E" stroke-width="1.1" fill="#D9BB83" fill-opacity=".08"/>
+    <g transform="translate(70 71) scale(.75)"><use href="#star"/></g>
+    <g transform="translate(170 26) scale(.6)"><use href="#star"/></g>
+
+    <path d="M544-8C603 32 671 51 728 35C756 28 780 17 808-5" stroke="#B4945E" stroke-width="1.5"/>
+    <path d="M533 3C600 56 688 65 746 42C770 33 785 24 810 7" stroke="#A65B6B" stroke-width="1.15" stroke-dasharray="2.7 5"/>
+    <path d="M580 15Q593 9 605 20Q591 25 580 15ZM621 29Q629 40 626 49Q617 39 621 29ZM694 40Q703 31 714 35Q703 44 694 40ZM755 25Q766 14 774 19Q764 29 755 25Z" stroke="#B4945E" stroke-width="1.15" fill="#D9BB83" fill-opacity=".08"/>
+    <circle cx="610" cy="28" r="2.1" fill="#9C5064" stroke="none"/>
+    <circle cx="740" cy="33" r="2.1" fill="#9C5064" stroke="none"/>
+
+    <path d="M665 41C665 62 667 73 667 98" stroke="#B4945E" stroke-width="1.15"/>
+    <g transform="translate(667 108) rotate(-5)">
+      <path d="M-5-3h10v6H-5ZM-3-4V-7q3-5 6 0v3" stroke="#B4945E" stroke-width="1.3"/>
+      <path d="M-9 4C-25 13-29 41-20 54C-14 64-5 68 0 70C5 68 14 64 20 54C29 41 25 13 9 4Z" stroke="#731E31" stroke-width="1.65" fill="#A65B6B" fill-opacity=".065"/>
+      <path d="M-7 5C-17 24-14 53 0 68M7 5C17 24 14 53 0 68M-22 23Q0 33 22 23M-24 39Q0 49 24 39M-18 54Q0 61 18 54" stroke="#9C5064" stroke-width=".95"/>
+      <g transform="translate(0 36) scale(.68)"><use href="#star"/></g>
+    </g>
+    <g transform="translate(750 47) rotate(8) scale(.8)"><use href="#bow"/></g>
+    <path d="M748 72C723 104 738 135 756 140C772 144 783 129 773 119C765 112 752 119 754 130" stroke="#9C5064" stroke-width="1.2"/>
+    <g transform="translate(595 69) scale(.75)"><use href="#star"/></g>
+    <g transform="translate(735 171) scale(.8)"><use href="#tinyDiamond"/></g>
+    <g transform="translate(779 191)"><use href="#star"/></g>
+
+    <!-- Hand-inked Christmas tree, a tall narrow atelier-style outline at the right edge. -->
+    <g transform="translate(634 229)">
+      <g transform="translate(72 8)"><use href="#star"/></g>
+      <path d="M72 25C55 58 43 72 27 84C38 87 49 88 55 84C42 106 25 121 9 130C23 134 37 134 45 130C29 150 12 169-5 183C12 186 31 187 40 181C25 203 6 221-17 234C3 241 26 241 42 233C52 239 66 243 72 241C83 243 96 239 104 234C120 241 140 240 160 233C140 222 118 201 104 181C119 187 138 186 153 181C133 170 113 151 100 131C113 135 126 134 138 130C119 119 105 104 89 84C101 88 112 86 118 84C100 71 86 57 72 25Z" stroke="#731E31" stroke-width="1.9" fill="#A65B6B" fill-opacity=".035"/>
+      <path d="M71 25C75 48 72 70 68 82M55 84C67 91 83 92 89 84M45 130C62 139 84 140 101 131M40 181C55 191 87 193 104 181M42 234C59 239 84 244 102 234" stroke="#9C5064" stroke-width="1.2"/>
+      <path d="M50 78C79 110 99 115 120 111M35 122C63 154 96 159 124 155M17 166C48 205 100 213 145 206" stroke="#B4945E" stroke-width="1.45"/>
+      <path d="M50 78C79 110 99 115 120 111M35 122C63 154 96 159 124 155M17 166C48 205 100 213 145 206" stroke="#B4945E" stroke-width="2.8" stroke-dasharray=".1 13" opacity=".85"/>
+      <circle cx="60" cy="100" r="4" stroke="#9C5064" stroke-width="1.2" fill="#A65B6B" fill-opacity=".14"/>
+      <circle cx="94" cy="148" r="4" stroke="#9C5064" stroke-width="1.2" fill="#A65B6B" fill-opacity=".14"/>
+      <circle cx="48" cy="171" r="4.5" stroke="#9C5064" stroke-width="1.25" fill="#A65B6B" fill-opacity=".14"/>
+      <circle cx="76" cy="209" r="5" stroke="#9C5064" stroke-width="1.25" fill="#A65B6B" fill-opacity=".14"/>
+      <circle cx="113" cy="223" r="4.5" stroke="#9C5064" stroke-width="1.25"/>
+      <g transform="translate(75 66) scale(.45)"><use href="#star"/></g>
+      <g transform="translate(51 139) scale(.55)"><use href="#star"/></g>
+      <g transform="translate(94 179) scale(.58)"><use href="#star"/></g>
+      <path d="M64 242v19h16v-19M49 265h46" stroke="#731E31" stroke-width="1.55"/>
+    </g>
+    <!-- Two luxury gift parcels at the foot; diagonal ribbons and fine liner details. -->
+    <g transform="translate(572 515) rotate(-6)">
+      <path d="M-22-25L56-25 56 35-22 35Z" stroke="#731E31" stroke-width="1.6" fill="#A65B6B" fill-opacity=".07"/>
+      <path d="M-25-29H59V-17H-25Z" stroke="#731E31" stroke-width="1.55"/>
+      <path d="M10-29v64M22-29v64" stroke="#B4945E" stroke-width="1.4"/>
+      <path d="M-22 25H56" stroke="#9C5064" stroke-width=".9" opacity=".65"/>
+      <g transform="translate(15 -28) scale(.52)"><use href="#bow"/></g>
+    </g>
+    <g transform="translate(656 526) rotate(5)">
+      <path d="M-22-21H42V26H-22Z" stroke="#731E31" stroke-width="1.5" fill="#A65B6B" fill-opacity=".035"/>
+      <path d="M-25-24H45V-13H-25ZM4-24v50M15-24v50" stroke="#9C5064" stroke-width="1.2"/>
+      <g transform="translate(9 -23) scale(.43)"><use href="#bow"/></g>
+      <g transform="translate(28 9) scale(.5)"><use href="#tinyDiamond"/></g>
+    </g>
+    <!-- Tiny velvet Santa cap set apart from the centerpiece like a hand-drawn editorial stamp. -->
+    <g transform="translate(554 421) rotate(-13)" stroke="#731E31">
+      <path d="M-23 3C-18-28-2-44 18-33C28-28 38-15 45-7C33-9 29-15 21-19C18-7 17 2 16 9" stroke-width="1.5" fill="url(#roseInk)"/>
+      <path d="M17-33C19-27 22-25 21-19" stroke="#9C5064" stroke-width="1"/>
+      <path d="M-26 1Q-4-5 20 5Q25 7 21 16Q-3 11-27 13Q-31 9-26 1Z" stroke="#B4945E" stroke-width="1.55"/>
+      <path d="M-22 6q20-4 40 4" stroke="#9C5064" stroke-width=".9" stroke-dasharray="1.2 3.1"/>
+      <circle cx="46" cy="-6" r="7" stroke="#B4945E" stroke-width="1.4"/>
+    </g>
+    <path d="M565 448C590 451 600 472 584 482C570 490 555 479 562 468C575 448 603 465 608 479" stroke="#9C5064" stroke-width="1.05" opacity=".72"/>
+    <g transform="translate(611 386) scale(.85)"><use href="#star"/></g>
+    <g transform="translate(786 502) scale(.9)"><use href="#star"/></g>
+    <g transform="translate(741 555) scale(.68)"><use href="#star"/></g>
+    <g transform="translate(525 563) scale(.65)"><use href="#star"/></g>
+    <circle cx="795" cy="385" r="2.5" fill="#B4945E" stroke="none"/>
+    <circle cx="603" cy="445" r="2" fill="#9C5064" stroke="none"/>
+  </g>
+</svg>

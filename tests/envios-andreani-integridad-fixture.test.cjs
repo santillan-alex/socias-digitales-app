@@ -1,0 +1,13 @@
+// Contract-only fixture: not a DB implementation and never imported by production.
+const {test}=require('node:test'), a=require('node:assert/strict')
+const source=Object.freeze({quote:'qfixture',option:'ofixture',owner:'ownerfixture',product:'mochila_seca',revision:1,packageRevision:2,buyer:'hashed-fixture',expires:20,optionExpires:19,service:'fixture-service',type:'sucursal',branch:'fixture-branch',total:350000,tax:50000,currency:'ARS',qty:1})
+const keys=Object.keys(source)
+const valid=q=>q.currency==='ARS'&&q.qty===1&&Number.isSafeInteger(q.tax)&&q.tax>=0&&Number.isSafeInteger(q.total)&&q.total>=q.tax&&((q.type==='sucursal'&&!!q.branch&&q.branch!=='NONE')||(q.type==='domicilio'&&q.branch==='NONE'))
+const reserve=(state,requested,now,expected)=>state.revision===expected&&!state.order&&valid(state.quote)&&keys.every(k=>state.quote[k]===requested[k])&&now<Math.min(state.quote.expires,state.quote.optionExpires)?{...state,revision:state.revision+1,order:Object.freeze({...state.quote})}:null
+const fresh=()=>({revision:0,quote:source,order:null})
+const productPay=Object.freeze({order:'fixture-order',digest:'fixture-digest',provider:'whop',payment:'fixture-payment',seller:'fixture-seller',product:'fixture-product',affiliate:'fixture-affiliate'})
+const attributable=(p,claim)=>p.provider==='whop'&&Object.keys(p).every(k=>p[k]===claim[k])&&claim.excludesFreight===true&&claim.currency==='USD'&&claim.authoritative===true
+test('quote/option IDs alone cannot accept swapped owner, product, revision, package, buyer, service or price',()=>{for(const k of ['owner','product','revision','packageRevision','buyer','service','total','tax','currency','qty','branch','type','expires','optionExpires'])a.equal(reserve(fresh(),{...source,[k]:'other'},10,0),null)})
+test('expiry and stale revision block reservation, consumed quote cannot reserve twice',()=>{a.equal(reserve(fresh(),source,19,0),null);a.equal(reserve(fresh(),source,10,1),null);const o=reserve(fresh(),source,10,0);a.ok(o);a.equal(reserve(o,source,10,1),null)})
+test('branch/type and tax/qty consistency',()=>{for(const q of [{...source,type:'domicilio'},{...source,branch:'NONE'},{...source,qty:2},{...source,tax:400000},{...source,total:-1}])a.equal(valid(q),false);a.equal(valid({...source,type:'domicilio',branch:'NONE'}),true)})
+test('attribution belongs solely to exact product payment and immutable affiliate snapshot',()=>{const claim={...productPay,excludesFreight:true,currency:'USD',authoritative:true};a.ok(attributable(productPay,claim));for(const k of Object.keys(productPay))a.equal(attributable(productPay,{...claim,[k]:'wrong'}),false);a.equal(attributable({...productPay,provider:'andreani'},{...claim,provider:'andreani'}),false)})

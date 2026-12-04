@@ -1,165 +1,140 @@
 'use client'
 
-import { useState, Suspense } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { useState } from 'react'
+import { usePathname } from 'next/navigation'
+import Image from 'next/image'
+import RegistrationPlane from '@/components/RegistrationPlane'
+import { DESTINO_INGRESO_FARMASI, FLUJO_FARMASI, RUTA_FARMASI, FLUJO_RETO_DICIEMBRE, RUTA_REGISTRO_RETO_DICIEMBRE, DESTINO_INGRESO_RETO_DICIEMBRE } from '@/lib/farmasi-registration'
 
-function RegistroForm() {
-  const router = useRouter()
-  const params = useSearchParams()
-  const tipo = params.get('tipo') // 'afiliada' o null
-  const esAfiliada = tipo === 'afiliada'
-
-  const supabase = createClient()
+export default function RegistroPage() {
+  const pathname = usePathname()
+  const esDesafio = pathname === '/registro/desafio'
+  const esSocias = pathname === '/registro/socias'
+  const esFarmasi = pathname === RUTA_FARMASI
+  const esReto = pathname === RUTA_REGISTRO_RETO_DICIEMBRE
   const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [instagram, setInstagram] = useState('')
-  const [pais, setPais] = useState('')
   const [error, setError] = useState('')
+  const [mensaje, setMensaje] = useState('')
   const [loading, setLoading] = useState(false)
+  const [reenviando, setReenviando] = useState(false)
+  const [requiereConfirmacion, setRequiereConfirmacion] = useState(false)
+  const [registroEnviado, setRegistroEnviado] = useState(false)
+  const [aceptaEmail, setAceptaEmail] = useState(false)
 
   async function handleRegistro(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setError('')
+    setMensaje('')
+    setRequiereConfirmacion(false)
+    setRegistroEnviado(false)
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { nombre, rol: esAfiliada ? 'afiliada_lanzamiento' : 'alumna' } }
-    })
+    try {
+      const response = await fetch('/api/registro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre, email, password, acepta_email: aceptaEmail, tipo_usuario: esDesafio ? 'desafio' : 'gratuito', ...(esReto ? { flujo: FLUJO_RETO_DICIEMBRE } : esFarmasi ? { flujo: FLUJO_FARMASI } : {}) }) })
+      const result = await response.json()
+      if (!response.ok) { setRequiereConfirmacion(response.status === 502); setError(result.error || 'No pudimos crear la cuenta. Intentá nuevamente.'); return }
+      setRequiereConfirmacion(true)
+      setRegistroEnviado(true)
+      setMensaje(esReto ? 'Confirmá tu correo y completá los pasos de inscripción al Reto Diciembre. Si ya tenés una cuenta confirmada, ingresá desde este registro.' : esDesafio
+        ? 'Revisá tu correo para confirmar la cuenta. Flor habilitará tu acceso al Desafío Socias; cuando lo haga, vas a recibir la bienvenida y podrás entrar a lanzamiento y clases.'
+        : esFarmasi
+          ? 'Confirmá tu correo para completar tu inscripción Farmasi. Flor revisará tu acceso. Si ya tenés cuenta confirmada, ingresá con tu contraseña.'
+          : esSocias
+          ? 'Revisá tu correo para confirmar la cuenta. Tu cuenta se crea con acceso gratuito; Flor activará tu plan Socias desde tu ficha.'
+          : 'Revisá tu correo para confirmar la cuenta. Si ya te registraste y confirmaste antes, ingresá con tu contraseña desde el login.')
+    } catch { setError('Revisá tu conexión e intentá nuevamente.') }
+    finally { setLoading(false) }
+  }
 
-    if (signUpError) {
-      setError(`Error: ${signUpError.message}`)
-      setLoading(false)
+  async function reenviarConfirmacion() {
+    if (!email) {
+      setError('Escribí el email con el que creaste la cuenta para reenviar la confirmación.')
       return
     }
 
-    if (data.user) {
-      // Guardar perfil via API con service role para garantizar el rol correcto
-      await fetch('/api/set-rol', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: data.user.id,
-          nombre,
-          email,
-          instagram: instagram || null,
-          pais: pais || null,
-          rol: esAfiliada ? 'afiliada_lanzamiento' : 'alumna',
-        }),
-      })
-    }
-
-    router.push(esAfiliada ? '/lanzamiento' : '/perfil')
+    setReenviando(true)
+    setError('')
+    try {
+      const response = await fetch('/api/registro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, resend: true, ...(esReto ? { flujo: FLUJO_RETO_DICIEMBRE } : esFarmasi ? { flujo: FLUJO_FARMASI } : {}) }) })
+      const result = await response.json()
+      if (!response.ok) setError(result.error || 'No pudimos reenviar el correo.')
+      else setMensaje('Si tu cuenta está pendiente, enviamos la confirmación. Revisá también Spam y Promociones. Si ya confirmaste, podés ingresar.')
+    } catch { setError('Revisá tu conexión e intentá nuevamente.') }
+    finally { setReenviando(false) }
   }
 
   return (
-    <div className="min-h-screen flex">
+    <main className="min-h-screen bg-[#FAF7F3] text-[#171413] lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
+      <section className="relative hidden min-h-screen flex-col justify-between overflow-hidden bg-[#F4CAD8] px-12 py-10 lg:flex xl:px-20">
+        <Image src="/academy-stacked-color.png" alt="Socias Digitales Academy" width={720} height={480} sizes="(min-width: 1024px) 208px, 176px" priority className="h-auto w-52 object-contain object-left" />
+        <div className="relative z-10 max-w-xl pb-10">
+          <p className="mb-4 font-impact text-xs font-semibold uppercase tracking-[0.18em] text-[#294A38]">{esReto ? 'Desafío Socias: Reto Diciembre' : esDesafio ? 'Desafío Socias' : esFarmasi ? 'Socias Farmasi' : 'Socias Digitales'}</p>
+          <h1 className="font-serif text-5xl leading-[1.04] tracking-[-0.04em] text-[#171413] xl:text-6xl">
+            Un paso a la vez. <span className="text-[#294A38]">A tu manera.</span>
+          </h1>
+          <p className="mt-5 max-w-md text-base leading-7 text-[#51443F]">
+            {esReto ? 'Sumate gratis al Reto Diciembre.' : esDesafio ? 'Registrate para participar del Desafío Socias.' : esSocias ? 'Creá tu cuenta para que Flor pueda habilitar tu plan Socias.' : esFarmasi ? 'Creá tu cuenta para solicitar acceso a Socias Farmasi.' : 'Creá tu cuenta gratuita y recibí la bienvenida.'}
+          </p>
+        </div>
+      </section>
 
-      {/* Panel izquierdo */}
-      <div className="hidden lg:flex flex-1 flex-col items-center justify-center px-12"
-        style={{ background: 'linear-gradient(135deg, #E27396, #337357)' }}>
-        <img src="/logo.png" alt="Socias Digitales" style={{ width: 100, height: 100, objectFit: 'contain' }} className="mb-6" />
-        <h2 className="text-white font-black text-3xl text-center leading-tight">
-          {esAfiliada ? 'Escritorio de afiliadas 🚀' : 'Bienvenida a Socias Digitales'}
-        </h2>
-        <p className="text-white opacity-80 text-center mt-3 text-sm">
-          {esAfiliada
-            ? 'Creá tu cuenta para acceder al escritorio exclusivo del lanzamiento.'
-            : 'Creá tu cuenta para empezar a aprender y ganar.'}
-        </p>
-      </div>
+      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
+        <div className="w-full max-w-[420px]">
+          <div className="mb-9 text-center lg:hidden">
+            <Image src="/academy-stacked-color.png" alt="Socias Digitales Academy" width={720} height={480} sizes="(min-width: 1024px) 208px, 176px" loading="eager" className="mx-auto h-auto w-44 object-contain" />
+          </div>
 
-      {/* Panel derecho */}
-      <div className="flex flex-col items-center justify-center flex-1 px-6 py-12" style={{ background: '#FFDBE5' }}>
-
-        <div className="w-full max-w-sm">
           <div className="mb-8">
-            <h1 className="text-2xl font-black" style={{ color: '#337357' }}>
-              {esAfiliada ? 'Acceso afiliadas 🚀' : 'Crear cuenta'}
-            </h1>
-            <p className="text-sm mt-1" style={{ color: '#6D9F71' }}>
-              Completá tus datos para continuar
-            </p>
+            <p className="mb-3 font-impact text-xs font-semibold uppercase tracking-[0.16em] text-[#294A38]">{esReto ? 'Desafío Socias: Reto Diciembre' : esDesafio ? 'Desafío Socias' : esSocias ? 'Plan Socias' : esFarmasi ? 'Socias Farmasi' : 'Acceso gratuito'}</p>
+            <h2 className="font-serif text-4xl leading-tight tracking-[-0.035em] text-[#171413]">Crear <span className="italic text-[#294A38]">cuenta.</span></h2>
+            <p className="mt-3 text-sm leading-6 text-[#655B56]">{esReto ? 'Reto gratuito. Confirmá tu correo y completá la encuesta para entrar directamente a la bienvenida de Flor.' : esSocias ? 'Completá tus datos. El plan Socias se activa cuando Flor lo habilita; registrarte no realiza una compra.' : esFarmasi ? 'Creá tu cuenta de Socias Farmasi. Confirmá tu email y Flor podrá aceptar tu solicitud.' : 'Completá tus datos para registrarte.'}</p>
           </div>
 
           <form onSubmit={handleRegistro} className="space-y-4">
-
             <div>
-              <label className="block text-sm font-semibold mb-1.5" style={{ color: '#337357' }}>Nombre completo</label>
-              <input type="text" required value={nombre} onChange={e => setNombre(e.target.value)}
-                placeholder="Tu nombre"
-                className="w-full border-2 rounded-xl px-4 py-3 text-gray-900 focus:outline-none bg-white"
-                style={{ borderColor: '#EA9AB2' }} />
+              <label htmlFor="signup-name" className="mb-2 block text-sm font-medium text-[#3C332F]">Nombre completo</label>
+              <input id="signup-name" type="text" required autoComplete="name" value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Tu nombre" className="w-full rounded-xl border border-[#D8CFC8] bg-white px-4 py-3.5 text-[#171413] outline-none transition focus:border-[#294A38] focus:ring-2 focus:ring-[#294A38]/10" />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-1.5" style={{ color: '#337357' }}>Email</label>
-              <input type="email" required value={email} onChange={e => setEmail(e.target.value)}
-                placeholder="tu@email.com"
-                className="w-full border-2 rounded-xl px-4 py-3 text-gray-900 focus:outline-none bg-white"
-                style={{ borderColor: '#EA9AB2' }} />
+              <label htmlFor="signup-email" className="mb-2 block text-sm font-medium text-[#3C332F]">Email</label>
+              <input id="signup-email" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="tu@email.com" className="w-full rounded-xl border border-[#D8CFC8] bg-white px-4 py-3.5 text-[#171413] outline-none transition focus:border-[#294A38] focus:ring-2 focus:ring-[#294A38]/10" />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold mb-1.5" style={{ color: '#337357' }}>Contraseña</label>
-              <input type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                className="w-full border-2 rounded-xl px-4 py-3 text-gray-900 focus:outline-none bg-white"
-                style={{ borderColor: '#EA9AB2' }} />
+              <label htmlFor="signup-password" className="mb-2 block text-sm font-medium text-[#3C332F]">Contraseña</label>
+              <input id="signup-password" type="password" required minLength={6} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Mínimo 6 caracteres" className="w-full rounded-xl border border-[#D8CFC8] bg-white px-4 py-3.5 text-[#171413] outline-none transition focus:border-[#294A38] focus:ring-2 focus:ring-[#294A38]/10" />
             </div>
 
-            {esAfiliada && (
-              <>
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5" style={{ color: '#337357' }}>Instagram</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-semibold">@</span>
-                    <input type="text" value={instagram} onChange={e => setInstagram(e.target.value)}
-                      placeholder="tuusuario"
-                      className="w-full border-2 rounded-xl pl-9 pr-4 py-3 text-gray-900 focus:outline-none bg-white"
-                      style={{ borderColor: '#EA9AB2' }} />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1.5" style={{ color: '#337357' }}>País</label>
-                  <input type="text" value={pais} onChange={e => setPais(e.target.value)}
-                    placeholder="Argentina, México, España..."
-                    className="w-full border-2 rounded-xl px-4 py-3 text-gray-900 focus:outline-none bg-white"
-                    style={{ borderColor: '#EA9AB2' }} />
-                </div>
-              </>
-            )}
+            {error && <p role="alert" className="rounded-xl border border-[#B01B30]/20 bg-[#F4CAD8]/35 px-4 py-3 text-sm text-[#7C1D2A]">{error}</p>}
+            {(mensaje || requiereConfirmacion) && <div role="status" className="rounded-xl border border-[#294A38]/15 bg-[#F4EFEA] px-4 py-3 text-sm leading-6 text-[#294A38]">
+              <p>{mensaje}</p>
+              {requiereConfirmacion && <button type="button" onClick={reenviarConfirmacion} disabled={reenviando} className="mt-2 font-semibold underline underline-offset-4 disabled:opacity-60">
+                {reenviando ? 'Reenviando…' : 'No me llegó: reenviar correo'}
+              </button>}
+            </div>}
 
-            {error && (
-              <p className="text-sm rounded-xl px-4 py-3" style={{ background: '#fff0f3', color: '#E27396', border: '1px solid #EA9AB2' }}>
-                {error}
-              </p>
-            )}
-
-            <button type="submit" disabled={loading}
-              className="w-full text-white font-bold py-3.5 rounded-xl disabled:opacity-60 text-sm tracking-wide mt-2"
-              style={{ background: 'linear-gradient(135deg, #E27396, #337357)' }}>
-              {loading ? 'Creando cuenta...' : 'Crear mi cuenta'}
-            </button>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#EC9BB6]/50 p-4 text-sm leading-6 text-[#51443F]">
+              <input type="checkbox" checked={aceptaEmail} disabled={loading || registroEnviado} onChange={e => setAceptaEmail(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#294A38]" />
+              <span>Acepto recibir por email avisos de clases, recordatorios y novedades de Socias Digitales.<span className="mt-1 block text-xs leading-5 text-[#655B56]">Es opcional. Podés cambiarlo desde tu perfil o darte de baja en cada correo.</span></span>
+            </label>
+            <p className="text-xs leading-5 text-[#655B56]">Los avisos también aparecen dentro de la plataforma. Los correos para confirmar o recuperar tu cuenta se envían aunque no marques esta casilla.</p>
+            <div className={`sd-registration-submit ${registroEnviado ? 'sd-registration-success' : ''}`}>
+              <button type="submit" disabled={loading || registroEnviado} className="mt-2 w-full rounded-xl bg-[#294A38] px-5 py-3.5 font-impact text-sm font-semibold text-white transition-colors hover:bg-[#203B2D] disabled:opacity-80">
+                {loading ? 'Creando cuenta…' : registroEnviado ? 'Registro enviado ✓' : esReto ? 'Inscribirme al Reto Diciembre' : 'Crear mi cuenta'}
+              </button>
+              {registroEnviado && <RegistrationPlane />}
+            </div>
           </form>
 
-          <p className="text-center text-xs mt-6" style={{ color: '#6D9F71' }}>
-            ¿Ya tenés cuenta?{' '}
-            <a href="/login" className="font-bold underline">Ingresá acá</a>
+          <p className="mt-8 text-center text-sm text-[#655B56]">
+            ¿Ya tenés cuenta? <a href={esReto ? DESTINO_INGRESO_RETO_DICIEMBRE : esFarmasi ? DESTINO_INGRESO_FARMASI : '/login'} className="font-medium text-[#294A38] underline decoration-[#EC9BB6] underline-offset-4">Ingresá acá</a>
           </p>
+          {!esDesafio && !esSocias && !esFarmasi && !esReto && <p className="mt-3 text-center text-sm text-[#655B56]">¿Te inscribís al Desafío Socias? <a href="/registro/desafio" className="font-medium text-[#294A38] underline decoration-[#EC9BB6] underline-offset-4">Registrate por acá</a></p>}
         </div>
-      </div>
-    </div>
-  )
-}
-
-export default function RegistroPage() {
-  return (
-    <Suspense>
-      <RegistroForm />
-    </Suspense>
+      </section>
+    </main>
   )
 }

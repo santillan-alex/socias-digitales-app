@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="650" viewBox="0 0 220 650" role="presentation" fill="none">
+  <defs>
+    <linearGradient id="wineRibbon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A65B6B" stop-opacity=".09"/>
+      <stop offset=".53" stop-color="#B57A87" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#731E31" stop-opacity=".06"/>
+    </linearGradient>
+    <g id="spark" stroke="#B4945E" stroke-width="1.35" stroke-linecap="round">
+      <path d="M0-9 Q1-1 9 0 Q1 1 0 9 Q-1 1-9 0 Q-1-1 0-9Z"/>
+      <path d="m-4.5-4.5 9 9m0-9-9 9" stroke="#9C5064" stroke-width=".75" opacity=".65"/>
+    </g>
+    <g id="glint" stroke="#B4945E" stroke-width="1.15" stroke-linecap="round">
+      <path d="M-5 0H5M0-5V5"/>
+    </g>
+  </defs>
+  <!-- A finely inked drape and ornament trio, arranged as a bookplate along the outside edge. -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-13 5C28 37 60 59 103 57C139 56 174 39 202 15" stroke="#B4945E" stroke-width="1.4"/>
+    <path d="M-9 24C38 75 94 89 149 65C169 56 188 43 211 22" stroke="#A65B6B" stroke-width="1.2" stroke-dasharray="2.3 4.9"/>
+    <path d="M19 36C31 41 34 49 27 54C25 43 21 40 19 36ZM41 56C54 50 63 51 66 56C55 62 47 60 41 56ZM60 64C67 73 65 81 60 85C58 73 58 67 60 64ZM140 66C151 59 159 62 161 67C151 73 145 70 140 66ZM176 47C183 36 191 34 198 37C192 44 184 47 176 47Z" stroke="#B4945E" stroke-width="1.1" fill="#B4945E" fill-opacity=".05"/>
+    <circle cx="32" cy="49" r="2.3" fill="#9C5064" fill-opacity=".65" stroke="none"/>
+    <circle cx="96" cy="58" r="1.8" fill="#B4945E" stroke="none"/>
+    <circle cx="169" cy="46" r="2" fill="#9C5064" fill-opacity=".58" stroke="none"/>
+
+    <!-- Low-contrast champagne thread; the trailing ribbon bows are hand drawn, not icons. -->
+    <path d="M47 58C47 89 60 110 52 133M147 67C148 102 152 113 149 148" stroke="#B4945E" stroke-width="1.1"/>
+    <path d="M52 130c-7 0-11 4-9 10 2 5 9 6 15 1" stroke="#B4945E" stroke-width="1.3"/>
+    <g transform="translate(52 138) rotate(-13)" stroke="#731E31">
+      <path d="M-5 0C-16-15-43-27-49-12C-53 0-26 9-5 3M5 0C19-18 46-25 48-10C49 3 29 7 5 4" fill="url(#wineRibbon)" stroke-width="1.85"/>
+      <path d="M-3-3C-17-7-30-9-41-13M4-1C15-7 30-11 39-12" stroke="#9C5064" stroke-width=".95"/>
+      <path d="M-7 2C-11 13-21 37-30 44C-13 37-2 20 1 8M7 2C11 17 24 35 27 49L31 35C21 29 13 13 8 5" fill="url(#wineRibbon)" stroke-width="1.65"/>
+      <path d="M-5-4Q0-7 6-3L7 4Q0 9-6 5Z" fill="#A65B6B" fill-opacity=".16" stroke-width="1.6"/>
+    </g>
+    <path d="M51 148C32 176 40 217 64 230C87 241 103 225 98 208C94 195 77 195 69 205C56 222 65 251 89 267C109 280 143 280 148 258C152 244 139 236 126 241" stroke="#9C5064" stroke-width="1.1" opacity=".76"/>
+    <path d="M43 154C25 184 37 224 58 233" stroke="#9C5064" stroke-width=".7" opacity=".56"/>
+
+    <!-- Fine oval bauble with engraving and a small ribbon at its neck. -->
+    <g transform="translate(149 161) rotate(7)">
+      <path d="M-6-2h12v7H-6zM-3-4V-7q3-5 6 0v3" stroke="#B4945E" stroke-width="1.35"/>
+      <path d="M-11 6C-28 16-35 43-28 64C-22 79-9 88 0 90C9 88 23 78 28 64C35 43 28 16 11 6Z" stroke="#731E31" stroke-width="1.6" fill="#A65B6B" fill-opacity=".045"/>
+      <path d="M-10 8C-18 25-18 65 0 87M10 8C18 25 18 65 0 87M-25 27C-11 34 13 34 26 27M-29 49C-13 56 13 56 29 49M-24 70C-11 75 12 75 23 70" stroke="#9C5064" stroke-width=".95"/>
+      <path d="M-24 34q7-6 14 0t14 0t14 0l6-1M-25 43q9-6 18 0t18 0q7-5 16 0" stroke="#B4945E" stroke-width=".95"/>
+      <circle cx="0" cy="41" r="11" stroke="#B4945E" stroke-width=".8"/>
+      <path d="M0 34C1 38 3 40 7 41C3 42 1 44 0 48C-1 44-3 42-7 41C-3 40-1 38 0 34Z" stroke="#731E31" stroke-width="1.1"/>
+      <path d="M-2 2C-11-10-24-12-23-4C-21 3-12 4-2 2M2 2C8-7 24-12 23-4C22 2 12 5 2 2M-1 4c-2 7-7 10-12 16m15-16c2 4 8 10 11 15" stroke="#9C5064" stroke-width="1.1"/>
+    </g>
+
+    <!-- A garland of winter stars descends into a long airy flourish. -->
+    <path d="M18 264C20 305 56 344 104 350C145 356 193 330 210 300M4 289C39 343 85 363 139 354C172 349 199 330 219 307" stroke="#B4945E" stroke-width="1.2" opacity=".8"/>
+    <path d="M42 318v28M112 351v43M186 330v23" stroke="#B4945E" stroke-width="1.15"/>
+    <g transform="translate(42 355)"><use href="#spark"/></g>
+    <g transform="translate(112 410) scale(1.8)"><use href="#spark"/></g>
+    <g transform="translate(186 363) scale(.8)"><use href="#spark"/></g>
+    <circle cx="70" cy="342" r="2.4" fill="#A65B6B" stroke="none"/>
+    <circle cx="146" cy="349" r="2.4" fill="#A65B6B" stroke="none"/>
+
+    <!-- Overturned couture-style velvet cap: curved seam, cuff and soft pompom. -->
+    <g transform="translate(49 456) rotate(-17)" stroke="#731E31">
+      <path d="M-29 4C-23-35-2-53 21-41C32-35 43-21 53-8C39-10 34-17 26-23C21-7 20 1 20 11" fill="url(#wineRibbon)" stroke-width="1.55"/>
+      <path d="M19-41C22-32 27-29 26-23" stroke="#9C5064" stroke-width="1.05"/>
+      <path d="M-33 2Q-5-5 25 7Q31 9 26 19Q-2 13-33 15Q-38 12-33 2Z" stroke="#B4945E" stroke-width="1.6"/>
+      <path d="M-28 7q25-5 50 5" stroke="#9C5064" stroke-width=".85" stroke-dasharray="1.1 3.2"/>
+      <path d="M51-11c6-6 15-2 15 5 0 6-4 10-11 10-6-1-9-8-4-15Z" stroke="#B4945E" stroke-width="1.4"/>
+    </g>
+    <path d="M12 494C52 512 87 501 105 516C124 532 109 554 93 550C75 546 84 523 102 526C130 532 147 572 145 628" stroke="#9C5064" stroke-width="1.15" opacity=".76"/>
+    <g transform="translate(158 481) scale(.7)"><use href="#spark"/></g>
+    <g transform="translate(26 560) scale(1.1)"><use href="#spark"/></g>
+    <g transform="translate(192 585)"><use href="#glint"/></g>
+    <g transform="translate(86 612)"><use href="#glint"/></g>
+    <circle cx="170" cy="534" r="1.8" fill="#B4945E" stroke="none"/>
+    <circle cx="51" cy="606" r="1.9" fill="#9C5064" fill-opacity=".56" stroke="none"/>
+  </g>
+</svg>

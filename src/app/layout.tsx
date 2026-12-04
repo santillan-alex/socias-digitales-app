@@ -1,22 +1,76 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { DM_Sans, Playfair_Display, Poppins } from "next/font/google";
 import "./globals.css";
-import PushNotifications from "@/components/PushNotifications";
+import DeferredPushNotifications from "@/components/DeferredPushNotifications";
+import PlatformAppearance from "@/components/PlatformAppearance";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const poppins = Poppins({
+  variable: "--font-poppins",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  preload: false, // Only fetch weights when the current screen uses them.
+});
+
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const playfair = Playfair_Display({
+  variable: "--font-playfair",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Socias Digitales",
-  description: "Plataforma de cursos de marketing de afiliados",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://app.sociasdigitales.com",
+  ),
+  title: {
+    default: "Socias Digitales",
+    template: "%s | Socias Digitales",
+  },
+  description: "Tu espacio de aprendizaje, comunidad y negocio digital.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [{ url: "/logo.png?v=sd-20261008", type: "image/png" }],
+    shortcut: "/logo.png?v=sd-20261008",
+    apple: "/logo.png?v=sd-20261008",
+  },
+  robots: {
+    index: false,
+    follow: false,
+  },
+  openGraph: {
+    title: "Socias Digitales",
+    description: "Tu espacio de aprendizaje, comunidad y negocio digital.",
+    siteName: "Socias Digitales",
+    url: "/",
+    type: "website",
+    images: [{
+      url: "/share/socias-academy-social-20261203.jpg",
+      width: 1200,
+      height: 630,
+      alt: "Socias Digitales Academy",
+    }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Socias Digitales",
+    description: "Tu espacio de aprendizaje, comunidad y negocio digital.",
+    images: [{
+      url: "/share/socias-academy-social-20261203.jpg",
+      alt: "Socias Digitales Academy",
+    }],
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
+  themeColor: '#F4CAD8',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({
@@ -27,19 +81,16 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${dmSans.variable} ${poppins.variable} ${playfair.variable} h-full antialiased`}
     >
       <head>
-        <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#E27396" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Socias Digitales" />
-        <link rel="apple-touch-icon" href="/logo.png" />
       </head>
       <body className="min-h-full flex flex-col">
-        {children}
-        <PushNotifications />
+        <PlatformAppearance>{children}</PlatformAppearance>
+        <DeferredPushNotifications />
       </body>
     </html>
   );

@@ -1,0 +1,21 @@
+.cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1920 / 900;
+  overflow: hidden;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1920 / 900;
+  object-fit: contain;
+}
+
+@media (max-width: 639px) {
+  .cover,
+  .image {
+    aspect-ratio: 1;
+  }
+}
