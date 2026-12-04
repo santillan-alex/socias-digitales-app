@@ -4,6 +4,10 @@
     {
       "path": "/api/internal/reto-whop-inbox",
       "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/internal/reto-envio-cliente-retention",
+      "schedule": "0 6 * * *"
     }
   ]
 }

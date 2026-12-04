@@ -8,6 +8,11 @@ import { esPerfilBaseReto, esMembresiaReto } from '@/lib/reto-diciembre-segment'
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+  // The exact anonymous delivery form never reads member auth, cookies, or PII.
+  if(pathname==='/envio/confirmar'||pathname==='/api/envio/confirmar'){
+    const publicResponse=NextResponse.next({request})
+    publicResponse.headers.set('Cache-Control','private, no-store');publicResponse.headers.set('Referrer-Policy','no-referrer');publicResponse.headers.set('X-Robots-Tag','noindex, nofollow');publicResponse.headers.set('Content-Security-Policy',"frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'");return publicResponse
+  }
 
   // Legacy preview URLs are redirects only. Never publish QA fixtures or
   // skip the real destination's authentication. Reject all other preview paths.
