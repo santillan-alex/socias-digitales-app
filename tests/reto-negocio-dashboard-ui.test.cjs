@@ -81,13 +81,13 @@ test('timeout exits loading with explicit retry error; filter cleanup abort does
  cleanup()
  app.chart(t).props.alPeriodo('10d');t=app.render();const clean=app.effects[app.effects.length-2]();clean();timers[1]();t=app.render();assert.equal(app.chart(t).props.error,'')
 })
-test('layout retains Poppins semibold numbers, bento stack at phone widths, no horizontal masking and original module entrypoints',()=>{
+test('layout retains Poppins bold numbers, asymmetric ledger stack at phone widths, no horizontal masking and original module entrypoints',()=>{
  const css=read('src/components/reto/RetoNegocioDashboard.module.css'),classroom=read('src/app/reto-diciembre/RetoClassroom.tsx')
- assert.match(css,/\.analyticsGrid\{grid-template-columns:minmax\(0,1\.55fr\) minmax\(260px,\.85fr\)/)
+ assert.match(css,/\.analyticsGrid\{display:grid;grid-template-columns:minmax\(0,1\.4fr\) minmax\(260px,1fr\)/)
  assert.match(css,/\.metricGrid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
- assert.match(css,/font-family:var\(--font-poppins\),Arial,sans-serif;font-weight:600/)
+ assert.match(css,/\.metricTile \.metricValue\{font-family:var\(--font-poppins\),Arial,sans-serif;font-weight:700/)
  assert.doesNotMatch(css,/overflow-x\s*:\s*hidden/)
- assert.match(classroom,/<RetoNegocioDashboard agenda=\{agendaNegocio\} calendario=\{calendario\} negocio=\{negocio\}\/>/)
+ assert.match(classroom,/<RetoNegocioDashboard agenda=\{agendaNegocio\} calendario=\{calendario\} negocio=\{negocio\} herramientas=\{<div className=\{styles.businessTools\}/)
  assert.equal((classroom.match(/<RetoRedes\/>/g)||[]).length,1)
  assert.match(classroom,/href="https:\/\/www.andreani.com\/\?tab=cotizar-envio"/)
 })
@@ -105,4 +105,15 @@ test('bento uses one real metric set; loading/error do not turn unknown commissi
  const done=html(dashboard.ObjetivoNegocioReto,{meta:{...meta,facturacionUSD:300},loading:false,error:'',ocupado:false,alGuardar:async()=>true})
  assert.match(done,/goalComplete/);assert.match(done,/¡Objetivo cumplido!/)
  assert.match(read('src/components/reto/RetoNegocioDashboard.module.css'),/@media\(prefers-reduced-motion:no-preference\)/)
+})
+
+test('editorial chart insights use only verified active days and actual peak; zero/unknown never invent a highlight',()=>{
+ const chart=html(dashboard.GraficoVentasReto,{dias});assert.match(chart,/Días con ventas<\/span><strong>2<\/strong>/);assert.match(chart,/Mejor día · 3 dic/);assert.match(chart,/200[\s\S]*USD/);assert.match(chart,/Comisiones pendientes: sin traza/);
+ const zero=html(dashboard.GraficoVentasReto,{dias:dias.map(d=>({...d,facturacionUSD:0,comisionUSD:0,ventas:0,comisionesSinVerificar:0}))});assert.match(zero,/Sin ventas verificadas en este período/);assert.doesNotMatch(zero,/Mejor día|Días con ventas/);
+ const blank=html(dashboard.ObjetivoNegocioReto,{meta:{...meta,objetivoUSD:null,objetivoARS:null,revision:0},loading:false,error:'',ocupado:false,alGuardar:async()=>false});assert.match(blank,/Sin objetivo definido/);assert.match(blank,/Sin definir/);
+})
+
+test('financial figures precede the exact practical tools; charts follow them without duplicate links',()=>{
+ const source=read('src/components/reto/RetoNegocioDashboard.tsx'),pos=source.lastIndexOf('<MetricasNegocioReto');assert.ok(pos>0&&source.indexOf('{herramientas}',pos)>pos&&source.indexOf('<VentasNegocioReto',pos)>source.indexOf('{herramientas}',pos));
+ const classroom=read('src/app/reto-diciembre/RetoClassroom.tsx');assert.equal((classroom.match(/className=\{styles.businessTools\}/g)||[]).length,1);assert.equal((classroom.match(/https:\/\/www.andreani.com\/\?tab=cotizar-envio/g)||[]).length,1);
 })

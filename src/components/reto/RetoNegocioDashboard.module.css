@@ -1,4 +1,4 @@
-.analyticsGrid{display:grid;grid-template-columns:minmax(220px,.89fr) minmax(0,1.45fr) minmax(236px,.95fr);align-items:stretch;gap:14px;margin-top:18px;min-width:0}
+.analyticsGrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);align-items:stretch;gap:15px;margin-top:15px;min-width:0}
 .goalCard,.chartCard,.agendaCard{min-width:0;display:flex;flex-direction:column;align-items:stretch;border:1px solid #e6dcd3;border-radius:23px;padding:19px;background:#fffdfa;box-shadow:none}
 .goalCard{background:#fffdfa;border-color:#e7ddd5}
 .chartCard{background:#fffdfa}
@@ -99,78 +99,88 @@
 
 .goalEquivalent{margin-bottom:8px!important;font-size:10px;color:#746a64;overflow-wrap:anywhere}
 
-/* Editorial bento: one set of metrics across all date filters. */
-.analyticsHeading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:28px 0 13px;min-width:0}
-.analyticsHeading h3{font-family:var(--font-playfair),Georgia,serif;font-weight:500;font-size:clamp(24px,3vw,31px);line-height:1.15;letter-spacing:-.045em;color:#294a38;margin-top:5px!important}
-.analyticsHeading .overline{color:#527461;font-size:10px;letter-spacing:.20em}
-.analyticsHeading .periodos{flex:0 0 auto;min-width:245px;margin-top:0;background:#f5eeee;padding:4px;border-radius:99px;border:1px solid #e7ddd5}
-.analyticsHeading .periodos button{border-radius:99px;font-size:12px;min-height:44px;padding-inline:10px;color:#746a64;font-weight:500}
-.analyticsHeading .periodos button[aria-pressed=true]{background:#f4cad8;color:#294a38;box-shadow:none}
-.metricGrid{display:grid;grid-template-columns:1.1fr 1.1fr .85fr;gap:13px;min-width:0}
-.metricTile{position:relative;isolation:isolate;display:flex;flex-direction:column;min-width:0;min-height:174px;padding:19px 18px 16px;border-radius:22px;overflow:hidden;overflow-wrap:anywhere;border:1px solid transparent;box-shadow:none}
-.grossTile{background:#fbf0f3;border-color:#ead7df;color:#294a38}
-.commissionTile{background:#f1f5ef;border-color:#dce7da;color:#294a38}
+/* The business ledger, composed like an editorial spread: one large number, two
+   supporting metrics and an honest chart. Every figure is a confirmed value. */
+.analyticsHeading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:19px 0 12px;min-width:0}
+.analyticsKicker{color:#655b56;font-size:10px;font-weight:500;line-height:1.4;letter-spacing:.13em;text-transform:uppercase}
+.analyticsHeading h3{font-family:var(--font-playfair),Georgia,serif;font-weight:500;font-size:clamp(27px,3vw,37px);line-height:1.1;letter-spacing:-.045em;color:#294a38;margin-top:3px!important}
+.analyticsHeading .periodos{flex:0 0 auto;min-width:245px;margin-top:0;background:#f4efea;padding:4px;border-radius:99px;border:1px solid #e7ddd5}
+.analyticsHeading .periodos button{border-radius:99px;font-size:12px;min-height:44px;padding-inline:13px;color:#655b56;font-weight:500}
+.analyticsHeading .periodos button[aria-pressed=true]{background:#294a38;color:#fffdfa;box-shadow:none}
+.metricGrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.metricTile{position:relative;display:flex;flex-direction:column;min-width:0;min-height:132px;padding:17px 20px;border-radius:22px;overflow-wrap:anywhere;border:1px solid transparent;box-shadow:none}
+.grossTile{grid-row:1/3;background:#f4cad8;border-color:#e8b9cc;color:#294a38;min-height:282px;padding:26px 27px;justify-content:flex-start}
+.commissionTile{background:#eaf1e8;border-color:#d4e2d3;color:#294a38}
 .pointsTile{background:#fffdfa;border-color:#e7ddd5;color:#294a38}
-.metricTop{display:flex;justify-content:space-between;align-items:center;gap:7px;min-width:0;font-size:12px;color:#655b56;font-weight:500;line-height:1.4}
-.metricIcon{display:grid;place-items:center;width:32px;height:32px;flex-shrink:0;border-radius:12px;background:#f4cad8;color:#527461}
-.commissionTile .metricIcon{background:#e0eae0;color:#527461}.pointsTile .metricIcon{background:#f5ecef;color:#527461}
+.metricTop{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;font-size:13px;color:#294a38;font-weight:500;line-height:1.4}
+.grossTile .metricTop{font-size:14px}
+.metricIcon{display:grid;place-items:center;width:35px;height:35px;flex-shrink:0;border:1px solid currentColor;border-radius:50%;color:#294a38}
 .metricIcon svg{width:18px!important;height:18px!important}
-.metricTile .metricValue{font-family:var(--font-poppins),Arial,sans-serif;font-weight:600;font-variant-numeric:tabular-nums;font-size:clamp(27px,3.2vw,37px);line-height:1.14;letter-spacing:-.055em;margin:12px 0 0!important;color:inherit;overflow-wrap:anywhere}
+.metricTile .metricValue{font-family:var(--font-poppins),Arial,sans-serif;font-weight:700;font-variant-numeric:tabular-nums;font-size:clamp(27px,3.3vw,40px);line-height:1.12;letter-spacing:-.05em;margin:8px 0 0!important;color:inherit;overflow-wrap:anywhere}
+.grossTile .metricValue{font-size:clamp(42px,5.8vw,68px);margin-top:19px!important;letter-spacing:-.065em}
 .metricValue small{font:500 10px var(--font-dm-sans),Arial,sans-serif;letter-spacing:0;color:currentColor;white-space:nowrap}
-.metricCaption{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px!important;font-size:11px;font-weight:500;line-height:1.5;flex-wrap:wrap;color:inherit}
-.metricCaption span{font-weight:500;font-size:10px;padding:3px 7px;border-radius:99px;background:#fffdfa;color:#655b56}
-.miniChart{width:100%!important;height:46px!important;display:block;margin-top:auto;padding-top:6px;overflow:visible}
-.roseTrace{stroke:#C1849D}.greenTrace{stroke:#294a38}
-.miniEmpty{margin-top:auto;font-size:11px;color:inherit;padding-top:7px}
-.pointsRule{font-size:11px;line-height:1.5;margin-top:auto!important;padding-top:12px;color:#746a64}
-.analyticsGrid{grid-template-columns:minmax(0,1.55fr) minmax(260px,.85fr);gap:14px;margin-top:14px}
-.chartCard,.goalCard{padding:21px;border-radius:22px;border-color:#e7dad3;box-shadow:none}
+.grossTile .metricValue small{font-size:12px}
+.metricCaption{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:7px!important;font-size:12px;font-weight:500;line-height:1.5;flex-wrap:wrap;color:#3f5143}
+.metricCaption span{font-weight:500;font-size:11px;padding:3px 8px;border-radius:99px;background:#fffdfa;color:#294a38;white-space:normal}
+.grossTile .metricCaption{margin-top:12px!important;padding-bottom:12px;border-bottom:1px solid #dca7bc}
+.miniChart{width:100%!important;height:37px!important;display:block;margin-top:auto;padding-top:7px;overflow:visible;color:#527461}
+.grossTile .miniChart{height:72px!important;padding-top:13px;color:#294a38}
+.miniBar{fill:#294a38;opacity:.72}.greenTrace{stroke:#294a38}
+.miniEmpty{margin-top:auto;font-size:12px;color:#655b56;padding-top:7px}
+.pointsRule{font-size:12px;line-height:1.5;margin-top:auto!important;padding-top:8px;color:#655b56;border-top:1px solid #e7ddd5}
+.analyticsGrid{gap:15px;margin-top:15px}
+.chartCard,.goalCard{padding:24px;border-radius:24px;border-color:#e7dad3;box-shadow:none}
 .chartCard{background:#fffdfa}
-.goalCard{background:#fffdfa;border-color:#e7ddd5}
-.goalCard .overline{color:#655b56}
-.cardHeading h3{font-family:var(--font-dm-sans),Arial,sans-serif;font-size:20px;letter-spacing:-.015em;font-weight:550}
-.goalCard .roundIcon{width:35px;height:35px;background:#fbf0f3;color:#527461;border-radius:12px}
-.ringFrame{width:clamp(145px,16vw,177px);margin:16px auto}
-.ringCenter strong{font-size:clamp(32px,3.6vw,40px);letter-spacing:-.06em}
-.ringCenter span{font-size:11px;font-weight:400}
-.goalNumbers strong{font-size:17px}
+.goalCard{background:#fbf0f3;border-color:#ead6df}
+.cardHeading h3{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(22px,2.6vw,28px);letter-spacing:-.035em;font-weight:500;color:#294a38;line-height:1.15;margin-top:0!important}
+.goalCard .roundIcon{width:39px;height:39px;border:1px solid #d6a6b7;background:#f4cad8;color:#294a38;border-radius:50%}
+.ringFrame{width:clamp(162px,19vw,205px);margin:18px auto 19px}
+.ringCenter strong{font-size:clamp(36px,4vw,46px);letter-spacing:-.06em;font-weight:700}
+.ringCenter span{font-size:11px;font-weight:400;color:#655b56}
+.goalNumbers{padding:12px 0;border-top:1px solid #e5ced6;border-bottom:1px solid #e5ced6}
+.goalNumbers strong{font-size:18px;font-weight:700}
 .goalNumbers p>span,.goalPrompt,.goalEquivalent{font-size:12px}
-.goalCard .goalEdit{border-radius:99px;min-height:46px;background:#fffdfa;border-color:#d7e2d5;font-size:12px;font-weight:500}
+.goalCard .goalEdit{border-radius:99px;min-height:46px;background:#294a38;color:#fffdfa;border-color:#294a38;font-size:12px;font-weight:500}
 .goalComplete{border-color:#b6ccba;background:#edf4ed}
 .goalComplete .goalRing circle:last-child{stroke:#294a38}
 .goalComplete .ringCenter strong{color:#294a38}
+.missingMeta{background:#fffdfa;border:1px solid #e4ced6}
 .missingComplete{background:#e8f0e8;color:#294a38;border:1px solid #bfd1bf}
 .missingComplete>span{font-weight:500;color:#294a38;font-size:12px}
 .goalChips button,.cardHeading .smallButton{min-height:44px}
-.chartGraph{max-height:255px;margin-top:2px}
-.chartLegend{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#746a64;font-size:11px;font-weight:500;margin:13px 0 2px}
-.chartLegend span{display:flex;align-items:center;gap:5px}.chartLegend i{display:inline-block;flex:none;width:12px;height:8px;border-radius:3px}.grossLegend{background:#f4cad8}.commissionLegend{background:#789482}.unverifiedLegend{font-size:10px;font-weight:500;color:#746a64}
-.chartRange{font-size:12px;margin-top:13px!important;color:#655b56}
-.chartEmpty{margin-top:0!important;font-size:12px;color:#655b56}
-.chartDetails summary{font-size:12px;text-underline-offset:3px;color:#527461;font-weight:500}
+.chartGraph{max-height:286px;margin-top:3px}
+.chartLegend{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#655b56;font-size:12px;font-weight:500;margin:13px 0 2px}
+.chartLegend span{display:flex;align-items:center;gap:5px}.chartLegend i{display:inline-block;flex:none;width:12px;height:8px;border-radius:3px}.grossLegend{background:#e6a8bc}.commissionLegend{background:#294a38}.unverifiedLegend{font-size:11px;font-weight:500;color:#655b56}
+.chartRange{font-size:12px;margin-top:12px!important;color:#655b56}
+.chartEmpty{margin-top:0!important;font-size:13px;color:#655b56;text-align:center;padding:8px}
+.chartInsights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 2px;padding:13px 0;border-top:1px solid #e7ddd5;border-bottom:1px solid #e7ddd5;min-width:0}
+.chartInsights>div{min-width:0;display:flex;flex-direction:column;gap:4px}.chartInsights>div+div{border-left:1px solid #e7ddd5;padding-left:14px}
+.chartInsights span{color:#655b56;font-size:11px;line-height:1.4}.chartInsights strong{font-family:var(--font-poppins),Arial,sans-serif;font-size:clamp(16px,2vw,21px);font-weight:700;line-height:1.15;color:#294a38;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.chartInsights strong small{font:500 10px var(--font-dm-sans),Arial,sans-serif}
+.chartDetails summary{font-size:12px;text-underline-offset:3px;color:#294a38;font-weight:500}
 .dailyRow{grid-template-columns:minmax(48px,.7fr) minmax(70px,1fr) minmax(90px,1.15fr) minmax(42px,.5fr);font-size:11px}
 .dailyRow strong,.dailyRow small{font-size:11px}
-.dailyCommission{font-size:10px;line-height:1.3;color:#294a38}
+.dailyCommission{font-size:11px;line-height:1.3;color:#294a38}
 .agendaSlot{grid-column:1/-1;min-width:0}
-.copyWrap{padding:0 14px 12px}.copyButton{border-radius:999px;background:#f4cad8;color:#294a38;font-size:11px;font-weight:500;box-shadow:none}
-@media(max-width:900px){.metricGrid{gap:9px}.metricTile{padding:16px 13px}.metricTile .metricValue{font-size:clamp(26px,3.6vw,35px)}.analyticsGrid{grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr)}}
+.copyWrap{padding:0 14px 12px}.copyButton{border-radius:999px;background:#294a38;color:#fffdfa;font-size:12px;font-weight:500;box-shadow:none;min-height:44px}
+@media(max-width:900px){.metricGrid{gap:10px}.metricTile{padding:16px 14px}.grossTile{padding:23px 21px}.metricTile .metricValue{font-size:clamp(26px,3.6vw,35px)}.grossTile .metricValue{font-size:clamp(38px,6.1vw,58px)}.analyticsGrid{grid-template-columns:minmax(0,1.23fr) minmax(220px,1fr)}}
 @media(max-width:680px){
- .analyticsHeading{align-items:flex-start;flex-direction:column;gap:12px;margin-top:23px}
- .analyticsHeading .periodos{min-width:0;width:100%}
- .metricGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
- .metricTile{border-radius:20px;min-height:155px;padding:14px 12px}
- .metricTop{font-size:11px;letter-spacing:0}.metricIcon{width:29px;height:29px}.metricIcon svg{width:15px!important;height:15px!important}
- .metricTile .metricValue{font-size:clamp(21px,6.7vw,31px)}
- .metricCaption{font-size:10px}
- .pointsTile{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;min-height:108px;align-items:center}
- .pointsTile .metricTop{grid-column:1/-1}.pointsTile .metricValue{margin-top:2px!important}.pointsTile .metricCaption{grid-column:1/2;margin-top:5px!important}.pointsTile .pointsRule{grid-column:2/3;grid-row:2/4;max-width:134px;text-align:right;padding-top:0}
- .analyticsGrid{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}.agendaSlot{grid-column:auto}
- .chartCard,.goalCard{padding:18px 15px;border-radius:22px}
- .chartGraph{max-height:none}.chartLegend{gap:7px;font-size:11px}.dailyRow{grid-template-columns:minmax(40px,.6fr) minmax(65px,.9fr) minmax(76px,1fr) minmax(36px,.5fr)}
+ .analyticsHeading{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.28fr);align-items:end;gap:8px;margin:14px 0 10px}
+ .analyticsHeading h3{font-size:clamp(24px,7vw,29px)}.analyticsKicker{font-size:9px;letter-spacing:.11em}
+ .analyticsHeading .periodos{min-width:0;width:100%;padding:3px;gap:2px}
+ .analyticsHeading .periodos button{font-size:10px;padding-inline:3px;white-space:nowrap}
+ .metricGrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;gap:10px}
+ .metricTile{border-radius:20px;min-height:152px;padding:15px 12px}
+ .grossTile{grid-column:1/-1;grid-row:auto;min-height:225px;padding:21px 20px}
+ .metricTop{font-size:12px;letter-spacing:0}.metricIcon{width:29px;height:29px}.metricIcon svg{width:15px!important;height:15px!important}
+ .metricTile .metricValue{font-size:clamp(23px,6.1vw,30px)}.grossTile .metricValue{font-size:clamp(39px,10.9vw,54px);margin-top:17px!important}
+ .metricCaption{font-size:11px}.metricCaption span{font-size:10px}.pointsRule{font-size:10px}
+ .grossTile .miniChart{height:55px!important}
+ .analyticsGrid{grid-template-columns:minmax(0,1fr);gap:13px;margin-top:14px}.agendaSlot{grid-column:auto}
+ .chartCard,.goalCard{padding:19px 16px;border-radius:22px}
+ .chartGraph{max-height:none}.chartGraph text{font-size:18px}.chartLegend{gap:8px;font-size:11px}.dailyRow{grid-template-columns:minmax(40px,.6fr) minmax(65px,.9fr) minmax(76px,1fr) minmax(36px,.5fr)}
+ .ringFrame{width:178px}
 }
-@media(max-width:360px){.metricTile{padding:12px 10px}.metricTop{font-size:10px}.metricIcon{width:25px;height:25px}.metricTile .metricValue{font-size:22px}.metricValue small{font-size:9px}.metricCaption{font-size:9px}.dailyRow{grid-template-columns:1fr 1fr}.dailyRow small{text-align:left}}
-@media(prefers-reduced-motion:no-preference){.miniChart path{transition:opacity .16s ease}}
-@media(max-width:680px){.chartGraph text{font-size:15px}.chartLegend{font-size:11px}}
-@media(max-width:360px){.chartGraph text{font-size:17px}}
+@media(max-width:360px){.metricGrid{grid-template-columns:minmax(0,1fr)}.metricTile{padding:15px;min-height:126px}.grossTile{min-height:205px}.metricTop{font-size:12px}.metricTile .metricValue{font-size:27px}.grossTile .metricValue{font-size:40px}.metricValue small{font-size:10px}.metricCaption{font-size:11px}.metricIcon{width:28px;height:28px}.dailyRow{grid-template-columns:1fr 1fr}.dailyRow small{text-align:left}.chartGraph text{font-size:20px}.chartInsights{gap:8px}.chartInsights>div+div{padding-left:9px}}
+@media(prefers-reduced-motion:no-preference){.miniChart path{transition:opacity .16s ease}.metricTile,.goalCard,.chartCard{transition:border-color .16s ease}}
 .analyticsHeading button:focus-visible,.goalCard :is(button,input):focus-visible,.chartCard :is(button,summary):focus-visible,.copyWrap :is(button,input):focus-visible{outline:2px solid #527461;outline-offset:3px}
-.copyButton:focus-visible{outline-color:#fffdfa}
+.copyButton:focus-visible{outline-color:#294a38}

@@ -378,54 +378,62 @@
  .business .goal .goalNumber>span{display:inline;margin-left:5px;font-size:12px}
 }
 
-/* Mi negocio — the original layout, with a quieter Socias editorial treatment. */
+/* Mi negocio — editorial Academy masthead and practical tools. Other tabs keep
+   their independent Reto palette and cover. */
 .negocioPanel{--reto-wine:#294a38;--reto-green:#294a38;--reto-pink:#f4cad8;--reto-rose:#ec9bb6;min-width:0}
-.businessGreeting{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;min-height:160px;padding:27px 30px;border-radius:24px;border:1px solid #ead7df;background:#fbf0f3;color:#211c19;box-shadow:none}
-.businessGreeting>div.businessWelcomeCopy{min-width:0;max-width:78%;flex:1;position:relative}
-.businessGreeting .eyebrow{font-size:12px;line-height:1.5;color:#786b70;text-transform:none;letter-spacing:0;font-weight:500}
-.dashboard .businessGreeting h2{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(35px,4.4vw,51px);line-height:1.16;letter-spacing:-.028em;font-weight:500;margin-top:8px;color:#294a38;overflow-wrap:anywhere}
-.businessGreeting>div.businessWelcomeCopy>p:not(.eyebrow){font-size:clamp(13px,1.6vw,15px);max-width:560px;line-height:1.65;color:#655b56;margin-top:8px;font-weight:400}
-.businessEdition{position:static;display:inline-flex;flex-shrink:0;align-items:center;min-height:31px;border:1px solid #e8d8df;border-radius:99px;background:#fffdfa;color:#746a64;padding:7px 12px;font-size:11px;font-weight:500;white-space:nowrap}
-.focusAction{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:99px;padding:9px 15px;background:#294a38;color:#fffdfa;font-size:12px;font-weight:550;text-decoration:none;margin-top:15px;border:1px solid #294a38}
+.businessGreeting{position:relative;display:grid;grid-template-columns:minmax(0,1fr) clamp(118px,15.5vw,174px);align-items:stretch;gap:20px;min-height:152px;padding:15px;border-radius:27px;border:1px solid #294a38;background:#294a38;color:#fffdfa;box-shadow:none}
+.businessGreeting>div.businessWelcomeCopy{min-width:0;max-width:none;position:relative;padding:2px 10px 2px;align-self:center}
+.businessGreeting .eyebrow{font-size:11px;line-height:1.5;color:#f4cad8;text-transform:uppercase;letter-spacing:.12em;font-weight:500}
+.dashboard .businessGreeting h2{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(34px,3.8vw,46px);line-height:1.1;letter-spacing:-.035em;font-weight:500;margin-top:4px;color:#fffdfa;overflow-wrap:anywhere}
+.businessGreeting>div.businessWelcomeCopy>p:not(.eyebrow){font-size:clamp(13px,1.6vw,15px);max-width:560px;line-height:1.4;color:#e8efe6;margin-top:5px;font-weight:400}
+.businessVisual{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;min-width:0;min-height:132px;border-radius:16px;overflow:hidden;background:#42624d}
+.businessPortraitImage{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 47%;display:block}
+.businessEdition{position:absolute;right:8px;bottom:8px;display:inline-flex;align-items:center;justify-content:center;min-height:25px;border:1px solid #fffdfa;border-radius:99px;background:#fffdfa;color:#294a38;padding:5px 8px;font-size:10px;font-weight:500;white-space:nowrap}
+.focusAction{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:99px;padding:9px 15px;background:#f4cad8;color:#294a38;font-size:12px;font-weight:500;text-decoration:none;margin-top:8px;border:1px solid #f4cad8}
 .dashboard .focusAction svg{width:18px;height:18px}
-.business .businessTools{gap:12px;margin-top:14px}
-.business .catalogTool{border-radius:20px;background:#294a38;border-color:#294a38;box-shadow:none}
-.business .catalogTool .toolCard,.business .catalogTool .toolCard strong,.business .catalogTool .toolCard small,.business .catalogTool .toolCard svg{color:#fffdfa}
-.business .catalogTool .toolCard small{color:#e5eee6}
-.business .catalogTool .toolCard>svg:first-child{color:#f4cad8}
+.business .businessTools{gap:11px;margin-top:13px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)}
+.business .catalogTool{border-radius:20px;background:#f4cad8;border-color:#e6b5c8;box-shadow:none}
+.business .catalogTool .toolCard,.business .catalogTool .toolCard strong,.business .catalogTool .toolCard svg{color:#294a38}
+.business .catalogTool .toolCard small{color:#4b554c}
+.business .catalogTool .toolCard>svg:first-child{color:#294a38}
 .business .catalogTool .toolCard{padding:16px 15px;min-height:0;background:transparent;border:0}
-.business .toolCard{min-height:90px;border-radius:20px;box-shadow:none;color:#294a38;text-decoration:none}
+.business .toolCard{min-height:88px;border-radius:20px;box-shadow:none;color:#294a38;text-decoration:none}
 .business .toolCard :is(strong,small,span){text-decoration:none}
 .business .toolCard:focus-visible{outline:2px solid #527461;outline-offset:3px}
 .business .toolCard:nth-child(2){background:#fffdfa;border-color:#e7ddd5}
-.business .toolCard:nth-child(3){background:#f3e4ea;border-color:#ead4df}
+.business .toolCard:nth-child(3){background:#eaf1e8;border-color:#d4e2d3}
 .business .toolCard strong{font-weight:550;color:#294a38}
 .business .toolCard small{font-weight:400;color:#655b56}
-.business .toolCard>svg:first-child{color:#527461;width:26px;height:26px}
-.business .goalsHeading{gap:10px;align-items:center;margin-top:30px}
+.business .toolCard>svg:first-child{color:#294a38;width:26px;height:26px}
+.business .goalsHeading{gap:10px;align-items:center;margin-top:32px}
 .business .goalsHeading>div{min-width:0;flex:1}
-.business .goalsHeading h3{font-family:var(--font-playfair),Georgia,serif;font-weight:500;font-size:clamp(24px,3vw,30px);line-height:1.2;color:#294a38;letter-spacing:-.025em}
+.business .goalsHeading h3{font-family:var(--font-playfair),Georgia,serif;font-weight:500;font-size:clamp(25px,3vw,34px);line-height:1.2;color:#294a38;letter-spacing:-.025em}
 .business .goalsHeading>span{font-size:11px;color:#655b56;white-space:normal;text-align:right;font-weight:400}
 .business .goals{gap:13px}
-.business .goal{min-width:0;border-radius:20px;padding:20px;background:#fffdfa;border-color:#e7ddd5;box-shadow:none}
+.business .goal{min-width:0;border-radius:20px;padding:22px;background:#fffdfa;border-color:#e7ddd5;box-shadow:none}
 .business .goal:nth-child(2){background:#fbf1f4;border-color:#ead9e1}
 .business .goal:nth-child(3){background:#f1f5ef;border-color:#dce6d9}
+.business .goalUpcoming{background:#f4cad8!important;border-color:#294a38!important}
+.business .goalUpcoming .rewardIcon{background:#294a38;color:#fffdfa}
+.business .goalUpcoming .goalTop>span:first-child{color:#294a38;font-weight:600}
 .business .goalReached{border-color:#b7cbbd!important;background:#e8f0e8!important}
-.business .rewardIcon{display:grid;place-items:center;width:37px;height:37px;border-radius:12px;background:#f4cad8;color:#527461}
+.business .rewardIcon{display:grid;place-items:center;width:37px;height:37px;border-radius:50%;background:#f4cad8;color:#294a38}
 .business .rewardIcon svg{width:20px;height:20px}
 .business .goalReached .rewardIcon{background:#294a38;color:#fffdfa}
-.business .goalTop{font-size:12px;color:#746a64;text-transform:none;letter-spacing:0;font-weight:500}
+.business .goalTop{font-size:12px;color:#655b56;text-transform:none;letter-spacing:0;font-weight:500}
 .business .goal h4{font-size:17px;font-weight:550;color:#294a38}
-.business .goal .goalNumber{font-weight:600;color:#294a38}
-.business .goal progress{height:8px;border-radius:99px}
-.business .goal progress::-webkit-progress-value,.business .goalReached progress::-webkit-progress-value{background:#86a28f}
-.business .goal progress::-moz-progress-bar,.business .goalReached progress::-moz-progress-bar{background:#86a28f}
+.business .goal .goalNumber{font-weight:700;color:#294a38}
+.business .goal progress{height:9px;border-radius:99px}
+.business .goal progress::-webkit-progress-value,.business .goalReached progress::-webkit-progress-value{background:#294a38}
+.business .goal progress::-moz-progress-bar,.business .goalReached progress::-moz-progress-bar{background:#294a38}
 .business .goalProgress{font-size:12px;font-weight:500;color:#655b56}
 @media(max-width:680px){
- .businessGreeting{min-height:150px;padding:21px 17px;border-radius:21px;align-items:flex-start;flex-direction:column;gap:11px}
- .businessGreeting>div.businessWelcomeCopy{max-width:100%}
- .dashboard .businessGreeting h2{font-size:clamp(33px,8.8vw,43px);max-width:100%}
- .businessEdition{padding:5px 9px;font-size:10px;min-height:27px}
+ .businessGreeting{min-height:140px;padding:12px;grid-template-columns:minmax(0,1fr) clamp(75px,22vw,98px);gap:10px;border-radius:22px;align-items:stretch}
+ .businessGreeting>div.businessWelcomeCopy{max-width:100%;padding:1px 0}
+ .dashboard .businessGreeting h2{font-size:clamp(27px,7.5vw,35px);max-width:100%}
+ .businessVisual{border-radius:13px;min-height:104px}
+ .businessEdition{right:4px;bottom:4px;padding:4px 5px;font-size:8px;min-height:20px}
+ .focusAction{padding-inline:11px;font-size:11px;min-height:44px;max-width:100%;overflow-wrap:anywhere}
  .business .businessTools{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
  .business .catalogTool{grid-column:1/-1;border-radius:18px}
  .business .toolCard{min-height:80px;padding:12px 11px;border-radius:17px;gap:7px}
@@ -433,12 +441,11 @@
  .business .toolCard strong{font-size:12px}
  .business .toolCard small{font-size:10px}
  .business .goals{grid-template-columns:minmax(0,1fr)}
- .business .goal{padding:16px}
+ .business .goal{padding:17px}
  .business .goalsHeading>span{font-size:10px;max-width:91px}
 }
-@media(min-width:361px) and (max-width:680px){.businessEdition{position:absolute;right:13px;top:13px}.businessGreeting .eyebrow{padding-right:97px}}
-@media(max-width:360px){.business .toolCard>svg:last-child{width:14px;height:14px}.businessGreeting{padding-inline:15px}.dashboard .businessGreeting h2{font-size:32px}.business .toolCard strong{font-size:11px}.business .toolCard small{font-size:9px}}
-@media(prefers-reduced-motion:no-preference){.focusAction{transition:background .15s ease}@media(hover:hover){.focusAction:hover{background:#3a5c47}}}
+@media(max-width:360px){.business .toolCard>svg:last-child{width:14px;height:14px}.businessGreeting{padding:11px;grid-template-columns:minmax(0,1fr) 68px;gap:8px}.dashboard .businessGreeting h2{font-size:26px}.businessVisual{min-height:100px}.businessPortraitImage{object-position:50% 45%}.businessEdition{font-size:7px;padding:4px 3px;right:2px;bottom:3px}.business .toolCard strong{font-size:11px}.business .toolCard small{font-size:9px}}
+@media(prefers-reduced-motion:no-preference){.focusAction{transition:background .15s ease}@media(hover:hover){.focusAction:hover{background:#fffdfa}}}
 
 /* Módulos reales del Reto: compactos y desplegables, con avance por módulo. */
 .moduloAula{display:grid;gap:17px;min-width:0}

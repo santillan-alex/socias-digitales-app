@@ -22,9 +22,9 @@ function AnilloMeta({porcentaje,desconocido=false}:{porcentaje:number|null;desco
  const circ=2*Math.PI*47
  return <div className={s.ringFrame} aria-label={desconocido?'Objetivo por comprobar':porcentaje===null?'Sin objetivo definido':`${porcentaje}% del objetivo alcanzado`}>
   <svg className={s.goalRing} viewBox="0 0 116 116" aria-hidden="true">
-   <circle cx="58" cy="58" r="47" stroke="#E8E1DB" strokeWidth="10" fill="none"/>
-   {porcentaje!==null&&<circle cx="58" cy="58" r="47" stroke="#789482" strokeWidth="10" strokeLinecap="round" fill="none" strokeDasharray={circ} strokeDashoffset={circ*(1-porcentaje/100)} transform="rotate(-90 58 58)"/>}
-  </svg><div className={s.ringCenter}><strong>{porcentaje===null?'—':porcentaje+'%'}</strong><span>{desconocido?'Por comprobar':'Completado'}</span></div>
+   <circle cx="58" cy="58" r="47" stroke="#E5DED6" strokeWidth="9" fill="none"/>
+   {porcentaje!==null&&<circle cx="58" cy="58" r="47" stroke="#294A38" strokeWidth="9" strokeLinecap="round" fill="none" strokeDasharray={circ} strokeDashoffset={circ*(1-porcentaje/100)} transform="rotate(-90 58 58)"/>}
+  </svg><div className={s.ringCenter}><strong>{porcentaje===null?'—':porcentaje+'%'}</strong><span>{desconocido?'Por comprobar':porcentaje===null?'Sin definir':'Del objetivo'}</span></div>
  </div>
 }
 export function ObjetivoNegocioReto({meta,loading,error,ocupado,alGuardar}:{meta:MetaNegocioReto|null;loading:boolean;error:string;ocupado:boolean;alGuardar:(objetivo:string,meta:MetaNegocioReto)=>Promise<boolean>}){
@@ -58,8 +58,7 @@ function MiniSerie({valores,titulo,tone}:{valores:readonly(number|null)[];titulo
  if(!fig.puntos.length)return <div className={s.miniEmpty} aria-label={titulo}>{'—'}</div>
  return <svg className={s.miniChart} viewBox="0 0 240 54" role="img" aria-labelledby={id} preserveAspectRatio="none"><title id={id}>{titulo}</title>
   <line x1="4" x2="236" y1="50" y2="50" stroke="currentColor" opacity=".16" strokeDasharray="3 4"/>
-  {fig.paths.map((d,i)=><path key={i} d={d} className={tone==='rose'?s.roseTrace:s.greenTrace} fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>)}
-  {fig.puntos.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={fig.puntos.length===1?2.7:1.4} fill="currentColor"/>)}
+  {tone==='rose'?fig.puntos.map((p,i)=>{const w=Math.min(18,Math.max(4,154/Math.max(valores.length,1)));return <rect key={i} x={Math.max(0,Math.min(240-w,p.x-w/2))} y={p.y} width={w} height={Math.max(0,50-p.y)} rx="3" className={s.miniBar}/> }):<>{fig.paths.map((d,i)=><path key={i} d={d} className={s.greenTrace} fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>)}{fig.puntos.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r={fig.puntos.length===1?2.7:1.4} fill="currentColor"/>)}</>}
  </svg>
 }
 export function MetricasNegocioReto({data,periodo,negocio,loading,error}:{data:DatosNegocioReto|null;periodo:PeriodoNegocioReto;negocio?:SnapshotNegocio;loading:boolean;error:string}){
@@ -82,15 +81,16 @@ export function GraficoVentasReto({dias}:{dias:DiaNegocioReto[]}){
  const fig=trazos(dias),{width,height,left,right,top,grafH,maxY,step,puntos}=fig,baseline=top+grafH,has=maxY>0
  const columnas=Math.min(24,step*.62),labels=[0,.25,.5,.75,1],hayVentas=dias.some(d=>d.ventas>0)
  const cada=Math.max(1,Math.ceil(dias.length/7))
+ const diasConVentas=dias.filter(d=>d.ventas>0).length,mejorDia=dias.reduce<DiaNegocioReto|null>((best,d)=>d.facturacionUSD>0&&(!best||d.facturacionUSD>best.facturacionUSD)?d:best,null)
  const titleId=useId(),comisiones:string[]=[];let tramo=''
  for(const p of puntos){if(p.cy===null){if(tramo)comisiones.push(tramo);tramo='';continue}tramo+=(tramo?' L':'M')+p.x.toFixed(1)+' '+p.cy.toFixed(1)}if(tramo)comisiones.push(tramo)
  return <><div className={s.chartLegend}><span><i className={s.grossLegend}/>Facturación</span><span><i className={s.commissionLegend}/>Comisión</span>{dias.some(d=>d.comisionUSD===null)&&<span className={s.unverifiedLegend}>Comisiones pendientes: sin traza</span>}</div><svg viewBox={`0 0 ${width} ${height}`} className={s.chartGraph} role="img" aria-labelledby={titleId} preserveAspectRatio="xMidYMid meet"><title id={titleId}>{'Facturación y comisión diaria verificadas del período seleccionado en dólares. '+(has?'Consulta el detalle por día debajo del gráfico.':hayVentas?'Facturación visible menor a un centavo de dólar.':'No hubo ventas verificadas.')}</title>
   {labels.map(frac=>{const y=baseline-frac*grafH;return <g key={frac}><line x1={left} x2={width-right} y1={y} y2={y} stroke="#E9E2DC" strokeWidth=".8"/>{(has||frac===0)&&<text x={left-7} y={y+3} textAnchor="end" fill="#77706A" fontSize="11.5" fontFamily="Arial">{maxY>=1000?new Intl.NumberFormat('es-AR',{notation:'compact',maximumFractionDigits:1}).format(maxY*frac):numeroRetoDashboard(maxY*frac)}</text>}</g>})}
-  {puntos.map(({x,y,d})=><g key={d.fecha}><rect className={s.chartBar} x={x-columnas/2} y={y} width={columnas} height={Math.max(0,baseline-y)} fill="#F4CAD8" fillOpacity=".85" rx="4"><title>{fechaCorta(d.fecha)+' · '+monedaUSD(d.facturacionUSD)+' USD · '+d.ventas+' ventas'}</title></rect></g>)}
-  {comisiones.map((d,i)=><path key={i} d={d} fill="none" stroke="#527461" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>)}
-  {puntos.filter(p=>p.cy!==null&&p.d.comisionUSD!==null&&p.d.comisionUSD>0).map(p=><circle key={p.d.fecha} cx={p.x} cy={p.cy!} r="2.5" fill="#527461" stroke="#fffdfa" strokeWidth="1"/>)}
+  {puntos.map(({x,y,d})=><g key={d.fecha}><rect className={s.chartBar} x={x-columnas/2} y={y} width={columnas} height={Math.max(0,baseline-y)} fill="#E6A8BC" fillOpacity=".88" rx="5"><title>{fechaCorta(d.fecha)+' · '+monedaUSD(d.facturacionUSD)+' USD · '+d.ventas+' ventas'}</title></rect></g>)}
+  {comisiones.map((d,i)=><path key={i} d={d} fill="none" stroke="#294A38" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>)}
+  {puntos.filter(p=>p.cy!==null&&p.d.comisionUSD!==null&&p.d.comisionUSD>0).map(p=><circle key={p.d.fecha} cx={p.x} cy={p.cy!} r="3" fill="#294A38" stroke="#fffdfa" strokeWidth="1"/>)}
   {puntos.filter((_,i)=>i%cada===0||i===puntos.length-1).map(({x,d},i,all)=>i===all.length-1&&i>0&&x-all[i-1].x<26?null:<text key={d.fecha} x={x} y={height-8} textAnchor="middle" fill="#77706A" fontSize="12" fontFamily="Arial">{d.fecha.slice(-2)}</text>)}
- </svg>{!has&&<p className={s.chartEmpty}>{hayVentas?'Facturación visible menor a US$0,01.':'Sin ventas verificadas en este período.'}</p>}
+ </svg>{!has?<p className={s.chartEmpty}>{hayVentas?'Facturación visible menor a US$0,01.':'Sin ventas verificadas en este período.'}</p>:<div className={s.chartInsights}><div><span>Días con ventas</span><strong>{numeroRetoDashboard(diasConVentas)}</strong></div>{mejorDia&&<div><span>Mejor día · {fechaCorta(mejorDia.fecha)}</span><strong>{monedaUSD(mejorDia.facturacionUSD)} <small>USD</small></strong></div>}</div>}
  <details className={s.chartDetails}><summary>Ver detalle diario</summary><div className={s.dailyTable}>{dias.map(d=><div key={d.fecha} className={s.dailyRow}><span>{fechaCorta(d.fecha)}</span><strong>{monedaUSD(d.facturacionUSD)} USD</strong><span className={s.dailyCommission}>{d.comisionUSD===null?'Comisión por verificar':monedaUSD(d.comisionUSD)+' USD comisión'}</span><small>{d.ventas} {d.ventas===1?'venta':'ventas'}</small></div>)}</div></details></>
 }
 export function VentasNegocioReto({data,periodo,loading,error,ocupado,alPeriodo,reintentar,integrado=false}:{data:DatosNegocioReto|null;periodo:PeriodoNegocioReto;loading:boolean;error:string;ocupado:boolean;integrado?:boolean;alPeriodo:(p:PeriodoNegocioReto)=>void;reintentar:()=>void}){
@@ -99,7 +99,7 @@ export function VentasNegocioReto({data,periodo,loading,error,ocupado,alPeriodo,
  {data&&data.periodo===periodo&&!loading&&!error?<>{!integrado&&<div className={s.chartTotal}><div><span>{etiquetaPeriodoReto[periodo]} · USD</span><strong>{monedaUSD(data.totales.facturacionUSD)}</strong></div><span className={s.saleCount}>{data.totales.ventas} {data.totales.ventas===1?'venta':'ventas'}</span></div>}<p className={s.chartRange}>{fechaCorta(data.desde)} – {fechaCorta(data.hasta)}</p><GraficoVentasReto dias={data.dias}/>{!integrado&&<div className={s.chartFooter}><div><span>Comisión del período</span><strong>{monedaUSD(data.totales.comisionUSD)} <small>USD</small></strong></div>{data.totales.comisionUSD===null&&<small>Por verificar</small>}</div>}</>:<div className={s.chartPlaceholder} role={error?'alert':'status'}><span className={s.chartPlaceholderIcon}><Icono tipo="grafico"/></span><p>{loading?'Comprobando tus ventas…':error||'No pudimos comprobar tus ventas.'}</p>{!loading&&<button type="button" className={s.smallButton} onClick={reintentar}>Reintentar</button>}</div>}
  </section>
 }
-export default function RetoNegocioDashboard({agenda,calendario,negocio}:{agenda?:AgendaNegocioReto;calendario?:ReactNode;negocio?:SnapshotNegocio}){
+export default function RetoNegocioDashboard({agenda,calendario,negocio,herramientas}:{agenda?:AgendaNegocioReto;calendario?:ReactNode;negocio?:SnapshotNegocio;herramientas?:ReactNode}){
  const [periodo,setPeriodo]=useState<PeriodoNegocioReto>('mes'),[datos,setDatos]=useState<DatosNegocioReto|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[goalError,setGoalError]=useState(''),[goalSaved,setGoalSaved]=useState(''),[saving,setSaving]=useState(false),[seq,setSeq]=useState(0)
  const write=useRef<AbortController|null>(null)
  useEffect(()=>{
@@ -118,8 +118,9 @@ export default function RetoNegocioDashboard({agenda,calendario,negocio}:{agenda
   finally{clearTimeout(timeout);if(write.current===c){write.current=null;setSaving(false)}}
   return false
  }
- return <><section className={s.analyticsHeading} aria-label="Mi rendimiento"><div><h3>Resumen</h3></div><div className={s.periodos} aria-label="Período de ventas">{periodos.map(p=><button onClick={()=>cargar(p)} disabled={saving} type="button" key={p} aria-pressed={p===periodo}>{p==='7d'?'7 días':p==='10d'?'10 días':'Mes'}</button>)}</div></section>
+ return <><section className={s.analyticsHeading} aria-label="Mi rendimiento"><div><p className={s.analyticsKicker}>Mi rendimiento</p><h3>Resumen</h3></div><div className={s.periodos} aria-label="Período de ventas">{periodos.map(p=><button onClick={()=>cargar(p)} disabled={saving} type="button" key={p} aria-pressed={p===periodo}>{p==='7d'?'7 días':p==='10d'?'10 días':'Mes'}</button>)}</div></section>
  <MetricasNegocioReto data={datos} periodo={periodo} negocio={negocio} loading={loading} error={error}/>
+ {herramientas}
  <div className={s.analyticsGrid}>
   <VentasNegocioReto data={datos} periodo={periodo} loading={loading} error={error} ocupado={saving} alPeriodo={cargar} reintentar={()=>cargar(periodo)} integrado/>
   <ObjetivoNegocioReto meta={datos?.meta??null} loading={loading} error={error} ocupado={saving||loading} alGuardar={guardar}/>
