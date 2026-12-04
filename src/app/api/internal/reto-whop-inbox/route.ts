@@ -1,5 +1,6 @@
 import {autorizarCronWhopReto,whopInboxWorkerHabilitado,procesarInboxWhopReto} from '@/lib/reto-whop-inbox-server'
 import {reconciliarPremiosReto} from '@/lib/reto-prizes-server'
+import {procesarVentaEmailReto} from '@/lib/reto-venta-email-server'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 export const maxDuration=120
@@ -19,6 +20,6 @@ export async function GET(request:Request){
  if(!cronURLValida(request.url)||!whopInboxWorkerHabilitado())return reply(404,{status:'deshabilitado'})
  if(!autorizarCronWhopReto(request.headers.get('authorization')))return reply(401,{status:'denegado'})
  const result=await procesarInboxWhopReto()
- const premios=result.status==='lista'||result.status==='ocupado'?await reconciliarPremiosReto():null
- return Response.json({...result,premios},{status:result.status==='error'?503:result.status==='deshabilitado'?404:200,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
+ const [premios,emails]=result.status==='lista'||result.status==='ocupado'?await Promise.all([reconciliarPremiosReto(),procesarVentaEmailReto().catch(()=>({status:'error'}))]):[null,null]
+ return Response.json({...result,premios,emails},{status:result.status==='error'?503:result.status==='deshabilitado'?404:200,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
 }

@@ -13,3 +13,12 @@
  .panel[aria-label="Ranking del Reto"] .sourceHead>span{flex:1 1 8rem;min-width:0;overflow-wrap:anywhere}
  .panel[aria-label="Ranking del Reto"] .sourceHead>strong{min-width:0;max-width:100%;overflow-wrap:anywhere}
 }
+
+/* Explicit, separate decisions for manual claims. No implicit approval. */
+.reviewOptions{display:grid;gap:10px;margin-top:18px;padding-top:15px;border-top:1px solid #e7ddd5;min-width:0}
+.reviewActions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}.reviewActions .button{min-height:44px;max-width:100%;text-align:center;white-space:normal}
+.rejectButton{border-color:#9b3345;background:#fffdfa;color:#9b3345}.rejectButton:hover{background:#f9e7eb}
+.reviewDecision{display:grid;gap:12px;padding:16px;border:1px solid #e7ddd5;border-radius:16px;background:#fffdfa;margin-top:0;min-width:0}.reviewDecision h4{margin:0;font-size:16px;font-weight:600;color:#294a38}.reviewDecision textarea{width:100%;min-height:94px;padding:10px 12px;border:1px solid #e7ddd5;border-radius:12px;font:inherit;font-size:16px;line-height:1.5;resize:vertical;color:#211c19;background:#fffdfa}.reviewDecision .actions{margin-top:0}.reviewDecision :is(button,textarea,input,select):focus-visible,.reviewActions :is(a,button):focus-visible,.saleHelp a:focus-visible{outline:2px solid #294a38;outline-offset:3px}
+.rejectionNotice{padding:13px 15px;border:1px solid #e1bec7;border-radius:13px;background:#f9edf0;margin-top:14px;min-width:0;overflow-wrap:anywhere;color:#63323d;font-size:14px;line-height:1.55;white-space:pre-wrap}.rejectionNotice p{margin:0}.rejectionNotice p:first-child{font-size:12px;font-weight:600;margin-bottom:4px}.reviewSaved{padding:12px 15px;background:#eaf1e8;border-radius:12px;color:#294a38;font-size:14px}
+.saleHelp{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;padding:16px 18px;border:1px solid #e7ddd5;border-radius:18px;background:#fffdfa;min-width:0}.saleHelp>div{min-width:0;flex:1 1 170px}.saleHelp h3{margin:0;font-size:15px;font-weight:600;color:#294a38}.saleHelp p{margin:6px 0 0;color:#655b56;font-size:13px;line-height:1.5}.saleHelp a{max-width:100%;text-align:center;white-space:normal;overflow-wrap:anywhere;text-decoration:none}
+@media(max-width:600px){.reviewActions{display:grid;grid-template-columns:minmax(0,1fr)}.reviewActions .button,.saleHelp a{width:100%;box-sizing:border-box}.reviewDecision{padding:12px}.saleHelp{padding:14px}}

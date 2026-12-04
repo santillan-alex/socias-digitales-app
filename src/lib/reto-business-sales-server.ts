@@ -9,7 +9,7 @@ import {idReto,versionReto} from './reto-catalogo'
 import {retoExperienciaNuevaPara} from './reto-experience'
 import {normalizarPruebaUsd} from './ranking-usd-server' // image validation only, no legacy financial data
 import {hashReferenciaNegocioReto,comprobarLecturaFinancieraWhopReto} from './reto-business-server'
-import {clavePruebaNegocioReto,monedaReto,resumirNegocioReto,RETO_BUSINESS_MAX_MINOR,RETO_BUSINESS_MAX_PROOF,NOMBRES_PLATAFORMA_RETO,RETO_MOTIVOS_REVISION_PROVEEDOR,type RetoMotivoRevisionProveedor,type VentaReto,type NegocioReto} from './reto-business'
+import {clavePruebaNegocioReto,monedaReto,resumirNegocioReto,RETO_BUSINESS_MAX_MINOR,RETO_BUSINESS_MAX_PROOF,NOMBRES_PLATAFORMA_RETO,RETO_MOTIVOS_REVISION_PROVEEDOR,motivoRechazoReto,type RetoMotivoRevisionProveedor,type VentaReto,type NegocioReto} from './reto-business'
 
 const bucket='resultados',table='reto_business_sales'
 const fields='id,owner_id,origin,is_test,provider,reference_digest,sale_date,gross_currency,claimed_gross_minor,commission_currency,claimed_commission_minor,receipt_digest,proof_key,state,revision,submitted_at'
@@ -62,6 +62,19 @@ export async function proyectarVentasReto(auth:AuthVentasReto,rows:Record<string
   for(const row of r.data){if(!part.includes(row.sale_id)||credits.has(row.sale_id))throw Error('Invalid ledger');credits.set(row.sale_id,row)}
  }
  if(auth.admin){const owners=[...new Set(rows.map(r=>String(r.owner_id)))];for(let i=0;i<owners.length;i+=100){const part=owners.slice(i,i+100),r=await auth.db.from('perfiles').select('id,nombre').in('id',part);if(r.error||!Array.isArray(r.data)||r.data.length!==part.length)throw Error('Incomplete accounts');for(const p of r.data){if(!part.includes(p.id)||names.has(p.id))throw Error('Invalid account');names.set(p.id,typeof p.nombre==='string'&&p.nombre.trim()?p.nombre.trim().slice(0,120):'Alumna')}}}
+ // Fetch only the exact rejected manual IDs already authorized above. Never
+ // return a reviewer ID, proof key, reason from unrelated sales, or account.
+ const rejected=new Map<string,Record<string,unknown>>(rows.filter(row=>row.origin==='manual'&&row.state==='rejected').map(row=>[String(row.id),row]))
+ const rejectedIds=[...rejected.keys()],motivos=new Map<string,string|null>()
+ for(let i=0;i<rejectedIds.length;i+=100){
+  const part=rejectedIds.slice(i,i+100),r=await auth.db.from('reto_business_reviews').select('sale_id,revision,rejection_reason',{count:'exact'}).in('sale_id',part).eq('origin','manual').eq('action','rejected')
+  if(r.error||!Array.isArray(r.data)||r.count!==part.length||r.data.length!==part.length)throw Error('Incomplete review')
+  for(const x of r.data){
+   if(!part.includes(x?.sale_id)||motivos.has(x.sale_id)||x.revision!==rejected.get(x.sale_id)?.revision)throw Error('Invalid review')
+   if(x.rejection_reason!==null&&motivoRechazoReto(x.rejection_reason)!==x.rejection_reason)throw Error('Invalid review reason')
+   motivos.set(x.sale_id,x.rejection_reason)
+  }
+ }
  const reviews=new Map<string,RetoMotivoRevisionProveedor|'clear'>()
  // Exact private RPC only for provider-origin sale IDs already authorized by
  // the existing own/admin history. Unknown schema or incomplete read fails.
@@ -78,7 +91,12 @@ export async function proyectarVentasReto(auth:AuthVentasReto,rows:Record<string
  return rows.map(row=>{
   const status=reviews.get(String(row.id))
   if(row.origin==='whop'&&!status)throw Error('Missing provider review')
-  return dto(row,credits.get(String(row.id)),auth.admin?names.get(String(row.owner_id)):undefined,status==='clear'?undefined:status)
+  const venta=dto(row,credits.get(String(row.id)),auth.admin?names.get(String(row.owner_id)):undefined,status==='clear'?undefined:status)
+  if(rejected.has(String(row.id))){
+   if(!motivos.has(String(row.id)))throw Error('Missing review reason')
+   venta.reviewRejectionReason=motivos.get(String(row.id))??null
+  }
+  return venta
  })
 }
 /** Source-specific recognized sale DTO. A separate privileged reader supplies

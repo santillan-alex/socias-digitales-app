@@ -81,11 +81,11 @@ test('timeout exits loading with explicit retry error; filter cleanup abort does
  cleanup()
  app.chart(t).props.alPeriodo('10d');t=app.render();const clean=app.effects[app.effects.length-2]();clean();timers[1]();t=app.render();assert.equal(app.chart(t).props.error,'')
 })
-test('layout retains Poppins bold numbers, asymmetric ledger stack at phone widths, no horizontal masking and original module entrypoints',()=>{
+test('layout retains Poppins semibold numbers, pastel layout at phone widths, no horizontal masking and original module entrypoints',()=>{
  const css=read('src/components/reto/RetoNegocioDashboard.module.css'),classroom=read('src/app/reto-diciembre/RetoClassroom.tsx')
  assert.match(css,/\.analyticsGrid\{display:grid;grid-template-columns:minmax\(0,1\.4fr\) minmax\(260px,1fr\)/)
  assert.match(css,/\.metricGrid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
- assert.match(css,/\.metricTile \.metricValue\{font-family:var\(--font-poppins\),Arial,sans-serif;font-weight:700/)
+ assert.match(css,/\.metricTile \.metricValue\{font-family:var\(--font-poppins\),Arial,sans-serif;font-weight:600/)
  assert.doesNotMatch(css,/overflow-x\s*:\s*hidden/)
  assert.match(classroom,/<RetoNegocioDashboard agenda=\{agendaNegocio\} calendario=\{calendario\} negocio=\{negocio\} herramientas=\{<div className=\{styles.businessTools\}/)
  assert.equal((classroom.match(/<RetoRedes\/>/g)||[]).length,1)
@@ -97,18 +97,17 @@ test('bento uses one real metric set; loading/error do not turn unknown commissi
  const initial=html(dashboard.MetricasNegocioReto,base)
  assert.match(initial,/Mi facturación/);assert.match(initial,/Por verificar/);assert.doesNotMatch(initial,/role="img"/)
  const verified=html(dashboard.MetricasNegocioReto,{...base,data,loading:false})
- assert.equal((verified.match(/role="img"/g)||[]).length,1);assert.match(verified,/Promedio por venta/);assert.match(verified,/Comisión verificada por día/)
+ assert.equal((verified.match(/role="img"/g)||[]).length,0);assert.match(verified,/3 ventas/);assert.match(verified,/Promedio/)
  const missing=html(dashboard.MetricasNegocioReto,{...base,error:'No se pudo comprobar',loading:false})
  assert.doesNotMatch(missing,/role="img"/);assert.match(missing,/Mi comisión/);assert.doesNotMatch(missing,/\$\s*0/)
- const gap=dashboard.segmentosSerie([2,null,0,1,null,4])
- assert.equal(gap.paths.length,3);assert.equal(gap.puntos.length,4);assert.equal(gap.paths[0].includes(' L'),false)
+ const graph=html(dashboard.GraficoVentasReto,{dias:[...dias,{...dias[2],fecha:'2026-12-04',comisionUSD:42}]});assert.equal((graph.match(/<path[^>]*stroke="#658774"/g)||[]).length,2)
  const done=html(dashboard.ObjetivoNegocioReto,{meta:{...meta,facturacionUSD:300},loading:false,error:'',ocupado:false,alGuardar:async()=>true})
  assert.match(done,/goalComplete/);assert.match(done,/¡Objetivo cumplido!/)
  assert.match(read('src/components/reto/RetoNegocioDashboard.module.css'),/@media\(prefers-reduced-motion:no-preference\)/)
 })
 
 test('editorial chart insights use only verified active days and actual peak; zero/unknown never invent a highlight',()=>{
- const chart=html(dashboard.GraficoVentasReto,{dias});assert.match(chart,/Días con ventas<\/span><strong>2<\/strong>/);assert.match(chart,/Mejor día · 3 dic/);assert.match(chart,/200[\s\S]*USD/);assert.match(chart,/Comisiones pendientes: sin traza/);
+ const chart=html(dashboard.GraficoVentasReto,{dias});assert.match(chart,/Días con ventas<\/span><strong>2<\/strong>/);assert.match(chart,/Mejor día · 3 dic/);assert.match(chart,/200[\s\S]*USD/);assert.match(chart,/Comisión por verificar/);
  const zero=html(dashboard.GraficoVentasReto,{dias:dias.map(d=>({...d,facturacionUSD:0,comisionUSD:0,ventas:0,comisionesSinVerificar:0}))});assert.match(zero,/Sin ventas verificadas en este período/);assert.doesNotMatch(zero,/Mejor día|Días con ventas/);
  const blank=html(dashboard.ObjetivoNegocioReto,{meta:{...meta,objetivoUSD:null,objetivoARS:null,revision:0},loading:false,error:'',ocupado:false,alGuardar:async()=>false});assert.match(blank,/Sin objetivo definido/);assert.match(blank,/Sin definir/);
 })
@@ -127,5 +126,20 @@ test('real chart tooltip follows hovered and tapped day, arrow controls are keyb
  const hit=find(tree,n=>n.props['data-dia']==='2026-12-01');hit.props.onPointerEnter({pointerType:'mouse'});tree=render();assert.match(renderToStaticMarkup(find(tree,n=>n.props.className==='chartTooltip')),/1 dic/);assert.match(renderToStaticMarkup(find(tree,n=>n.props.className==='chartTooltip')),/100/);
  find(tree,n=>n.type==='svg'&&n.props.role==='img').props.onPointerLeave({pointerType:'mouse'});tree=render();assert.equal(find(tree,n=>n.props.className==='chartTooltip'),undefined);
  find(tree,n=>n.props['data-dia']==='2026-12-03').props.onPointerDown();tree=render();assert.match(renderToStaticMarkup(find(tree,n=>n.props.className==='chartTooltip')),/Comisión por verificar/);assert.match(renderToStaticMarkup(find(tree,n=>n.props.className==='chartDayValues')),/Por verificar/);
- const css=read('src/components/reto/RetoNegocioDashboard.module.css');assert.match(css,/@keyframes chartBarIn\{from\{transform:scaleY\(0\)\}to\{transform:scaleY\(1\)\}/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.chartBar,\.chartTooltip\{animation:none/);assert.match(css,/\.chartDayArrow\{[^}]*min-width:44px;min-height:44px/);
+ const css=read('src/components/reto/RetoNegocioDashboard.module.css');assert.match(css,/@keyframes chartBarIn\{from\{transform:scaleY\(0\)\}to\{transform:scaleY\(1\)\}/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.chartBar,\.chartTooltip,\.ringProgress\{animation:none/);assert.match(css,/\.chartDayArrow\{[^}]*min-width:44px;min-height:44px/);
+})
+
+test('hover/tap replays exact selected bar, goal ring and prize without changing real values',()=>{
+ const values=[],hooks={...React,useState:v=>{let i=index++;if(!(i in values))values[i]=typeof v==='function'?v():v;return [values[i],n=>{values[i]=typeof n==='function'?n(values[i]):n}]},useId:()=>':chart:'};let index=0
+ const graph=load('src/components/reto/RetoNegocioDashboard.tsx',{...deps,react:hooks}).GraficoVentasReto
+ const render=()=>{index=0;return graph({dias})};let tree=render()
+ const bar=date=>nodes(tree,n=>n.type==='rect'&&String(n.key).startsWith(date+':'))[0]
+ const b=bar('2026-12-01'),zero=bar('2026-12-02');assert.ok(b.props.height>0);assert.equal(zero.props.height,0);const key=b.key,height=b.props.height
+ nodes(tree,n=>n.props['data-dia']==='2026-12-01')[0].props.onPointerEnter({pointerType:'mouse'});tree=render()
+ assert.notEqual(bar('2026-12-01').key,key);assert.equal(bar('2026-12-01').props.height,height);assert.equal(bar('2026-12-02').key,zero.key)
+ const ring=load('src/components/reto/RetoNegocioDashboard.tsx',{...deps,react:hooks}).AnilloMeta
+ values.length=0;index=0;let r=ring({porcentaje:75}),circle=nodes(r,n=>n.props.className==='ringProgress')[0];assert.equal(circle.props.strokeDashoffset,circle.props.strokeDasharray*.25);r.props.onClick();index=0;r=ring({porcentaje:75});assert.notEqual(nodes(r,n=>n.props.className==='ringProgress')[0].key,circle.key)
+ const Prize=load('src/components/reto/RetoPrizeProgress.tsx',{'@/app/reto-diciembre/RetoClassroom.module.css':{default:styles},react:hooks}).default
+ values.length=0;index=0;let p=Prize({puntos:120,meta:300}),fill=nodes(p,n=>n.props.className==='prizeProgressFill')[0];assert.equal(fill.props.style.width,'40%');p.props.onPointerEnter({pointerType:'mouse'});index=0;p=Prize({puntos:120,meta:300});assert.notEqual(nodes(p,n=>n.props.className==='prizeProgressFill')[0].key,fill.key);assert.equal(nodes(p,n=>n.type==='progress')[0].props.value,120)
+ const css=read('src/app/reto-diciembre/RetoClassroom.module.css');assert.match(css,/@keyframes prizeDraw\{from\{transform:scaleX\(0\)\}to\{transform:scaleX\(1\)\}/);assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.prizeProgressFill\{animation:none/)
 })

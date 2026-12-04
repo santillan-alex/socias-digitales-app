@@ -34,10 +34,10 @@ test('manual decimal and reference inputs are strict integer data, not owner, ap
  assert.equal(business.fechaVentaReto('2026-12-02',new Date('2026-12-02T02:59:00Z')),null)
  assert.equal(business.clavePruebaNegocioReto(owner,sale,'a'.repeat(64)),`reto-business/${owner}/${sale}/${'a'.repeat(64)}.webp`)
  assert.equal(business.clavePruebaNegocioReto('../other',sale,'a'.repeat(64)),null)
- const review={id:sale,revision:1,action:'approved',confirmed:true,gross:'1700',reference:'Sale_123',commission:null,commission_currency:null}
+ const review={id:sale,revision:1,action:'approved',confirmed:true,gross:'1700',reference:'Sale_123',commission:null,commission_currency:null,reason:null,verifiedExternally:true}
  assert.equal(business.validarRevisionNegocioReto(review).grossMinor,170000)
  for(const patch of [{confirmed:false},{owner_id:other},{revision:0},{action:'reversed'},{commission_currency:'USD'},{gross:'-1'}])assert.equal(business.validarRevisionNegocioReto({...review,...patch}),null)
- assert.equal(business.validarRevisionNegocioReto({...review,action:'reversed',gross:null,reference:null}).action,'reversed')
+ assert.equal(business.validarRevisionNegocioReto({...review,action:'reversed',gross:null,reference:null,verifiedExternally:false}).action,'reversed')
 })
 function fixture(opts={}){
  let rpcCalls=0,gates=0,authReads=0,requestedOwner
@@ -85,4 +85,13 @@ test('QA pilot permission never replaces approved and verified Reto access, incl
  enabled();for(const affiliation of ['pendiente','sin_conectar','sin_acceso','error']){const f=fixture({test:true,testAllowed:true,affiliation});assert.equal((await f.m.leerMiNegocioReto()).estado,'denegado');assert.equal(f.rpcCalls,0);assert.equal(f.gates,1)}
  const active=fixture({test:true,testAllowed:true});assert.equal((await active.m.leerMiNegocioReto()).estado,'vista_previa');assert.equal(active.gates,2);assert.equal(active.rpcCalls,1)
  const revoked=fixture({test:true,testAllowed:true,revoked:true});assert.equal((await revoked.m.leerMiNegocioReto()).estado,'denegado');assert.equal(revoked.gates,2);assert.equal((await revoked.m.leerRankingNegocioReto()).estado,'denegado')
+})
+
+test('review reason mandatory on rejection and explicit independent external attestation required for new approval',()=>{
+ const review={id:sale,revision:1,action:'approved',confirmed:true,gross:'1700',reference:'Sale_123',commission:null,commission_currency:null,reason:null,verifiedExternally:true}
+ for(const patch of [{verifiedExternally:false},{verifiedExternally:null},{reason:'unexpected reason'}])assert.equal(business.validarRevisionNegocioReto({...review,...patch}),null)
+ const reject={...review,action:'rejected',gross:null,reference:null,verifiedExternally:false,reason:'  La operación no se encontró.  '}
+ assert.equal(business.validarRevisionNegocioReto(reject).reason,'La operación no se encontró.')
+ for(const reason of [null,'','  ','xx','x'.repeat(301),'line\nextra','bad\x00field'])assert.equal(business.validarRevisionNegocioReto({...reject,reason}),null)
+ assert.equal(business.validarRevisionNegocioReto({...reject,verifiedExternally:true}),null)
 })

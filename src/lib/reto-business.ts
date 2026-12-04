@@ -7,7 +7,7 @@ export type MonedaReto='ARS'|'USD'
 export type EstadoVentaReto='pending'|'approved'|'rejected'|'reversed'
 export const RETO_MOTIVOS_REVISION_PROVEEDOR=['refund_or_dispute','event_conflict','provider_review','verification_pending','import_unverified'] as const
 export type RetoMotivoRevisionProveedor=typeof RETO_MOTIVOS_REVISION_PROVEEDOR[number]
-export type VentaReto={id:string;provider:'whop'|'hotmart'|'mercadopago'|'otro';origin:'manual'|'whop'|'internal';saleDate:string;currency:MonedaReto;grossMinor:number;commissionCurrency:MonedaReto|null;commissionMinor:number|null;state:EstadoVentaReto;revision:number;isTest:boolean;submittedAt:string;verifiedGrossMinor:number|null;verifiedCommissionCurrency:MonedaReto|null;verifiedCommissionMinor:number|null;nombre?:string;providerReview?:true;providerReviewReason?:RetoMotivoRevisionProveedor;internalPaidAt?:string;internalGrossWhopUSDMinor?:number|null}
+export type VentaReto={id:string;provider:'whop'|'hotmart'|'mercadopago'|'otro';origin:'manual'|'whop'|'internal';saleDate:string;currency:MonedaReto;grossMinor:number;commissionCurrency:MonedaReto|null;commissionMinor:number|null;state:EstadoVentaReto;revision:number;isTest:boolean;submittedAt:string;verifiedGrossMinor:number|null;verifiedCommissionCurrency:MonedaReto|null;verifiedCommissionMinor:number|null;nombre?:string;providerReview?:true;providerReviewReason?:RetoMotivoRevisionProveedor;internalPaidAt?:string;internalGrossWhopUSDMinor?:number|null;reviewRejectionReason?:string|null}
 export const RETO_BUSINESS_MAX_PROOF=3*1024*1024
 export const NOMBRES_PLATAFORMA_RETO={whop:'Whop',hotmart:'Hotmart',mercadopago:'Mercado Pago',otro:'Otra plataforma'} as const
 export type NegocioReto={facturacionUSD:number|null;comisionUSD:number|null;puntos:number|null}
@@ -46,16 +46,26 @@ export function validarVentaManualReto(value:unknown,now=new Date()){
  if(commission!==null&&BigInt(commission)*(commissionCurrency==='USD'?BigInt(RETO_ARS_POR_USD):BigInt(1))>BigInt(gross)*(value.currency==='USD'?BigInt(RETO_ARS_POR_USD):BigInt(1)))return null
  return {id:value.id,provider:value.provider as 'whop'|'hotmart'|'mercadopago'|'otro',reference,saleDate:date,currency:value.currency,grossMinor:gross,commissionCurrency,commissionMinor:commission}
 }
+export function motivoRechazoReto(value:unknown):string|null{
+ if(typeof value!=='string'||value.length>300||/[\u0000-\u001f\u007f-\u009f]/.test(value))return null
+ const motivo=value.trim()
+ return Array.from(motivo).length>=3&&Array.from(motivo).length<=300?motivo:null
+}
 export function validarRevisionNegocioReto(value:unknown){
- if(!obj(value)||!exact(value,'action,commission,commission_currency,confirmed,gross,id,reference,revision')||value.confirmed!==true||!idReto(value.id)||!versionReto(value.revision)||value.revision>=999999999)return null
+ if(!obj(value)||!exact(value,'action,commission,commission_currency,confirmed,gross,id,reason,reference,revision,verifiedExternally')||value.confirmed!==true||!idReto(value.id)||!versionReto(value.revision)||value.revision>=999999999)return null
  if(value.action==='approved'){
+  if(value.verifiedExternally!==true||value.reason!==null)return null
   const gross=importeMenorReto(value.gross),reference=referenciaVentaReto(value.reference)
   const unknown=value.commission===null&&value.commission_currency===null
   const commission=unknown?null:importeMenorReto(value.commission,true)
   if(gross===null||!reference||!unknown&&(!monedaReto(value.commission_currency)||commission===null))return null
-  return {id:value.id,revision:value.revision,action:'approved' as const,grossMinor:gross,reference,commissionMinor:commission,commissionCurrency:unknown?null:value.commission_currency as MonedaReto}
+  return {id:value.id,revision:value.revision,action:'approved' as const,reason:null,verifiedExternally:true,grossMinor:gross,reference,commissionMinor:commission,commissionCurrency:unknown?null:value.commission_currency as MonedaReto}
  }
- if((value.action==='rejected'||value.action==='reversed')&&value.gross===null&&value.reference===null&&value.commission===null&&value.commission_currency===null)return {id:value.id,revision:value.revision,action:value.action,grossMinor:null,reference:null,commissionMinor:null,commissionCurrency:null}
+ if((value.action==='rejected'||value.action==='reversed')&&value.verifiedExternally===false&&value.gross===null&&value.reference===null&&value.commission===null&&value.commission_currency===null){
+  const reason=value.action==='rejected'?motivoRechazoReto(value.reason):null
+  if(value.action==='rejected'&&!reason||value.action==='reversed'&&value.reason!==null)return null
+  return {id:value.id,revision:value.revision,action:value.action,reason,verifiedExternally:false,grossMinor:null,reference:null,commissionMinor:null,commissionCurrency:null}
+ }
  return null
 }
 export function clavePruebaNegocioReto(owner:string,id:string,digest:string):string|null{return idReto(owner)&&idReto(id)&&/^[a-f0-9]{64}$/.test(digest)?`reto-business/${owner}/${id}/${digest}.webp`:null}

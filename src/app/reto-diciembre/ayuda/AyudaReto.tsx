@@ -6,7 +6,7 @@ import {AvisoConsulta,botonClaro,ConversacionMensajes,EditorConsulta,EstadoConsu
 import {accesoPerdido,mensajeErrorConsulta,solicitudConsulta} from '@/components/soporte/consulta-http'
 const endpoint='/api/reto-diciembre/soporte'
 
-export default function AyudaReto(){
+export default function AyudaReto({temaVenta=false}:{temaVenta?:boolean}={}){
  const [conversacion,setConversacion]=useState<ConversacionConsulta|null>(null),[lista,setLista]=useState(false),[texto,setTexto]=useState(''),[archivo,setArchivo]=useState<File|null>(null),[errorAdjunto,setErrorAdjunto]=useState('')
  const [operacion,setOperacion]=useState<'lectura'|'anterior'|'mensaje'|null>('lectura'),[error,setError]=useState(''),[aviso,setAviso]=useState('')
  const active=useRef<AbortController|null>(null),intento=useRef<{texto:string;archivo:File|null;id:string}|null>(null)
@@ -71,7 +71,7 @@ export default function AyudaReto(){
    {lista&&!conversacion&&<div className="rounded-2xl border border-[#E7DDD5] bg-[#FFFDFA] p-5"><p className="font-serif text-2xl text-[#211C19]">¿En qué podemos ayudarte?</p><p className="mt-2 text-sm leading-6 text-[#655B56]">Escribinos tu duda sobre el Reto, las clases, tu cuenta o la afiliación. Tu conversación queda guardada acá.</p></div>}
    {conversacion&&<><ConversacionMensajes conversacion={conversacion} admin={false} ocupado={operacion!==null} alCargarAnteriores={anteriores}/>{conversacion.estado==='resuelta'&&<p className="rounded-xl bg-[#E9EFE7] px-3 py-2 text-sm text-[#294A38]">Esta consulta fue resuelta. Podés escribirnos otra vez si necesitás ayuda.</p>}</>}
    {error&&<AvisoConsulta error>{error}</AvisoConsulta>}{aviso&&<AvisoConsulta>{aviso}</AvisoConsulta>}
-   {lista&&<EditorConsulta id="mensaje-ayuda-reto" texto={texto} alCambiar={setTexto} archivo={archivo} alAdjuntar={cambiarArchivo} errorAdjunto={errorAdjunto} alErrorAdjunto={setErrorAdjunto} alEnviar={enviar} ocupado={operacion==='mensaje'} disabled={operacion!==null&&operacion!=='mensaje'} accion="Enviar mensaje" placeholder="Contanos qué necesitás…"/>}
+   {lista&&<EditorConsulta id="mensaje-ayuda-reto" texto={texto} alCambiar={setTexto} archivo={archivo} alAdjuntar={cambiarArchivo} errorAdjunto={errorAdjunto} alErrorAdjunto={setErrorAdjunto} alEnviar={enviar} ocupado={operacion==='mensaje'} disabled={operacion!==null&&operacion!=='mensaje'} accion="Enviar mensaje" placeholder={temaVenta?'Referencia, fecha e importe de la venta…':'Contanos qué necesitás…'}/>}
    <p className="text-xs leading-5 text-[#655B56]">Esta conversación es privada entre vos y el equipo. No compartas contraseñas ni datos de tarjetas, tampoco en capturas.</p>
   </div>
  </section>

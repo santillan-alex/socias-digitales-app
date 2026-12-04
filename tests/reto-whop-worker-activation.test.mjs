@@ -27,7 +27,7 @@ test('production activation has an exact signed merchant payment receipt and qua
 })
 test('one production schedule processes exact inbox every two minutes through the existing authenticated worker',async()=>{
  const config=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'))
- assert.deepEqual(config.crons,[{path:'/api/internal/reto-whop-inbox',schedule:'*/2 * * * *'}])
+ assert.deepEqual(config.crons,[{path:'/api/internal/reto-whop-inbox',schedule:'*/2 * * * *'},{path:'/api/internal/reto-envio-cliente-retention',schedule:'0 6 * * *'}])
  const route=await readFile(new URL('../src/app/api/internal/reto-whop-inbox/route.ts',import.meta.url),'utf8')
  assert.match(route,/autorizarCronWhopReto\(request\.headers\.get\('authorization'\)\)/)
 })
@@ -35,7 +35,7 @@ test('cron accepts only the public host or exact Vercel production deployment ho
  const route=await readFile(new URL('../src/app/api/internal/reto-whop-inbox/route.ts',import.meta.url),'utf8')
  const output=ts.transpileModule(route,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const module={exports:{}},calls=[];let enabled=true
- const mocks={'@/lib/reto-whop-inbox-server':{whopInboxWorkerHabilitado:()=>enabled,autorizarCronWhopReto:auth=>auth==='Bearer fixture',procesarInboxWhopReto:async()=>{calls.push('worker');return {status:'lista'}}},'@/lib/reto-prizes-server':{reconciliarPremiosReto:async()=>{calls.push('prizes');return null}}}
+ const mocks={'@/lib/reto-whop-inbox-server':{whopInboxWorkerHabilitado:()=>enabled,autorizarCronWhopReto:auth=>auth==='Bearer fixture',procesarInboxWhopReto:async()=>{calls.push('worker');return {status:'lista'}}},'@/lib/reto-prizes-server':{reconciliarPremiosReto:async()=>{calls.push('prizes');return null}},'@/lib/reto-venta-email-server':{procesarVentaEmailReto:async()=>{calls.push('emails');return {status:'disabled'}}}}
  new Function('require','module','exports',output)(name=>mocks[name],module,module.exports)
  const env=['VERCEL_URL','VERCEL_PROJECT_PRODUCTION_URL'],saved=env.map(k=>process.env[k])
  try{
@@ -43,12 +43,12 @@ test('cron accepts only the public host or exact Vercel production deployment ho
   const invoke=(url,auth='Bearer fixture')=>module.exports.GET(new Request(url,{headers:auth?{authorization:auth}:{}}))
   const path='/api/internal/reto-whop-inbox'
   for(const url of ['https://app.sociasdigitales.com','https://fixture-deployment.vercel.app','https://fixture-project.vercel.app'])assert.equal((await invoke(url+path)).status,200)
-  assert.equal(calls.length,6)
+  assert.equal(calls.length,9)
   for(const url of ['https://other.vercel.app'+path,'https://fixture-deployment.vercel.app.evil.invalid'+path,'http://fixture-deployment.vercel.app'+path,'https://fixture-project.vercel.app'+path+'?retry=1','https://fixture-project.vercel.app'+path+'/'])assert.equal((await invoke(url)).status,404)
   assert.equal((await invoke('https://fixture-deployment.vercel.app'+path,'')).status,401)
   assert.equal((await invoke('https://app.sociasdigitales.com'+path,'Bearer wrong')).status,401)
   process.env.VERCEL_URL='other.invalid';assert.equal((await invoke('https://other.invalid'+path)).status,404)
   enabled=false;assert.equal((await invoke('https://app.sociasdigitales.com'+path)).status,404)
-  assert.equal(calls.length,6)
+  assert.equal(calls.length,9)
  }finally{env.forEach((key,i)=>saved[i]===undefined?delete process.env[key]:process.env[key]=saved[i])}
 })

@@ -9,6 +9,7 @@ let selected=3
 const tabs=load('src/app/reto-diciembre/RetoClassroomTabs.tsx',{'./RetoClassroom.module.css':{default:styles},react:{...React,useEffect:()=>{},useState:initial=>[selected??initial,()=>{}],useRef:()=>({current:[]})}})
 const sequence=load('src/lib/reto-class-sequence.ts')
 const Classroom=load('src/app/reto-diciembre/RetoClassroom.tsx',{
+ '@/components/reto/RetoPrizeProgress':load('src/components/reto/RetoPrizeProgress.tsx',{'@/app/reto-diciembre/RetoClassroom.module.css':{default:styles}}),
  'next/link':{default:tag('a',['prefetch'])},'next/image':{default:tag('img',['priority'])},
  './RetoClassroomTabs':tabs,'./RetoClassroom.module.css':{default:styles},'./RetoVideo':{default:({id,registro,completada})=>React.createElement('div',{'data-private-player':id,'data-registro':String(registro===true),'data-completada':String(completada===true)},'Reproductor autorizado')},
  '@/lib/reto-class-sequence':sequence,'@/lib/catalogo-personal':{aliasCatalogoPersonal:()=>true},'@/lib/reto-whatsapp-group-server':{grupoWhatsAppRetoValido:()=>null},
