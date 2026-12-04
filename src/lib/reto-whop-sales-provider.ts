@@ -2,6 +2,7 @@ import 'server-only'
 import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {comprobarConexionWhop,leerAcotado} from './whop-connection-server'
 import {RETO_BUSINESS_MAX_MINOR,type MonedaReto} from './reto-business'
+import {lineasComisionInterna} from './reto-comisiones-internas'
 
 // Only documented, merchant-scoped read endpoints; no buyer or raw provider
 // payload is returned. The orchestration layer must additionally prove Reto
@@ -225,6 +226,46 @@ export async function leerVentaWhopReto(paymentId:string,env:Env=process.env,tra
   if(!base)return {estado:'incompleto'}
   return 'reason' in base?review(paymentId,base.reason):await prove(base.base,client.get,now)
  }catch{return {estado:'error'}}
+}
+
+// Official PaymentFee families and origins. An unknown, missing, incomplete,
+// affiliate, marketplace, return or dispute fee is not evidence of no commission.
+const NON_AFFILIATE_FEE_ORIGINS=new Set(['stripe_domestic_processing_fee','stripe_international_processing_fee','stripe_fixed_processing_fee','stripe_billing_fee','stripe_radar_fee','sales_tax_remittance','stripe_sales_tax_fee','whop_processing_fee','crypto_fee','stripe_standard_processing_fee','paypal_fee','stripe_payout_fee','apple_processing_fee','buyer_fee','sezzle_processing_fee','splitit_processing_fee','platform_balance_processing_fee','payment_processing_percentage_fee','payment_processing_fixed_fee','cross_border_percentage_fee','fx_percentage_fee','orchestration_percentage_fee','three_ds_fixed_fee','billing_percentage_fee','revshare_percentage_fee','application_fee','high_risk_merchant_fee','economic_intelligence_percentage_fee'])
+/** Reporting-only USD total at charge time; never use it for ranking or
+ * commission. Require all known price/fee/tax/discount fields and exact sum
+ * of the already independently verified physical lines. No inferred rate. */
+function manualGrossUSD(raw:unknown,grossMinor:number):number|null{
+ if(!obj(raw)||!Array.isArray(raw.line_items))return null
+ const usd=money(raw.usd_total),equal=(x:unknown)=>{const v=money(x);return v?.currency==='ARS'&&v.minor===grossMinor},none=(x:unknown)=>{if(x===null)return true;const v=money(x,true);return v?.currency==='ARS'&&v.minor===0}
+ if(usd?.currency!=='USD'||!equal(raw.presentment_total)||!equal(raw.subtotal)||!equal(raw.total)||!equal(raw.amount_charged)||!none(raw.tax_amount)||!none(raw.presentment_tax_amount)||!none(raw.surcharge)||raw.promo_code_id!==null)return null
+ let sum=BigInt(0);for(const l of raw.line_items){if(!obj(l)||!none(l.discount_amount))return null;const v=money(l.subtotal);if(v?.currency!=='ARS')return null;sum+=BigInt(v.minor)}
+ return sum===BigInt(grossMinor)?usd.minor:null
+}
+function exactManualLines(raw:unknown){if(!obj(raw)||!Array.isArray(raw.line_items))return null;return lineasComisionInterna(raw.line_items.map(x=>obj(x)?{productId:x.product_id,variantId:x.variant_id,quantity:x.quantity}:null))}
+/** A narrow, read-only proof for the exceptional multi-product commission.
+ * Unlike affiliate_unverified, requires explicit null membership affiliate,
+ * complete known non-affiliate fees, exact distinct buyer vs selected subject,
+ * exact paid ARS total and stable multi-line evidence. Returns no buyer data. */
+export async function leerPagoWhopSinComisionInterna(paymentId:string,selectedWhopUserId:string,expectedGrossMinor:number,env:Env=process.env,transport:typeof fetch=fetch,now=new Date()):Promise<{paymentId:string;grossMinor:number;paidAt:string;updatedAt:string;lines:string[];rateBps:3000;providerGrossUSDMinor:number|null}|null>{
+ if(!id(paymentId,PAY)||!id(selectedWhopUserId,USER)||!Number.isSafeInteger(expectedGrossMinor)||expectedGrossMinor<1||expectedGrossMinor>RETO_BUSINESS_MAX_MINOR||!Number.isFinite(now.getTime()))return null
+ try{const client=await reader(env,transport);if(!client)return null
+  const first=await client.get('/payments/'+paymentId);if(first.estado!=='lista')return null
+  const p=paymentBase(first.raw,paymentId,now),lines=exactManualLines(first.raw)
+  if(!p||!('base' in p)||!lines||p.base.grossCurrency!=='ARS'||p.base.grossMinor!==expectedGrossMinor||p.base.buyerId===selectedWhopUserId||!lines.some(x=>x.startsWith(p.base.productId+':'+p.base.variantId+':')))return null
+  const b=p.base,[membership,fees]=await Promise.all([client.get('/memberships/'+b.membershipId),client.get('/payments/'+paymentId+'/fees')])
+  if(membership.estado!=='lista'||!obj(membership.raw)||membership.raw.id!==b.membershipId||!obj(membership.raw.account)||membership.raw.account.id!==WHOP_EXPECTED_BUSINESS||membership.raw.product_id!==b.productId||membership.raw.variant_id!==b.variantId||membership.raw.user_id!==b.buyerId||membership.raw.affiliate!==null)return null
+  if(fees.estado!=='lista'||!obj(fees.raw)||!Array.isArray(fees.raw.data)||fees.raw.data.length<1||fees.raw.data.length>MAX_FEES||!obj(fees.raw.page_info)||fees.raw.page_info.has_next_page!==false||fees.raw.page_info.has_previous_page!==false||fees.raw.data.some(f=>!obj(f)||!knownFeeFamily(f.type)||f.type==='affiliate_program_fee'||typeof f.origin!=='string'||!NON_AFFILIATE_FEE_ORIGINS.has(f.origin)))return null
+  // Only a verified uniform 30% seller program is supported. Do not assume
+  // every product in a past cart uses the same rate; even one unknown/mixed
+  // product blocks the manual declaration. Current product rates are checked
+  // in addition to Flor's explicit order-specific attestation.
+  const products=[...new Set(lines.map(line=>line.split(':')[0]))];if(products.length>12)return null
+  for(let i=0;i<products.length;i+=4){const part=products.slice(i,i+4),checked=await Promise.all(part.map(product=>client.get('/products/'+product)));if(checked.some((r,index)=>r.estado!=='lista'||!obj(r.raw)||r.raw.id!==part[index]||!obj(r.raw.account)||r.raw.account.id!==WHOP_EXPECTED_BUSINESS||r.raw.global_affiliate_status!=='enabled'||r.raw.global_affiliate_percentage!==30||!(r.raw.member_affiliate_status==='disabled'||r.raw.member_affiliate_status==='enabled'&&r.raw.member_affiliate_percentage===30)))return null}
+  const again=await client.get('/payments/'+paymentId);if(again.estado!=='lista')return null;const q=paymentBase(again.raw,paymentId,now),againLines=exactManualLines(again.raw)
+  if(!q||!('base' in q)||!sameBase(b,q.base)||!againLines||JSON.stringify(againLines)!==JSON.stringify(lines))return null
+  const usd=manualGrossUSD(first.raw,b.grossMinor),againUSD=manualGrossUSD(again.raw,b.grossMinor)
+  return {paymentId,grossMinor:b.grossMinor,paidAt:b.paidAt,updatedAt:b.updatedAt,lines,rateBps:3000,providerGrossUSDMinor:usd!==null&&usd===againUSD?usd:null}
+ }catch{return null}
 }
 
 /** Complete bounded recent scan by merchant, optionally filtered to an explicit

@@ -69,8 +69,9 @@ export function proyectarHistoriasReto(raw:unknown,now=new Date()):HistoriasReto
  const end=argentinaDay(now);if(end===null)return null
  const ids=new Set<string>(),approved:Approved[]=[],total=empty(),sources=new Map<Provider,Acc>()
  for(const row of raw.ventas){
-  if(!obj(row)||!idReto(row.id)||ids.has(row.id)||row.isTest!==raw.vistaPrevia||!PROVIDERS.includes(row.provider as Provider)||!['manual','whop'].includes(String(row.origin))||!['pending','approved','rejected','reversed'].includes(String(row.state))||!fechaVentaReto(row.saleDate,now))return null
+  if(!obj(row)||!idReto(row.id)||ids.has(row.id)||row.isTest!==raw.vistaPrevia||!PROVIDERS.includes(row.provider as Provider)||!['manual','whop','internal'].includes(String(row.origin))||!['pending','approved','rejected','reversed'].includes(String(row.state))||!fechaVentaReto(row.saleDate,now))return null
   ids.add(row.id)
+  if(row.origin==='internal'&&(row.isTest!==false||row.provider!=='whop'||row.state!=='approved'||row.currency!=='ARS'||row.verifiedCommissionCurrency!=='USD'||typeof row.internalPaidAt!=='string'||!Number.isFinite(Date.parse(row.internalPaidAt))||row.internalGrossWhopUSDMinor!==null&&!minor(row.internalGrossWhopUSDMinor)||row.providerReview!==undefined))return null
   // A quarantined provider credit remains immutable history, not revenue.
   // Don't count it in any period, source or export; require exact redaction.
   if(row.providerReview===true){

@@ -81,10 +81,31 @@ export async function proyectarVentasReto(auth:AuthVentasReto,rows:Record<string
   return dto(row,credits.get(String(row.id)),auth.admin?names.get(String(row.owner_id)):undefined,status==='clear'?undefined:status)
  })
 }
+/** Source-specific recognized sale DTO. A separate privileged reader supplies
+ * only exact clear recognized internal balances, never a Whop import or receipt. */
+export function proyectarReconocimientoInternoReto(row:unknown,owner:string|null,nombre?:string):VentaReto|null{
+ if(!row||typeof row!=='object'||Array.isArray(row))return null
+ const x=row as Record<string,unknown>
+ if(Object.keys(x).sort().join(',')!=='commission_usd_minor,declared_at,gross_ars_minor,id,owner_id,paid_at,provider_gross_usd_minor,sale_date'||!idReto(x.id)||!idReto(x.owner_id)||owner!==null&&x.owner_id!==owner||esCuentaPrueba(x.owner_id)||!retoExperienciaNuevaPara(x.owner_id)||typeof x.sale_date!=='string'||!/^2026-12-\d{2}$/.test(x.sale_date)||typeof x.declared_at!=='string'||!Number.isFinite(Date.parse(x.declared_at))||typeof x.paid_at!=='string'||!Number.isFinite(Date.parse(x.paid_at)))return null
+ const gross=minor(x.gross_ars_minor),commission=minor(x.commission_usd_minor),whopUSD=x.provider_gross_usd_minor===null?null:minor(x.provider_gross_usd_minor);if(gross===null||commission===null||x.provider_gross_usd_minor!==null&&whopUSD===null)return null
+ return {id:x.id,provider:'whop',origin:'internal',saleDate:x.sale_date,currency:'ARS',grossMinor:gross,commissionCurrency:'USD',commissionMinor:commission,state:'approved',revision:1,isTest:false,submittedAt:x.declared_at,verifiedGrossMinor:gross,verifiedCommissionCurrency:'USD',verifiedCommissionMinor:commission,internalPaidAt:new Date(x.paid_at).toISOString(),internalGrossWhopUSDMinor:whopUSD,...(nombre?{nombre}:{})}
+}
+async function leerReconocimientosReto(auth:AuthVentasReto):Promise<VentaReto[]>{
+ if(auth.test)return []
+ const session=await createClient(),q=await session.auth.getClaims(),claims=q.data?.claims
+ if(q.error||claims?.sub!==auth.user.id||!idReto(claims.session_id))throw Error('Invalid recognition session')
+ const r=await auth.db.rpc('leer_reto_reconocimientos_internos',{p_actor:auth.user.id,p_session:claims.session_id,p_role:auth.admin?'admin':'alumna'},{count:'exact'}).limit(500)
+ if(r.error||!Array.isArray(r.data)||r.count!==r.data.length)throw Error('Incomplete internal recognition')
+ const names=new Map<string,string>(),ids=new Set<string>()
+ if(auth.admin){const owners=[...new Set(r.data.map(x=>x.owner_id))];if(owners.some(x=>!idReto(x)))throw Error('Invalid owner');for(let i=0;i<owners.length;i+=100){const part=owners.slice(i,i+100),r2=await auth.db.from('perfiles').select('id,nombre').in('id',part);if(r2.error||!Array.isArray(r2.data)||r2.data.length!==part.length)throw Error('Incomplete accounts');for(const p of r2.data){if(!part.includes(p.id)||names.has(p.id))throw Error('Invalid account');names.set(p.id,typeof p.nombre==='string'&&p.nombre.trim()?p.nombre.trim().slice(0,120):'Alumna')}}}
+ return r.data.map(row=>{const dto=proyectarReconocimientoInternoReto(row,auth.admin?null:auth.user.id,auth.admin?names.get(row.owner_id):undefined);if(!dto||ids.has(dto.id))throw Error('Invalid internal recognition');ids.add(dto.id);return dto})
+}
 export async function leerVentasReto(auth:AuthVentasReto){
  const q=auth.db.from(table).select(fields,{count:'exact'}).order('submitted_at',{ascending:false}).order('id').limit(1000),r=await (auth.admin?q:q.eq('owner_id',auth.user.id))
  if(r.error||!Array.isArray(r.data)||r.count!==r.data.length)throw Error('Incomplete history')
- return proyectarVentasReto(auth,r.data.filter(row=>retoExperienciaNuevaPara(row.owner_id)))
+ const [ventas,reconocimientos]=await Promise.all([proyectarVentasReto(auth,r.data.filter(row=>retoExperienciaNuevaPara(row.owner_id))),leerReconocimientosReto(auth)])
+ const ids=new Set(ventas.map(v=>v.id));if(ventas.length+reconocimientos.length>1000||reconocimientos.some(v=>ids.has(v.id)))throw Error('Incomplete history')
+ return [...ventas,...reconocimientos].sort((a,b)=>Date.parse(b.submittedAt)-Date.parse(a.submittedAt)||a.id.localeCompare(b.id))
 }
 export async function leerDesgloseReto(auth:AuthVentasReto):Promise<{plataforma:string;negocio:NegocioReto}[]>{
  if(auth.admin)throw Error('Own summary only')

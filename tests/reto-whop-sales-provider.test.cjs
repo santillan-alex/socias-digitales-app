@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
 const code=ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/lib/reto-whop-sales-provider.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+function loadRules(file,deps={}){const m={exports:{}};new Function('require','module','exports',ts.transpileModule(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(n=>deps[n]??require(n),m,m.exports);return m.exports}
+const catalogRules=loadRules('src/lib/reto-catalogo.ts'),businessRules=loadRules('src/lib/reto-business.ts',{'./reto-catalogo':catalogRules}),commissionRules=loadRules('src/lib/reto-comisiones-internas.ts',{'./reto-catalogo':catalogRules,'./reto-business':businessRules})
 const SELLER='biz_wCQ2aqZn3wJXuV',PAY='pay_Fixture',MEM='mem_Fixture',PROD='prod_Fixture',PLAN='plan_Fixture',BUYER='user_Buyer',AFF='aff_Fixture',OWNER='user_Affiliate'
 const OTHER_PAY='pay_DiagOther',OTHER_MEM='mem_DiagOther'
 const now=new Date('2026-12-03T15:00:00.000Z'),env={VERCEL_ENV:'production',WHOP_ENVIRONMENT:'production',WHOP_API_KEY:'fixture-api-key-never-projected'}
@@ -13,7 +15,7 @@ const list=(data=[pay({})],page={})=>({data,page_info:{has_next_page:false,has_p
 const json=(x,status=200)=>Response.json(x,{status})
 function fixture(opts={}){
  const paths=[];let payReads=0,identities=0,pages=0
- const deps={'server-only':{},'./whop-connection':{WHOP_EXPECTED_BUSINESS:SELLER},'./reto-business':{RETO_BUSINESS_MAX_MINOR:100_000_000_000},'./whop-connection-server':{comprobarConexionWhop:async()=>{identities++;return opts.identity??{estado:'verificado',cuenta:{id:SELLER}}},leerAcotado:async r=>opts.badJson?Promise.reject(Error('secret')):r.json()}}
+ const deps={'./reto-comisiones-internas':commissionRules,'server-only':{},'./whop-connection':{WHOP_EXPECTED_BUSINESS:SELLER},'./reto-business':{RETO_BUSINESS_MAX_MINOR:100_000_000_000},'./whop-connection-server':{comprobarConexionWhop:async()=>{identities++;return opts.identity??{estado:'verificado',cuenta:{id:SELLER}}},leerAcotado:async r=>opts.badJson?Promise.reject(Error('secret')):r.json()}}
  const m={exports:{}};new Function('require','module','exports',code)(n=>deps[n]??require(n),m,m.exports)
  const f=async(raw,req)=>{
   const u=new URL(raw);assert.equal(u.origin,'https://api.whop.com');assert.equal(req.method,'GET');assert.equal(req.redirect,'error');assert.equal(req.cache,'no-store');assert.equal(req.headers.Authorization,'Bearer '+env.WHOP_API_KEY);assert.equal(req.headers['Api-Version-Date'],'2026-11-30')
@@ -25,6 +27,7 @@ function fixture(opts={}){
   if(u.pathname==='/api/v1/payments/'+PAY){payReads++;return opts.payStatus?json({private:'private'},opts.payStatus):json(payReads>1&&opts.again?opts.again:opts.pay??pay({}))}
   if(u.pathname==='/api/v1/memberships/'+MEM)return opts.memberStatus?json({private:'private'},opts.memberStatus):json(opts.member??membership({}))
   if(u.pathname==='/api/v1/payments/'+PAY+'/fees')return opts.feeStatus?json({private:'private'},opts.feeStatus):json(opts.fees??fees())
+  if(u.pathname.startsWith('/api/v1/products/')){const id=u.pathname.split('/').at(-1);return json({id,account:{id:SELLER},global_affiliate_status:'enabled',global_affiliate_percentage:30,member_affiliate_status:'disabled',member_affiliate_percentage:null,...opts.productRates?.[id]})}
   return json({},404)
  }
  return {m:m.exports,f,paths,get identities(){return identities},get payReads(){return payReads}}
@@ -157,4 +160,19 @@ test('admin fee diagnostic route is read-only, requires verified admin authoriza
  assert.equal((await m.exports.GET(req())).status,403);assert.equal(calls,0)
  allowed=true;assert.equal((await m.exports.GET(req('?paymentId=pay_other'))).status,400);assert.equal(calls,0)
  const r=await m.exports.GET(req());assert.equal(r.status,200);assert.equal(calls,1);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.equal(m.exports.POST,undefined)
+})
+
+test('internal exceptional commission requires exact distinct buyer, multiple paid physical pairs, explicit affiliate null and complete known non-affiliate fees',async()=>{
+ const lines=[{product_id:PROD,variant_id:PLAN,quantity:1},{product_id:'prod_Second',variant_id:'plan_Second',quantity:2},{product_id:'prod_Third',variant_id:'plan_Third',quantity:1}],basePay=pay({line_items:lines}),baseMember=membership({affiliate:null}),baseFees=fees([{type:'processing_fee',origin:'payment_processing_percentage_fee'},{type:'whop_fee',origin:'whop_processing_fee'}]),lookup=(opts={},subject=OWNER)=>{const f=fixture({pay:basePay,member:baseMember,fees:baseFees,...opts});return f.m.leerPagoWhopSinComisionInterna(PAY,subject,1234567,env,f.f,now)}
+ assert.deepEqual(await lookup(),{paymentId:PAY,grossMinor:1234567,paidAt:'2026-12-02T03:01:00.000Z',updatedAt:'2026-12-02T03:02:00.000Z',lines:['prod_Fixture:plan_Fixture:1','prod_Second:plan_Second:2','prod_Third:plan_Third:1'],rateBps:3000,providerGrossUSDMinor:null})
+ for(const opts of [{productRates:{prod_Second:{global_affiliate_percentage:40}}},{productRates:{prod_Third:{global_affiliate_percentage:null}}},{productRates:{prod_Third:{member_affiliate_status:'enabled',member_affiliate_percentage:40}}},{productRates:{prod_Third:{account:{id:'biz_other'}}}},{member:membership({affiliate:undefined})},{member:membership({affiliate:{id:AFF,user_id:OWNER,enabled:false}})},{member:membership({affiliate:{id:AFF,user_id:BUYER,enabled:true}})},{fees:fees([])},{fees:fees([fee()])},{fees:fees([fee({type:'other_fee',origin:'affiliate_fee'})])},{fees:fees([{type:'whop_fee',origin:'unknown'}])},{fees:fees(baseFees.data,{has_next_page:true})},{pay:pay({line_items:lines.slice(0,1)})},{pay:pay({line_items:[lines[0],lines[0]]})},{pay:pay({line_items:lines,substatus:'refunded'})},{again:pay({line_items:lines.slice(0,2)})}])assert.equal(await lookup(opts),null)
+ assert.equal(await lookup({},BUYER),null)
+})
+
+test('optional authoritative Whop charge-time USD is captured only with exact same ARS total, all line sums and no tax/surcharge/discount; never changes computation',async()=>{
+ const lines=[{product_id:PROD,variant_id:PLAN,quantity:1,subtotal:money('5000.00'),discount_amount:money('0.00')},{product_id:'prod_Second',variant_id:'plan_Second',quantity:1,subtotal:money('7345.67'),discount_amount:null}],raw=pay({line_items:lines,usd_total:money('129.58','usd'),subtotal:money('12345.67'),total:money('12345.67'),amount_charged:money('12345.67'),tax_amount:null,presentment_tax_amount:null,surcharge:null,promo_code_id:null})
+ async function run(over={},again){const f=fixture({pay:{...raw,...over},again,member:membership({affiliate:null}),fees:fees([{type:'processing_fee',origin:'payment_processing_percentage_fee'}])});return f.m.leerPagoWhopSinComisionInterna(PAY,OWNER,1234567,env,f.f,now)}
+ assert.equal((await run()).providerGrossUSDMinor,12958)
+ for(const over of [{usd_total:null},{usd_total:money('129.58','ars')},{usd_total:money('129.58','usd',3)},{tax_amount:money('1.00')},{presentment_tax_amount:undefined},{surcharge:money('1.00')},{promo_code_id:'promo_fixture'},{subtotal:money('12345.68')},{amount_charged:money('12345.68')},{line_items:[{...lines[0],subtotal:money('4999.99')},lines[1]]}])assert.equal((await run(over)).providerGrossUSDMinor,null)
+ assert.equal((await run({}, {...raw,usd_total:money('129.59','usd')})).providerGrossUSDMinor,null)
 })

@@ -8,7 +8,7 @@ const Badge=load('src/components/pedidos/EstadoPedido.tsx',{'@/lib/pedidos-segui
 function harness(){
  const vals=[],refs=[],effects=[];let cursor=0,refCursor=0
  const hooks={useState:v=>{const i=cursor++;if(!(i in vals))vals[i]=typeof v==='function'?v():v;return [vals[i],next=>{vals[i]=typeof next==='function'?next(vals[i]):next}]},useRef:v=>{const i=refCursor++;return refs[i]??={current:v}},useCallback:fn=>fn,useEffect:fn=>effects.push(fn)}
- const {default:Comp,coincideModalidadEntrega}=load('src/app/admin/pedidos/PedidosWhop.tsx',{react:hooks,'@/lib/pedidos-seguimiento-ui':ui,'@/components/pedidos/EstadoPedido':{default:Badge},'@/lib/pedidos-datos-envio-ui':dataUI,'@/components/pedidos/DatosEnvioForm':Form})
+ const {default:Comp,coincideModalidadEntrega}=load('src/app/admin/pedidos/PedidosWhop.tsx',{react:hooks,'@/lib/pedidos-seguimiento-ui':ui,'@/components/pedidos/EstadoPedido':{default:Badge},'@/lib/pedidos-datos-envio-ui':dataUI,'@/components/pedidos/DatosEnvioForm':Form,'@/components/reto/ComisionesInternas':{ComisionesInternasAdmin:()=>null},'@/lib/reto-comisiones-internas':{importePedidoComisionInterna:()=>null}})
  const render=()=>{cursor=0;refCursor=0;return Comp({habilitado:true,seguimientoHabilitado:true})}
  function all(n,fn){if(Array.isArray(n))return n.flatMap(v=>all(v,fn));if(!n||!n.props)return [];return [...(fn(n)?[n]:[]),...all(n.props.children,fn)]}
  const text=n=>Array.isArray(n)?n.map(text).join(''):typeof n==='string'?n:n?.props?text(n.props.children):''

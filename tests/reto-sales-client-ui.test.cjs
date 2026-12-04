@@ -26,7 +26,7 @@ const fixture=(opts={})=>{
   }
   return{ok:true,json:async()=>opts.payload??payload}
  }
- const deps={react,'next/navigation':{useRouter:()=>({refresh(){refreshes++}})},'@/components/SuccessCelebration':{SuccessCelebration:()=>null,useSuccessCelebration:()=>({celebration:null,celebrate(){celebrated++}})},'@/lib/reto-business':{NOMBRES_PLATAFORMA_RETO:{whop:'Whop'}},'@/components/pedidos/MisPedidos':{usePedidosPropios:enabled=>({pedidos:opts.pedidos??[],cargando:false,error:'',deshabilitado:!enabled,ocupado:false,actualizar:()=>{},tarjeta:(p,compacto)=>React.createElement('section',{className:'shipping-fixture','data-id':p.id},compacto&&'Envío de esta venta')})},'./RetoVentas.module.css':{default:new Proxy({},{get:(_,key)=>String(key)})}}
+ const deps={react,'next/navigation':{useRouter:()=>({refresh(){refreshes++}})},'@/components/SuccessCelebration':{SuccessCelebration:()=>null,useSuccessCelebration:()=>({celebration:null,celebrate(){celebrated++}})},'@/lib/reto-business':{NOMBRES_PLATAFORMA_RETO:{whop:'Whop'}},'@/components/pedidos/MisPedidos':{usePedidosPropios:enabled=>({pedidos:opts.pedidos??[],cargando:false,error:'',deshabilitado:!enabled,ocupado:false,actualizar:()=>{},tarjeta:(p,compacto)=>React.createElement('section',{className:'shipping-fixture','data-id':p.id},compacto&&'Envío de esta venta')})},'./ComisionesInternas':{default:()=>null},'./RetoVentas.module.css':{default:new Proxy({},{get:(_,key)=>String(key)})}}
  class FormDataFixture extends Map{constructor(target){super(Object.entries(target.values??{}))}}
  const m={exports:{}}
  new Function('require','module','exports','fetch','FormData','crypto',compiled)(n=>deps[n]??require(n),m,m.exports,fetch,FormDataFixture,{randomUUID(){generated++;return 'generated-sale-id'}})
