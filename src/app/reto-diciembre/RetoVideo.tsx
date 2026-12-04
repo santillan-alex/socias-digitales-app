@@ -5,8 +5,13 @@ import styles from './RetoClassroom.module.css'
 
 const ESPERA_REAL_MS=8000,MARGEN_VENCIMIENTO_MS=30000,DIFERENCIA_AVANCE=.08
 const POSTER_BIENVENIDA='/reto-diciembre/bienvenida-video.webp'
+// The existing published Envíos class only; never infer a poster from a mutable title.
+const CLASE_ENVIOS='b849196f-1841-41b4-9adf-fb224f1fbbb1'
+const POSTER_ENVIOS='/reto-diciembre/envios-poster.webp'
 export default function RetoVideo({id,registro=false,completada=false,bienvenida=false}:{id:string;registro?:boolean;completada?:boolean;bienvenida?:boolean}){
  const router=useRouter()
+ const esEnvios=!bienvenida&&id===CLASE_ENVIOS
+ const poster=bienvenida?POSTER_BIENVENIDA:esEnvios?POSTER_ENVIOS:undefined
  const [url,setUrl]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  const lock=useRef(false),reintentoAutomatico=useRef(false)
  const [version,setVersion]=useState(0),[autoplay,setAutoplay]=useState(false)
@@ -108,8 +113,9 @@ export default function RetoVideo({id,registro=false,completada=false,bienvenida
   if(previo.reproducir)void video.play().catch(()=>{/* Mobile autoplay policy: user can press Play. */})
  }
  return <div className={bienvenida?styles.welcomePlayer:"mt-4"}>
- {url?<video ref={videoActual} key={`${id}:${version}`} controls playsInline preload="metadata" aria-label={bienvenida?'Video de bienvenida':'Video de la clase'} src={url} poster={bienvenida?POSTER_BIENVENIDA:undefined} autoPlay={autoplay||undefined} className={bienvenida?styles.welcomePlayback:"aspect-video w-full rounded-xl bg-black"} onTimeUpdate={recordar} onSeeking={event=>{cancelarEspera();recordar(event)}} onSeeked={cancelarEspera} onPlay={()=>{reproduciendo.current=true}} onPlaying={()=>{reproduciendo.current=true;cancelarEspera()}} onWaiting={vigilarEspera} onStalled={vigilarEspera} onPause={event=>{cancelarEspera();if(!event.currentTarget.error)reproduciendo.current=false;recordar(event)}} onLoadedMetadata={videoListo} onEnded={()=>{cancelarEspera();reproduciendo.current=false;terminada.current=true;void guardarAvance()}} onError={recuperar}/>:
+ {url?<video ref={videoActual} key={`${id}:${version}`} controls playsInline preload="metadata" aria-label={bienvenida?'Video de bienvenida':'Video de la clase'} src={url} poster={poster} autoPlay={autoplay||undefined} className={bienvenida?styles.welcomePlayback:"aspect-video w-full rounded-xl bg-black"} onTimeUpdate={recordar} onSeeking={event=>{cancelarEspera();recordar(event)}} onSeeked={cancelarEspera} onPlay={()=>{reproduciendo.current=true}} onPlaying={()=>{reproduciendo.current=true;cancelarEspera()}} onWaiting={vigilarEspera} onStalled={vigilarEspera} onPause={event=>{cancelarEspera();if(!event.currentTarget.error)reproduciendo.current=false;recordar(event)}} onLoadedMetadata={videoListo} onEnded={()=>{cancelarEspera();reproduciendo.current=false;terminada.current=true;void guardarAvance()}} onError={recuperar}/>:
  bienvenida?<button type="button" className={styles.welcomePlay} aria-label={busy?'Cargando video de bienvenida':'Reproducir video de bienvenida'} aria-busy={busy} disabled={busy} onClick={()=>cargar()} style={{backgroundImage:`linear-gradient(0deg,#211c1984,#211c1910 55%),url("${POSTER_BIENVENIDA}")`}}><span className={styles.welcomePlayCenter}><span className={styles.welcomePlayIcon}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>{busy&&<span className={styles.welcomePlayLabel}>Cargando…</span>}</span><span className={styles.welcomePosterText} aria-hidden="true"><strong>BIENVENIDA</strong><small>RETO DICIEMBRE</small></span></button>:
+ esEnvios?<button type="button" className={styles.classPosterButton} aria-label={busy?'Cargando clase: Envíos':'Ver clase: Envíos'} aria-busy={busy} disabled={busy} onClick={()=>cargar()} style={{backgroundImage:`url("${POSTER_ENVIOS}")`}}><span className={styles.classPosterAction}><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>{busy?'Cargando…':'Ver clase'}</span></button>:
  <button type="button" className="min-h-11 rounded-full bg-[#294A38] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60" disabled={busy} onClick={()=>cargar()}>{busy?'Cargando…':'Ver clase'}</button>}
  {!bienvenida&&url&&<button type="button" disabled={busy} onClick={recargarDesdeAca} className="mt-2 min-h-11 text-left text-xs font-semibold text-[#294A38] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38] disabled:opacity-60">¿Sin sonido? Recargar desde donde estaba</button>}
  {error&&<p role="alert" className="mt-3 text-sm text-[#7C1D2A]">{error}</p>}

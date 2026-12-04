@@ -378,65 +378,65 @@
  .business .goal .goalNumber>span{display:inline;margin-left:5px;font-size:12px}
 }
 
-/* Mi negocio — a high-character editorial welcome, without changing the route. */
-.businessGreeting{position:relative;isolation:isolate;min-height:198px;padding:29px 31px;border-radius:27px;background:radial-gradient(circle at 88% 15%,#9f4560 0,transparent 44%),linear-gradient(120deg,#521a2b,#76253d 67%,#5c1b31);color:#fff8ef;box-shadow:0 13px 29px #5c1b3124;overflow:hidden}
-.businessGreeting::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(126deg,transparent 52%,#fff4e50c 52.2%,transparent 52.4%,transparent 59%,#fff4e510 59.2%,transparent 59.4%);pointer-events:none}
-.businessGreeting>div.businessWelcomeCopy{min-width:0;max-width:76%;z-index:2;position:relative}
-.businessGreeting .eyebrow{font-size:10px;letter-spacing:.20em;color:#ffccda}
-.dashboard .businessGreeting h2{font-size:clamp(39px,5.5vw,64px);line-height:1.08;letter-spacing:-.043em;font-weight:500;margin-top:10px;color:#fff8ef;overflow-wrap:anywhere}
-.businessGreeting>div.businessWelcomeCopy>p:not(.eyebrow){font-size:clamp(13px,1.6vw,16px);max-width:580px;line-height:1.6;color:#ffe7df;margin-top:11px}
-.businessEdition{position:absolute;right:18px;top:18px;z-index:2;border-color:#ffffff35;background:#ffffff14;color:#fff6ec;backdrop-filter:none;font-size:10px;letter-spacing:.015em}
-.businessEdition>span{color:#ffc8da}
-.businessEmblem{position:absolute;right:3%;bottom:-80px;width:295px;height:295px;display:grid;place-items:center;pointer-events:none;opacity:.96}
-.emblemOrbit{position:absolute;inset:10%;border:1px solid #fad9d44d;border-radius:50%;transform:rotate(-25deg)}
-.emblemOrbit::before,.emblemOrbit::after{content:"";position:absolute;inset:17px;border:1px solid #fad9d42b;border-radius:50%}.emblemOrbit::after{inset:-20px}
-.emblemStar{font-size:155px;line-height:1;color:#f5c2d7;font-family:Georgia,serif;text-shadow:0 0 28px #f4cad83a;transform:rotate(10deg)}
-.emblemDot,.emblemSmall{position:absolute;font-size:30px;color:#ffdbc8;line-height:1;top:24%;right:4%}.emblemSmall{font-size:23px;top:10%;left:11%;right:auto}
-.focusAction{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:99px;padding:9px 16px;background:#f8d7e2;color:#611c36;font-size:13px;font-weight:700;text-decoration:none;margin-top:16px;border:1px solid #f6d1dd}
+/* Mi negocio — Socias Academy, a calm business workspace. The season theme outside this panel stays untouched. */
+.negocioPanel{--reto-wine:#294a38;--reto-green:#294a38;--reto-pink:#f4cad8;--reto-rose:#ec9bb6;min-width:0}
+.negocioPanel .business{border-top:0;padding-top:0}
+.businessGreeting{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;min-width:0;padding:27px 30px;border:1px solid #e9bacb;border-radius:23px;background:#f9e5ec;color:#294a38;box-shadow:none}
+.businessGreeting>div.businessWelcomeCopy{min-width:0;flex:1;max-width:100%;position:relative}
+.businessGreeting .eyebrow{font-size:10px;letter-spacing:.16em;color:#294a38}
+.dashboard .businessGreeting h2{font-family:var(--font-playfair),Georgia,serif;font-size:clamp(36px,4.7vw,52px);line-height:1.13;letter-spacing:-.035em;font-weight:600;margin-top:8px;color:#294a38;overflow-wrap:anywhere}
+.businessGreeting>div.businessWelcomeCopy>p:not(.eyebrow){font-size:clamp(13px,1.6vw,15px);max-width:600px;line-height:1.65;color:#655b56;margin-top:9px}
+.businessEdition{position:static;display:inline-flex;flex-shrink:0;align-items:center;min-height:34px;border:1px solid #e5c5d1;border-radius:999px;background:#fffdfa;color:#294a38;padding:7px 12px;font-size:11px;font-weight:600;white-space:nowrap}
+.focusAction{display:inline-flex;align-items:center;gap:8px;min-height:44px;border-radius:99px;padding:9px 16px;background:#294a38;color:#fffdfa;font-size:13px;font-weight:700;text-decoration:none;margin-top:15px;border:1px solid #294a38}
 .dashboard .focusAction svg{width:18px;height:18px}
-.business .businessTools{gap:12px;margin-top:14px}
-.business .catalogTool{border-radius:23px;background:linear-gradient(145deg,#7a2844,#8f3754);border-color:#76243e;box-shadow:0 5px 12px #7a28441f}
-.business .catalogTool .toolCard,.business .catalogTool .toolCard strong,.business .catalogTool .toolCard small,.business .catalogTool .toolCard svg{color:#fff7f2}
-.business .catalogTool .toolCard{padding:17px 15px}
-.business .toolCard{min-height:94px;border-radius:23px;box-shadow:0 5px 14px #4d2d2808}
-.business .toolCard:nth-child(2){background:linear-gradient(160deg,#fbf2e2,#efdfc6);border-color:#e8d6bd}
-.business .toolCard:nth-child(3){background:linear-gradient(145deg,#f3f5e9,#dce9d9);border-color:#c9dbc8}
+.negocioPanel .business .businessTools{align-items:stretch;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+.negocioPanel .business .catalogTool{border-radius:20px;background:#294a38;border-color:#294a38;box-shadow:none;min-width:0}
+.business .catalogTool .toolCard,.business .catalogTool .toolCard strong,.business .catalogTool .toolCard small,.business .catalogTool .toolCard svg{color:#fffdfa}
+.business .catalogTool .toolCard{padding:15px 16px;min-height:0;background:transparent;border:0}
+.negocioPanel .business .toolCard{min-height:86px;border:1px solid #e7ddd5;border-radius:20px;padding:15px 16px;color:#294a38;box-shadow:none}
+.negocioPanel .business .catalogTool .toolCard{min-height:0;border:0;color:#fffdfa}
+.negocioPanel .business .toolCard:nth-child(2){background:#fffdfa;border-color:#e7ddd5}
+.negocioPanel .business .toolCard:nth-child(3){background:#fffdfa;border-color:#e7ddd5}
+.negocioPanel .business .toolCard>svg:first-child{width:28px;height:28px;color:#294a38}
+.negocioPanel .business .catalogTool .toolCard>svg:first-child{color:#f4cad8}
+.negocioPanel .business .toolCard>span{min-width:0}
+.negocioPanel .business .toolCard strong{font-weight:700;color:#294a38}
+.negocioPanel .business .toolCard small{color:#655b56}
+.negocioPanel .business .catalogTool .toolCard strong{color:#fffdfa}
+.negocioPanel .business .catalogTool .toolCard small{color:#e8f0e8}
 .business .goalsHeading{gap:10px;align-items:center;margin-top:30px}
 .business .goalsHeading>div{min-width:0;flex:1}
-.business .goalsHeading h3{font-family:var(--font-playfair),Georgia,serif;font-weight:600;font-size:clamp(24px,3vw,32px);line-height:1.2;color:#342526}
-.business .goalsHeading>div>.eyebrow{font-size:9px;letter-spacing:.17em}
+.business .goalsHeading h3{font-family:var(--font-playfair),Georgia,serif;font-weight:600;font-size:clamp(24px,3vw,32px);line-height:1.2;color:#294a38}
+.business .goalsHeading>div>.eyebrow{font-size:10px;letter-spacing:.14em}
 .business .goalsHeading>span{font-size:11px;color:#655b56;white-space:normal;text-align:right}
 .business .goals{gap:13px}
-.business .goal{min-width:0;border-radius:23px;padding:20px;background:linear-gradient(145deg,#fffdfa,#f9eee7);box-shadow:0 5px 17px #4d2d2806}
-.business .goal:nth-child(2){background:linear-gradient(145deg,#fbf0f5,#efd2de)}
-.business .goal:nth-child(3){background:linear-gradient(145deg,#fbf4e2,#f3e1bb)}
-.business .goalReached{border-color:#8fb49a!important;background:linear-gradient(145deg,#e5efe6,#cbe1cc)!important}
-.business .rewardIcon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#ffffffaa;color:#7c2945}
+.negocioPanel .business .goal{min-width:0;border-radius:20px;padding:20px;background:#fffdfa;border-color:#e7ddd5;box-shadow:none}
+.negocioPanel .business .goal:nth-child(2){background:#fae7ee;border-color:#e9c4d0}
+.negocioPanel .business .goal:nth-child(3){background:#fffdfa;border-color:#e7ddd5}
+.negocioPanel .business .goalReached{border-color:#b6ccba!important;background:#e8f0e8!important}
+.business .rewardIcon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#f4cad8;color:#294a38}
 .business .rewardIcon svg{width:23px;height:23px}
 .business .goalReached .rewardIcon{background:#294a38;color:#fffdfa}
-.business .goal h4{font-size:18px;font-weight:700;color:#39252a}
+.business .goal h4{font-size:18px;font-weight:700;color:#294a38}
 .business .goal progress{height:9px;border-radius:99px}
 .business .goalProgress{font-size:12px;font-weight:600;color:#655b56}
 @media(max-width:680px){
- .businessGreeting{min-height:178px;padding:24px 17px;border-radius:23px;align-items:flex-start}
- .businessGreeting>div.businessWelcomeCopy{max-width:100%;padding-top:17px}
- .dashboard .businessGreeting h2{font-size:clamp(38px,10vw,49px);max-width:100%}
- .businessEdition{padding:5px 8px;top:11px;right:11px;font-size:9px}
- .businessEdition>span{font-size:12px}
- .businessEmblem{right:-63px;bottom:-72px;width:215px;height:215px;opacity:.25}
- .emblemStar{font-size:115px}
- .business .businessTools{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
- .business .catalogTool{grid-column:1/-1;border-radius:20px}
- .business .toolCard{min-height:80px;padding:12px 11px;border-radius:17px;gap:7px}
- .business .toolCard>svg:first-child{width:22px;height:22px}
+ .businessGreeting{padding:20px 16px;border-radius:20px;flex-direction:column;gap:13px}
+ .businessGreeting>div.businessWelcomeCopy{max-width:100%}
+ .dashboard .businessGreeting h2{font-size:clamp(32px,9vw,43px);max-width:100%}
+ .businessEdition{padding:5px 9px;font-size:10px;min-height:29px}
+ .negocioPanel .business .businessTools{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+ .business .catalogTool{grid-column:1/-1;border-radius:18px}
+ .negocioPanel .business .toolCard{min-height:80px;padding:12px 11px;border-radius:17px;gap:7px}
+ .negocioPanel .business .toolCard>svg:first-child{width:22px;height:22px}
  .business .toolCard strong{font-size:12px}
  .business .toolCard small{font-size:10px}
  .business .goals{grid-template-columns:minmax(0,1fr)}
- .business .goal{padding:16px}
+ .negocioPanel .business .goal{padding:16px}
  .business .goalsHeading>span{font-size:10px;max-width:91px}
 }
-@media(max-width:360px){.business .toolCard>svg:last-child{width:14px;height:14px}.businessGreeting{padding-inline:15px}.dashboard .businessGreeting h2{font-size:36px}.business .toolCard strong{font-size:11px}.business .toolCard small{font-size:9px}}
-@media(prefers-reduced-motion:no-preference){.emblemStar{animation:retoEmblem .75s cubic-bezier(.16,.6,.3,1) both}@keyframes retoEmblem{from{transform:rotate(-12deg) scale(.84);opacity:.55}to{transform:rotate(10deg) scale(1);opacity:1}}.business .goal{transition:transform .22s ease,box-shadow .22s ease}.focusAction{transition:background .2s ease,transform .2s ease}@media(hover:hover){.business .goal:hover{transform:translateY(-3px);box-shadow:0 10px 23px #4d2d2814}.focusAction:hover{transform:translateY(-2px);background:#fff0f4}}}
+@media(max-width:360px){.business .toolCard>svg:last-child{width:14px;height:14px}.businessGreeting{padding-inline:14px}.dashboard .businessGreeting h2{font-size:32px}.business .toolCard strong{font-size:11px}.business .toolCard small{font-size:9px}}
+@media(prefers-reduced-motion:no-preference){.focusAction{transition:background-color .16s ease}@media(hover:hover){.focusAction:hover{background:#376049}.negocioPanel .business .toolCard:not(.catalogTool .toolCard):hover{border-color:#c9d7c9}}}
 
 /* Módulos reales del Reto: compactos y desplegables, con avance por módulo. */
 .moduloAula{display:grid;gap:17px;min-width:0}
@@ -494,3 +494,11 @@
 @media(max-width:680px){.moduloAula{gap:12px}.moduloAulaHeading{padding:19px 15px;border-radius:20px}.moduloAulaHeading>div>p:last-child{font-size:12px}.moduloAulaBadge{flex-basis:48px;height:48px}.dashboard .moduloAulaBadge svg{width:23px;height:23px}.moduloCard{border-radius:20px}.moduloSummary{gap:10px;padding:14px 12px;min-height:100px;border-radius:19px}.moduloIcon{width:40px;height:40px;border-radius:12px}.dashboard .moduloIcon svg{width:22px;height:22px}.moduloFlecha{width:34px;height:34px}.dashboard .moduloFlecha svg{width:17px;height:17px}.moduloTitulo{font-size:18px}.moduloKicker{font-size:9px;letter-spacing:.09em}.moduloKicker>span{font-size:8px;padding:3px 6px}.moduloDescripcion,.moduloConteo{font-size:10px}.moduloContenido{padding:13px 10px}.moduloLecciones{grid-template-columns:minmax(0,1fr);gap:8px}.moduloLeccion{padding:12px}.moduloLeccionNumero{min-width:39px;min-height:39px;font-size:17px}.dashboard .moduloLeccion h3{font-size:15px}}
 @media(max-width:360px){.moduloAulaHeading{padding:15px 12px}.dashboard .moduloAulaHeading h2{font-size:28px}.moduloAulaBadge{flex-basis:36px;height:36px}.moduloSummary{gap:8px;padding:12px 10px}.moduloIcon{width:33px;height:33px}.moduloFlecha{width:29px;height:29px}.moduloTitulo{font-size:16px}.moduloLeccionCabecera{gap:7px}.moduloLeccionIcono{width:22px;height:22px}}
 @media(prefers-reduced-motion:no-preference){.moduloSummary{transition:filter .18s}.moduloFlecha svg{transition:transform .18s}.moduloProgreso::-webkit-progress-value{transition:width .2s}@media(hover:hover){.moduloSummary:hover{filter:saturate(1.14)}}}
+
+/* Published Envíos lesson: a lightweight, genuine picture poster, not a media request. */
+.classPosterButton{position:relative;display:flex;align-items:flex-end;justify-content:flex-end;width:100%;min-width:0;aspect-ratio:16/9;padding:clamp(8px,2vw,14px);overflow:hidden;border:0;border-radius:13px;background-color:#701f32;background-size:cover;background-position:center;background-repeat:no-repeat;cursor:pointer}
+.classPosterButton:disabled{cursor:wait}
+.classPosterButton:focus-visible{outline:3px solid #701f32;outline-offset:3px}
+.classPosterAction{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;max-width:100%;padding:8px 12px;border-radius:999px;background:#fffdfa;color:#701f32;box-shadow:0 3px 12px #211c194d;font-family:inherit;font-size:12px;font-weight:700;line-height:1.15;white-space:nowrap}
+.dashboard .classPosterAction svg{flex:none;width:16px;height:16px}
+@media(max-width:359px){.classPosterAction{font-size:11px;gap:3px;padding:7px 9px;min-height:32px}}
