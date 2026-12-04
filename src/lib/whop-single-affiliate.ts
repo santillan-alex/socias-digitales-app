@@ -76,12 +76,13 @@ export function singleCodeDto(x:unknown,ownerId:string):SingleCodeRecord|null{
 export function projectVerifiedNativeManifest(binding:BoundAffiliate,manifest:unknown,rawSnapshot:unknown,now=Date.now()):Record<string,string>{
  const s=mirrorSnapshot(rawSnapshot,now)
  if(binding.sellerId!==WHOP_EXPECTED_BUSINESS||!AFF.test(binding.affiliateId)||!USER.test(binding.userId)||!CODE.test(binding.code)||!s||s.publico.estado!=='lista'||!obj(rawSnapshot)||!Array.isArray(rawSnapshot.items)||!obj(manifest)||manifest.sellerId!==binding.sellerId||manifest.affiliateId!==binding.affiliateId||manifest.userId!==binding.userId||manifest.code!==binding.code||!Array.isArray(manifest.assets)||manifest.assets.length>60)return {}
- const rows=rawSnapshot.items as MirrorPrivate[],out:Record<string,string>={}
+ const rows=rawSnapshot.items as MirrorPrivate[],out:Record<string,string>={},seen=new Set<string>()
  for(const a of manifest.assets){
-  if(!obj(a)||!mirrorId(a.productId)||typeof a.variantId!=='string'||!PLAN.test(a.variantId)||typeof a.url!=='string'||codeFromNativeLink(a.url)!==binding.code||out[a.productId])return {}
+  if(!obj(a)||!mirrorId(a.productId)||typeof a.variantId!=='string'||!PLAN.test(a.variantId)||typeof a.url!=='string'||codeFromNativeLink(a.url)!==binding.code||seen.has(a.productId))return {}
   const p=rows.find(x=>x.productId===a.productId&&x.variantId===a.variantId)
   if(!p||nativeProductLink(a.url)?.productUrl!==p.productoUrl)return {}
-  out[a.productId]=a.url
+  seen.add(a.productId)
+  if(p.agotado!==true)out[a.productId]=a.url
  }
  return out
 }

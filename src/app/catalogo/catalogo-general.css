@@ -228,6 +228,25 @@
 [data-catalogo-general] .sd-catalog-grid article > p.mt-auto {
   padding-top: 12px; font: 700 17px/1.45 var(--font-dm-sans), sans-serif; color: var(--catalog-wine); font-variant-numeric: tabular-nums;
 }
+/* Stock status: compact editorial label over the photo, never another card or a clickable offer. */
+[data-catalogo-general] .sd-catalog-stock-badge {
+  position: absolute; z-index: 2; inset: clamp(8px, 1.2vw, 14px) auto auto clamp(8px, 1.2vw, 14px);
+  display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% - 16px);
+  padding: 7px 11px; border: 1px solid rgba(255,249,242,.72); border-radius: 5px;
+  background: rgba(115,30,49,.94); color: #fff9f2;
+  box-shadow: 0 3px 9px rgba(64,12,24,.14);
+  font: 700 10px/1.2 var(--font-dm-sans), sans-serif; letter-spacing: .15em;
+  text-transform: uppercase; pointer-events: none;
+}
+[data-catalogo-general] .sd-catalog-stock-badge::before {
+  content: ''; width: 5px; height: 5px; border-radius: 50%; flex: none; background: #f1c7d1;
+}
+[data-catalogo-general] .sd-catalog-stock-action {
+  margin-top: 13px; min-height: 46px; width: 100%; padding: 10px 12px;
+  border: 1px solid #d9c5c9; border-radius: 9px; background: #efe3e4; color: #77515a;
+  font: 600 12px/1.3 var(--font-dm-sans), sans-serif; text-align: center;
+  cursor: not-allowed; opacity: 1;
+}
 /* General link, manual personal link and checkout button share one strong, filled action. */
 [data-catalogo-general] .sd-catalog-grid :is(article, .sd-catalog-item) > a,
 [data-catalogo-general] .sd-catalog-grid article > :is(div[aria-busy], div.mt-auto) > button:first-child {

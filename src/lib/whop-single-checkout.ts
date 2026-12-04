@@ -10,7 +10,7 @@ export function checkoutTuple(raw:unknown,productId:string,now=Date.now()):Check
  const s=mirrorSnapshot(raw,now)
  if(!s||s.publico.estado!=='lista'||!obj(raw)||!Array.isArray(raw.items)||!mirrorId(productId))return null
  const p=(raw.items as MirrorPrivate[]).find(x=>x.productId===productId)
- return p?.productoUrl?{sellerId:WHOP_EXPECTED_BUSINESS,productId,variantId:p.variantId,productUrl:p.productoUrl,priceARS:p.priceARS}:null
+ return p?.productoUrl&&p.agotado!==true?{sellerId:WHOP_EXPECTED_BUSINESS,productId,variantId:p.variantId,productUrl:p.productoUrl,priceARS:p.priceARS}:null
 }
 /** Render-only: validate the fresh snapshot once for the entire set of cards.
  * This returns IDs, never destinations, and does not cache any authorization.
@@ -18,7 +18,7 @@ export function checkoutTuple(raw:unknown,productId:string,now=Date.now()):Check
 export function checkoutProductIds(raw:unknown,productIds:readonly string[],limit:number,now=Date.now()):string[]{
  const s=mirrorSnapshot(raw,now)
  if(!s||s.publico.estado!=='lista'||!obj(raw)||!Array.isArray(raw.items))return []
- const available=new Set((raw.items as MirrorPrivate[]).filter(p=>Boolean(p.productoUrl)).map(p=>p.productId))
+ const available=new Set((raw.items as MirrorPrivate[]).filter(p=>p.agotado!==true&&Boolean(p.productoUrl)).map(p=>p.productId))
  return [...new Set(productIds)].slice(0,limit).filter(id=>available.has(id))
 }
 export function isCurrentBuyable(tuple:CheckoutTuple,product:unknown,variant:unknown,requireGlobalProgram=true):boolean{

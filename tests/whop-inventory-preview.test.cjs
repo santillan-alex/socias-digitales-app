@@ -45,7 +45,7 @@ test('gate off or wrong deployment never sends provider request, wrong account o
 })
 test('entrypoint checks origin body and active admin, gate before provider GET',async()=>{
  let calls=0,auth=403,gate=false
- const route=load('src/app/api/admin/afiliadas/productos/whop/inventory/route.ts',{'@/lib/whop-connection-server':{autorizarChequeoWhop:async()=>({status:auth}),whopJson:conn.whopJson},'@/lib/whop-inventory-server':{inventarioWhopHabilitado:()=>gate,leerInventarioWhop:async()=>{calls++;return {estado:'fixture'}}},'@/lib/metrics':{origenMetricasPermitido:(o,u)=>o===new URL(u).origin},'@/lib/class-cover-server':{leerImagenAcotada:async r=>new Uint8Array(await r.arrayBuffer())}})
+ const route=load('src/app/api/admin/afiliadas/productos/whop/inventory/route.ts',{'@/lib/whop-connection-server':{autorizarChequeoWhop:async()=>({status:auth}),whopJson:conn.whopJson},'@/lib/whop-inventory-server':{inventarioWhopHabilitado:()=>gate},'@/lib/whop-public-catalog-server':{leerInventarioWhopParaEspejo:async()=>{calls++;return {estado:'fixture'}}},'@/lib/metrics':{origenMetricasPermitido:(o,u)=>o===new URL(u).origin},'@/lib/class-cover-server':{leerImagenAcotada:async r=>new Uint8Array(await r.arrayBuffer())}})
  const url='https://example.invalid/api/admin/afiliadas/productos/whop/inventory',rq=(origin='https://example.invalid',body=undefined,query='')=>new Request(url+query,{method:'POST',headers:{origin},body})
  assert.equal(route.GET,undefined);assert.equal((await route.POST(rq())).status,403);auth=200;assert.equal((await route.POST(rq())).status,404);gate=true
  for(const q of [rq('https://other.invalid'),rq(undefined,'body'),rq(undefined,undefined,'?account=other')])assert.equal((await route.POST(q)).status,403)

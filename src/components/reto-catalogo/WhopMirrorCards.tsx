@@ -76,7 +76,7 @@ export function fuenteOptimizadaCatalogo(raw:unknown,productId:string):string|nu
  const exacta=FOTOS_IDENTICAS_REVISADAS.find(f=>f.productId===productId&&f.url===aprobada)
  return exacta&&fotoCatalogoPublica(exacta.canonUrl,exacta.canonId)===exacta.canonUrl?exacta.canonUrl:aprobada
 }
-function Foto({producto}:{producto:MirrorItem}){
+function Foto({producto,agotado=false}:{producto:MirrorItem;agotado?:boolean}){
  const [fallo,setFallo]=useState<string|null>(null),[medida,setMedida]=useState<{url:string;width:number;height:number}|null>(null),[falloOptimizado,setFalloOptimizado]=useState<string|null>(null)
  const url=producto.fotoUrl?fotoCatalogoPublica(producto.fotoUrl,producto.id):null
  const revisar=!!url&&[...ENCUADRES_NATIVOS_REVISADOS,...ENCUADRES_LOCALES_REVISADOS].some(f=>f.productId===producto.id&&f.url===url)
@@ -91,7 +91,7 @@ function Foto({producto}:{producto:MirrorItem}){
   if(!width||!height){if(fallo!==url)setFallo(url);return}
   if(medida?.url!==url||medida.width!==width||medida.height!==height)setMedida({url,width,height})
  }
- return <div className="flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#F5F1ED] p-0 text-center text-xs text-[#746A64]" style={encuadre?.frameColor&&fallo!==url?{backgroundColor:encuadre.frameColor}:undefined}>{url&&fallo!==url?<img src={url} srcSet={srcSet} sizes={srcSet?CATALOG_CARD_SIZES:undefined} alt={producto.nombre} loading="lazy" decoding="async" referrerPolicy="no-referrer" ref={imagen=>{if(imagen?.complete)medir(imagen)}} onLoad={e=>medir(e.currentTarget)} onError={()=>srcSet?setFalloOptimizado(url):setFallo(url)} className="h-full w-full object-contain" style={{transform:encuadre?`scale(${encuadre.scale})`:'none',transformOrigin:encuadre?.origin??'center'}}/>:'Foto pendiente'}</div>
+ return <div className="relative flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#F5F1ED] p-0 text-center text-xs text-[#746A64]" style={encuadre?.frameColor&&fallo!==url?{backgroundColor:encuadre.frameColor}:undefined}>{url&&fallo!==url?<img src={url} srcSet={srcSet} sizes={srcSet?CATALOG_CARD_SIZES:undefined} alt={producto.nombre} loading="lazy" decoding="async" referrerPolicy="no-referrer" ref={imagen=>{if(imagen?.complete)medir(imagen)}} onLoad={e=>medir(e.currentTarget)} onError={()=>srcSet?setFalloOptimizado(url):setFallo(url)} className="h-full w-full object-contain" style={{transform:encuadre?`scale(${encuadre.scale})`:'none',transformOrigin:encuadre?.origin??'center'}}/>:'Foto pendiente'}{agotado&&<span className="sd-catalog-stock-badge" role="status">AGOTADO</span>}</div>
 }
 export function checkoutURL(raw:unknown,general=false):string|null{
  if(typeof raw!=='string'||raw.length>300)return null
@@ -111,11 +111,24 @@ function mensajeCompraNoDisponible(status:number,diagnostic:unknown){
  }
  return 'No pudimos comprobar el enlace. Actualizá para volver a intentarlo.'
 }
-function PersonalBuy({alias,id,general=false}:{alias?:string;id:string;general?:boolean}){
+function PersonalBuy({alias,id,general=false,onAgotado}:{alias?:string;id:string;general?:boolean;onAgotado:()=>void}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');const [failed,setFailed]=useState(false),lock=useRef(false)
- async function go(){if(lock.current||busy||failed||!general&&!alias)return;lock.current=true;setBusy(true);setMessage('');try{const endpoint=general?'/api/catalogo/publico/checkout-general':'/api/catalogo/'+encodeURIComponent(alias!)+'/checkout',r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:id}),cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(60000)}),d=await r.json(),url=checkoutURL(d?.url,general);if(!r.ok){setFailed(true);setMessage(mensajeCompraNoDisponible(r.status,d?.diagnostic));return}if(!url||!d||Object.keys(d).join(',')!=='url')throw Error();window.location.assign(url)}catch{setFailed(true);setMessage(mensajeCompraNoDisponible(0,null))}finally{lock.current=false;setBusy(false)}}
+ async function go(){if(lock.current||busy||failed||!general&&!alias)return;lock.current=true;setBusy(true);setMessage('');try{const endpoint=general?'/api/catalogo/publico/checkout-general':'/api/catalogo/'+encodeURIComponent(alias!)+'/checkout',r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:id}),cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(60000)}),d=await r.json(),url=checkoutURL(d?.url,general);if(!r.ok){if(r.status===422&&d?.diagnostic==='product_sold_out'){onAgotado();return}setFailed(true);setMessage(mensajeCompraNoDisponible(r.status,d?.diagnostic));return}if(!url||!d||Object.keys(d).join(',')!=='url')throw Error();window.location.assign(url)}catch{setFailed(true);setMessage(mensajeCompraNoDisponible(0,null))}finally{lock.current=false;setBusy(false)}}
  return <div className="mt-3" aria-busy={busy}><button type="button" disabled={busy||failed} onClick={()=>void go()} className="flex min-h-11 w-full items-center justify-center rounded-full bg-[#294A38] px-2 py-2 text-center text-xs font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">{busy?'Comprobando…':general?'Comprar en Whop':'Comprar'}</button>{message&&<p role="alert" className="mt-2 text-xs text-[#655B56]">{message}</p>}{failed&&<button type="button" onClick={()=>window.location.reload()} className="mt-2 min-h-11 text-sm font-medium text-[#294A38] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Actualizar y reintentar</button>}</div>
 }
+function MirrorCard({p,comprasGenerales,checkoutAlias,comprable}:{p:MirrorItem;comprasGenerales:boolean;checkoutAlias?:string;comprable:boolean}){
+ const [agotadoObservado,setAgotadoObservado]=useState<MirrorItem|null>(null)
+ // A refreshed server snapshot can remove a temporary checkout-time sold-out status.
+ const agotado=p.agotado===true||agotadoObservado===p
+ return <article data-stock-status={agotado?'agotado':undefined} className="flex h-full min-w-0 flex-col border-b border-[#E7DDD5] pb-4">
+  <Foto producto={p} agotado={agotado}/>
+  <p className="mt-3 text-xs font-medium tracking-wide text-[#294A38]">{WHOP_MIRROR_CATEGORY_LABELS[p.categoria]??'Otros productos'}</p>
+  <h2 className="mt-2 break-words text-base font-medium uppercase leading-tight sm:text-lg">{p.nombre}</h2>
+  <p className="mt-auto pt-3 text-base font-semibold tabular-nums text-[#294A38]">{formatearARS(p.precioARS)} <span className="text-xs font-normal">ARS</span></p>
+  <div className="sd-catalog-envio-producto"><strong>ENVÍO NO INCLUIDO</strong></div>
+  {agotado?<button type="button" disabled className="sd-catalog-stock-action">Sin stock por el momento</button>:(checkoutAlias||comprasGenerales)&&(comprable?<PersonalBuy alias={checkoutAlias} id={p.id} general={!checkoutAlias&&comprasGenerales} onAgotado={()=>setAgotadoObservado(p)}/>:<p className='mt-3 text-xs text-[#746A64]'>Compra no disponible</p>)}
+ </article>
+}
 export default function WhopMirrorCards({productos,comprasGenerales=false,checkoutAlias,checkoutProductIds=[]}:{productos:MirrorItem[];comprasGenerales?:boolean;checkoutAlias?:string;checkoutProductIds?:string[]}){
- return <>{productos.map(p=><article key={p.id} className="flex h-full min-w-0 flex-col border-b border-[#E7DDD5] pb-4"><Foto producto={p}/><p className="mt-3 text-xs font-medium tracking-wide text-[#294A38]">{WHOP_MIRROR_CATEGORY_LABELS[p.categoria]??'Otros productos'}</p><h2 className="mt-2 break-words text-base font-medium uppercase leading-tight sm:text-lg">{p.nombre}</h2><p className="mt-auto pt-3 text-base font-semibold tabular-nums text-[#294A38]">{formatearARS(p.precioARS)} <span className="text-xs font-normal">ARS</span></p><div className="sd-catalog-envio-producto"><strong>ENVÍO NO INCLUIDO</strong></div>{(checkoutAlias||comprasGenerales)&&(checkoutProductIds.includes(p.id)?<PersonalBuy alias={checkoutAlias} id={p.id} general={!checkoutAlias&&comprasGenerales}/>:<p className='mt-3 text-xs text-[#746A64]'>Compra no disponible</p>)}</article>)}</>
+ return <>{productos.map(p=><MirrorCard key={p.id} p={p} comprasGenerales={comprasGenerales} checkoutAlias={checkoutAlias} comprable={checkoutProductIds.includes(p.id)}/>)}</>
 }

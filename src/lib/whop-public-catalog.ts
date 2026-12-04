@@ -166,8 +166,8 @@ export function fotoCatalogoPublica(raw:unknown,productId:string):string|null{
 }
 export const WHOP_MIRROR_CATEGORY_LABELS={carteras:'Carteras',maquillaje:'Maquillaje',perfumes:'Perfumes','ropa-interior':'Ropa interior',otras:'Otros productos'} as const
 export type WhopMirrorCategory=keyof typeof WHOP_MIRROR_CATEGORY_LABELS
-export type MirrorItem={id:string;nombre:string;precioARS:string;categoria:WhopMirrorCategory;foto:'pendiente'|'disponible';fotoUrl?:string;productoUrl?:string}
-export type MirrorPrivate={productId:string;variantId:string;title:string;priceARS:string;fotoUrl?:string;productoUrl?:string}
+export type MirrorItem={id:string;nombre:string;precioARS:string;categoria:WhopMirrorCategory;foto:'pendiente'|'disponible';fotoUrl?:string;productoUrl?:string;agotado?:boolean}
+export type MirrorPrivate={productId:string;variantId:string;title:string;priceARS:string;fotoUrl?:string;productoUrl?:string;agotado?:boolean}
 export type MirrorPublic={estado:'lista';productos:MirrorItem[];consultadoEn:string|null}|{estado:'error';productos:[];consultadoEn:null}
 export const EMPTY_MIRROR:MirrorPublic={estado:'lista',productos:[],consultadoEn:null}
 const invalid=():MirrorPublic=>({estado:'error',productos:[],consultadoEn:null})
@@ -175,7 +175,7 @@ export function mirrorId(x:unknown):x is string{return typeof x==='string'&&PROD
 export function mirrorRevision(x:unknown):x is number{return typeof x==='number'&&Number.isSafeInteger(x)&&x>=1&&x<1_000_000_000}
 function validPrice(x:unknown):x is string{return typeof x==='string'&&PRICE.test(x)&&Number(x)>0}
 export function enlaceProductoWhop(x:unknown):x is string{return typeof x==='string'&&/^https:\/\/whop\.com\/mujerblack\/[a-z0-9][a-z0-9-]{0,159}$/.test(x)}
-function privateRow(x:unknown):x is MirrorPrivate{return obj(x)&&Object.keys(x).every(k=>['priceARS','productId','title','variantId','fotoUrl','productoUrl'].includes(k))&&(x.fotoUrl===undefined||typeof x.fotoUrl==='string'&&typeof x.productId==='string'&&whopFotoPublica(x.fotoUrl,undefined,x.productId)===x.fotoUrl)&&(x.productoUrl===undefined||enlaceProductoWhop(x.productoUrl))&&mirrorId(x.productId)&&typeof x.variantId==='string'&&PLAN.test(x.variantId)&&textSafe(x.title)&&validPrice(x.priceARS)}
+function privateRow(x:unknown):x is MirrorPrivate{return obj(x)&&Object.keys(x).every(k=>['priceARS','productId','title','variantId','fotoUrl','productoUrl','agotado'].includes(k))&&(x.agotado===undefined||typeof x.agotado==='boolean')&&(x.fotoUrl===undefined||typeof x.fotoUrl==='string'&&typeof x.productId==='string'&&whopFotoPublica(x.fotoUrl,undefined,x.productId)===x.fotoUrl)&&(x.productoUrl===undefined||enlaceProductoWhop(x.productoUrl))&&mirrorId(x.productId)&&typeof x.variantId==='string'&&PLAN.test(x.variantId)&&textSafe(x.title)&&validPrice(x.priceARS)}
 function distinct(rows:MirrorPrivate[]){return new Set(rows.map(x=>x.productId)).size===rows.length&&new Set(rows.map(x=>x.variantId)).size===rows.length}
 export function parseMirrorSelection(input:unknown):{revision:number|null;ids:string[]}|null{
  if(!obj(input)||Object.keys(input).sort().join(',')!=='confirmado,ids,revision'||input.confirmado!==true||input.revision!==null&&!mirrorRevision(input.revision)||!Array.isArray(input.ids)||input.ids.length<1||input.ids.length>WHOP_MIRROR_MAX||!input.ids.every(mirrorId)||new Set(input.ids).size!==input.ids.length)return null
@@ -184,7 +184,7 @@ export function parseMirrorSelection(input:unknown):{revision:number|null;ids:st
 export function mirrorSelection(inventory:InventoryResult,ids:string[]):MirrorPrivate[]|null{
  if(inventory.estado!=='lista'||inventory.cuenta!==WHOP_EXPECTED_BUSINESS||!ids.length||ids.length>WHOP_MIRROR_MAX||new Set(ids).size!==ids.length)return null
  const byId=new Map(inventory.productos.map(p=>[p.productoId,p]))
- const rows=ids.map(id=>{const p=byId.get(id) as InventoryRow|undefined;return p&&p.varianteId&&p.precioARS&&!RETO_INTERNAL_PRODUCT_IDS.has(p.productoId)&&!/^\s*(?:prueba interna|socias digitales vinculaci[oó]n)\b/i.test(p.titulo)?{productId:p.productoId,variantId:p.varianteId,title:p.titulo,priceARS:p.precioARS,...(p.fotoUrl?{fotoUrl:p.fotoUrl}:{}),...(p.productoUrl?{productoUrl:p.productoUrl}:{})}:null})
+ const rows=ids.map(id=>{const p=byId.get(id) as InventoryRow|undefined;return p&&p.varianteId&&p.precioARS&&!p.stockCeroInformado&&!RETO_INTERNAL_PRODUCT_IDS.has(p.productoId)&&!/^\s*(?:prueba interna|socias digitales vinculaci[oó]n)\b/i.test(p.titulo)?{productId:p.productoId,variantId:p.varianteId,title:p.titulo,priceARS:p.precioARS,...(p.fotoUrl?{fotoUrl:p.fotoUrl}:{}),...(p.productoUrl?{productoUrl:p.productoUrl}:{}),...(p.agotado===true?{agotado:true}:{})}:null})
  return rows.every(privateRow)&&distinct(rows)?rows:null
 }
 // Display-only corrections verified against exact product, plan and provider title.
@@ -221,13 +221,13 @@ export function filtrarEspejoWhop(productos:readonly MirrorItem[],busqueda:strin
 export function mirrorSnapshot(raw:unknown,now=Date.now()):{revision:number;ids:string[];publico:MirrorPublic}|null{
  if(!obj(raw)||raw.key!==WHOP_MIRROR_KEY||!mirrorRevision(raw.revision)||typeof raw.observed_at!=='string'||!Array.isArray(raw.items)||raw.items.length<1||raw.items.length>WHOP_MIRROR_MAX||!raw.items.every(privateRow)||!distinct(raw.items))return null
  const at=Date.parse(raw.observed_at);if(!Number.isFinite(at)||at>now+60000)return null
- const publico:MirrorPublic=now-at>WHOP_MIRROR_TTL?invalid():{estado:'lista',consultadoEn:raw.observed_at,productos:raw.items.map(x=>{const local=FOTOS_CATALOGO.find(f=>f.productId===x.productId&&f.variantId===x.variantId);const fotoUrl=local?.path??x.fotoUrl;return {id:x.productId,nombre:tituloCatalogoPublico(x.productId,x.variantId,x.title),precioARS:x.priceARS,categoria:mirrorCategory(x.title,x.productId),foto:fotoUrl?'disponible':'pendiente',...(fotoUrl?{fotoUrl}:{}),...(x.productoUrl?{productoUrl:x.productoUrl}:{})}})}
+ const publico:MirrorPublic=now-at>WHOP_MIRROR_TTL?invalid():{estado:'lista',consultadoEn:raw.observed_at,productos:raw.items.map(x=>{const local=FOTOS_CATALOGO.find(f=>f.productId===x.productId&&f.variantId===x.variantId);const fotoUrl=local?.path??x.fotoUrl;return {id:x.productId,nombre:tituloCatalogoPublico(x.productId,x.variantId,x.title),precioARS:x.priceARS,categoria:mirrorCategory(x.title,x.productId),foto:fotoUrl?'disponible':'pendiente',...(fotoUrl?{fotoUrl}:{}),...(x.productoUrl&&x.agotado!==true?{productoUrl:x.productoUrl}:{}),...(x.agotado===true?{agotado:true}:{})}})}
  return {revision:raw.revision,ids:raw.items.map(x=>x.productId),publico}
 }
 export function esMirrorPublico(x:unknown):x is MirrorPublic{
  if(!obj(x)||Object.keys(x).sort().join(',')!=='consultadoEn,estado,productos'||!Array.isArray(x.productos)||x.productos.length>WHOP_MIRROR_MAX)return false
  if(x.estado==='error')return x.consultadoEn===null&&!x.productos.length
  if(x.estado!=='lista'||(x.consultadoEn===null?x.productos.length!==0:typeof x.consultadoEn!=='string'||!Number.isFinite(Date.parse(x.consultadoEn))))return false
- return x.productos.every(p=>obj(p)&&Object.keys(p).every(k=>['categoria','foto','id','nombre','precioARS','fotoUrl','productoUrl'].includes(k))&&(p.productoUrl===undefined||enlaceProductoWhop(p.productoUrl))&&mirrorId(p.id)&&textSafe(p.nombre)&&validPrice(p.precioARS)&&typeof p.categoria==='string'&&Object.prototype.hasOwnProperty.call(WHOP_MIRROR_CATEGORY_LABELS,p.categoria)&&(p.foto==='pendiente'&&p.fotoUrl===undefined||p.foto==='disponible'&&typeof p.fotoUrl==='string'&&fotoCatalogoPublica(p.fotoUrl,p.id)===p.fotoUrl))&&new Set(x.productos.map(p=>p.id)).size===x.productos.length
+ return x.productos.every(p=>obj(p)&&Object.keys(p).every(k=>['categoria','foto','id','nombre','precioARS','fotoUrl','productoUrl','agotado'].includes(k))&&(p.agotado===undefined||typeof p.agotado==='boolean')&&(p.productoUrl===undefined||p.agotado!==true&&enlaceProductoWhop(p.productoUrl))&&mirrorId(p.id)&&textSafe(p.nombre)&&validPrice(p.precioARS)&&typeof p.categoria==='string'&&Object.prototype.hasOwnProperty.call(WHOP_MIRROR_CATEGORY_LABELS,p.categoria)&&(p.foto==='pendiente'&&p.fotoUrl===undefined||p.foto==='disponible'&&typeof p.fotoUrl==='string'&&fotoCatalogoPublica(p.fotoUrl,p.id)===p.fotoUrl))&&new Set(x.productos.map(p=>p.id)).size===x.productos.length
 }
 export const formatearARS=(n:string)=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2,minimumFractionDigits:Number.isInteger(Number(n))?0:2}).format(Number(n))

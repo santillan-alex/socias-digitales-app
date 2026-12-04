@@ -10,8 +10,9 @@ function load(file, deps = {}) {
 }
 const photo = load('src/lib/whop-photo.ts'), account = load('src/lib/whop-connection.ts')
 const domain = load('src/lib/whop-public-catalog.ts', { './whop-photo': photo, './whop-connection': account })
-const states = []; let cursor = 0
+const states = []; let cursor = 0, insideCard = false
 const react = { useState(initial) {
+  if (insideCard) return [initial, () => {}]
   const i = cursor++; if (!(i in states)) states[i] = initial
   return [states[i], value => { states[i] = value }]
 } }
@@ -28,8 +29,11 @@ const groups = [
 function cardFoto(product, reset = false) {
   if (reset) states.length = 0
   cursor = 0
-  const tree = component.default({ productos: [product] }), child = tree.props.children[0].props.children[0]
-  return child.type(child.props).props.children
+  const card = component.default({ productos: [product] }).props.children[0]
+  insideCard = true; let article
+  try { article = typeof card.type === 'function' ? card.type(card.props) : card } finally { insideCard = false }
+  const child = article.props.children[0], foto = child.type(child.props)
+  return Array.isArray(foto.props.children) ? foto.props.children[0] : foto.props.children
 }
 const item = (row, id) => ({ id, nombre: 'Modelo aprobado talla ' + row, categoria: 'ropa-interior', foto: 'disponible', fotoUrl: url(row), precioARS: '34680.00' })
 

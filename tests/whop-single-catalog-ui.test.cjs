@@ -241,7 +241,7 @@ test('merchant intake accepts reviewed only with exact verification and revision
   else{assert.match(text(tree),/No pudimos confirmar tu solicitud/);assert.ok(control(tree,'Actualizar estado'));assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|unknown-provider-text|Enviar solicitud a Flor/)}
  }
 })
-function buy(env,props={}){return harness(cardsFile,{alias:'maria',id:'prod_fixture',...props},cardDeps,env,'\nexports.__PersonalBuy=PersonalBuy;','__PersonalBuy')}
+function buy(env,props={}){return harness(cardsFile,{alias:'maria',id:'prod_fixture',onAgotado:()=>{},...props},cardDeps,env,'\nexports.__PersonalBuy=PersonalBuy;','__PersonalBuy')}
 test('personal and Flor buy use exact one-product POST and navigate only to confirmed individual checkout',async()=>{
  for(const [general,alias,path,url,label] of [[false,'maria','/api/catalogo/maria/checkout','https://whop.com/checkout/ch_Fixture1','Comprar'],[true,undefined,'/api/catalogo/publico/checkout-general','https://whop.com/mujerblack/producto-fixture/checkout/plan_Fixture1/','Comprar en Whop']]){
   let finish;const requests=[],assigned=[]
@@ -261,9 +261,10 @@ test('invalid or lost checkout responses never navigate or repeat a possibly amb
 })
 test('Flor never falls back to native detail or a personal checkout and sold out is explicit',async()=>{
  for(const response of [{ok:true,json:async()=>({url:native})},{ok:true,json:async()=>({url:'https://whop.com/checkout/ch_fixture'})},{ok:false,status:422,json:async()=>({diagnostic:'product_sold_out'})}]){
-  const assigned=[];const ui=buy({fetch:async()=>response,window:{location:{assign:u=>assigned.push(u)}}},{general:true,alias:undefined})
-  control(ui.render(),'Comprar en Whop').props.onClick();await settle();assert.deepEqual(assigned,[]);assert.equal(control(ui.render(),'Comprar en Whop').props.disabled,true)
-  if(response.status===422)assert.match(text(ui.render()),/Sin stock\./)
+  const assigned=[];let soldOut=0;const ui=buy({fetch:async()=>response,window:{location:{assign:u=>assigned.push(u)}}},{general:true,alias:undefined,onAgotado:()=>{soldOut++}})
+  control(ui.render(),'Comprar en Whop').props.onClick();await settle();assert.deepEqual(assigned,[])
+  if(response.status===422)assert.equal(soldOut,1) // The enclosing MirrorCard now replaces this control with its disabled sold-out action.
+  else{assert.equal(soldOut,0);assert.equal(control(ui.render(),'Comprar en Whop').props.disabled,true)}
  }
 })
 test('alias reservation refreshes the next stage only after the saved revision is confirmed',async()=>{

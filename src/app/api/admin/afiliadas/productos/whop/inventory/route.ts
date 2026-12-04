@@ -1,5 +1,6 @@
 import { autorizarChequeoWhop,whopJson } from '@/lib/whop-connection-server'
-import { leerInventarioWhop,inventarioWhopHabilitado } from '@/lib/whop-inventory-server'
+import { inventarioWhopHabilitado } from '@/lib/whop-inventory-server'
+import { leerInventarioWhopParaEspejo } from '@/lib/whop-public-catalog-server'
 import { origenMetricasPermitido } from '@/lib/metrics'
 import { leerImagenAcotada } from '@/lib/class-cover-server'
 export const runtime='nodejs'
@@ -11,5 +12,5 @@ export async function POST(request:Request){
  const auth=await autorizarChequeoWhop()
  if(auth.status!==200)return whopJson({error:'No pudimos comprobar tu acceso.'},auth.status)
  if(!inventarioWhopHabilitado())return whopJson({error:'La vista previa todavía no está habilitada.'},404)
- return whopJson(await leerInventarioWhop())
+ return whopJson(await leerInventarioWhopParaEspejo())
 }

@@ -1,8 +1,10 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
 const source=read('src/components/reto-catalogo/WhopMirrorCards.tsx'),mod={exports:{}},states=[]
-let cursor=0
-const react={useState(initial){const index=cursor++;if(!(index in states))states[index]=initial;return[states[index],value=>{states[index]=value}]}}
+let cursor=0,insideCard=false
+const react={useState(initial){if(insideCard)return[initial,()=>{}];const index=cursor++;if(!(index in states))states[index]=initial;return[states[index],value=>{states[index]=value}]}}
+// Scope the card-level stock hook separately: existing assertions exercise Foto state only.
+function renderFoto(product){cursor=0;const card=mod.exports.default({productos:[product]}).props.children[0];insideCard=true;let article;try{article=typeof card.type==='function'?card.type(card.props):card}finally{insideCard=false}const child=article.props.children[0],foto=child.type(child.props);return {...foto,props:{...foto.props,children:Array.isArray(foto.props.children)?foto.props.children[0]:foto.props.children}}}
 const catalog={fotoCatalogoPublica:url=>url,formatearARS:x=>x,WHOP_MIRROR_CATEGORY_LABELS:{carteras:'Carteras'},enlaceProductoWhop:()=>false}
 new Function('require','module','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText)(name=>name==='@/lib/whop-public-catalog'?catalog:name==='react'?react:require(name),mod,mod.exports)
 const {ENCUADRES_NATIVOS_REVISADOS:frames,ENCUADRES_LOCALES_REVISADOS:localFrames,encuadreNativoRevisado:reviewed,encuadreFotoRevisada:reviewedPhoto}=mod.exports
@@ -71,7 +73,7 @@ test('Kinley Black and Mimi White preserve complete conservative bounds under sm
 
 test('actual card photo zoom activates only after matching load, resets for changed URLs, and falls back honestly on errors',()=>{
  const f=frames[0],product={id:f.productId,nombre:'Billetera Nautic',categoria:'carteras',foto:'disponible',fotoUrl:f.url,precioARS:'100000.00'}
- function foto(p=product){cursor=0;const tree=mod.exports.default({productos:[p]});const child=tree.props.children[0].props.children[0];return child.type(child.props)}
+ function foto(p=product){return renderFoto(p)}
  states.length=0
  const initial=foto(),img=initial.props.children
  assert.equal(img.props.style.transform,'none')
@@ -92,7 +94,7 @@ test('approved alternate photo crop applies only after exact source dimensions, 
  for(const f of localFrames.filter(f=>f.origin==='50% 100%')){
   states.length=0
   const product={id:f.productId,nombre:'Cartera',categoria:'carteras',foto:'disponible',fotoUrl:f.url,precioARS:'100000.00'}
-  function foto(p=product){cursor=0;const tree=mod.exports.default({productos:[p]});const child=tree.props.children[0].props.children[0];return child.type(child.props)}
+  function foto(p=product){return renderFoto(p)}
   foto().props.children.props.onLoad({currentTarget:{naturalWidth:1000,naturalHeight:1000}})
   assert.deepEqual(foto().props.children.props.style,{transform:`scale(${f.scale})`,transformOrigin:'50% 100%'})
   const refined={...product,fotoUrl:f.url.replace('fuente','refinada')}
@@ -105,7 +107,7 @@ test('safe center corrections activate only for exact Kinley and Mimi square sou
  for(const f of localFrames.filter(f=>f.origin==='center')){
   states.length=0
   const product={id:f.productId,nombre:'Cartera',categoria:'carteras',foto:'disponible',fotoUrl:f.url,precioARS:'100000.00'}
-  function foto(){cursor=0;const tree=mod.exports.default({productos:[product]});const child=tree.props.children[0].props.children[0];return child.type(child.props)}
+  function foto(){return renderFoto(product)}
   foto().props.children.props.onLoad({currentTarget:{naturalWidth:1000,naturalHeight:1000}})
   assert.equal(foto().props.children.props.style.transform,'none')
   foto().props.children.props.onLoad({currentTarget:{naturalWidth:1254,naturalHeight:1254}})
@@ -127,7 +129,7 @@ test('general and personal catalogues share nondestructive contain framing and i
 
 test('cached image gets its verified optical framing even when load occurred before hydration',()=>{
  const f=frames[0],p={id:f.productId,nombre:'Billetera',categoria:'carteras',foto:'disponible',fotoUrl:f.url,precioARS:'100000'}
- function foto(){cursor=0;const tree=mod.exports.default({productos:[p]});const child=tree.props.children[0].props.children[0];return child.type(child.props)}
+ function foto(){return renderFoto(p)}
  states.length=0
  foto().props.children.props.ref({complete:false,naturalWidth:0,naturalHeight:0})
  assert.equal(foto().props.children.props.style.transform,'none')
@@ -139,7 +141,7 @@ test('cached image gets its verified optical framing even when load occurred bef
 
 test('ordinary approved local photos request responsive thumbnails and fall back to the original before marking pending',()=>{
  const p={id:'prod_ordinary',nombre:'Foto local',categoria:'carteras',foto:'disponible',fotoUrl:'/catalogo/mujerblack/foto-aprobada.webp',precioARS:'100000'}
- function foto(product=p){cursor=0;const tree=mod.exports.default({productos:[product]});const child=tree.props.children[0].props.children[0];return child.type(child.props)}
+ function foto(product=p){return renderFoto(product)}
  states.length=0
  const local=foto().props.children
  assert.equal(local.props.src,p.fotoUrl)
@@ -174,7 +176,7 @@ test('all final ivory product squares bypass previous optical crops and use resp
  for(const f of photos){
   states.length=0
   const p={id:f.id,nombre:'Foto aprobada',categoria:'carteras',foto:'disponible',fotoUrl:f.path,precioARS:'100000'}
-  function foto(){cursor=0;const tree=mod.exports.default({productos:[p]});const child=tree.props.children[0].props.children[0];return child.type(child.props)}
+  function foto(){return renderFoto(p)}
   const image=foto().props.children
   assert.equal(image.props.src,f.path)
   assert.ok(image.props.srcSet.includes(encodeURIComponent(f.path)+'&w=384&q=75 384w'))

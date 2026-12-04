@@ -44,6 +44,22 @@ export async function diagnosticarProductoNativo(t:CheckoutTuple,env:Env=process
  if(v.currency!=='ars'||typeof v.initial_price!=='number'||!Number.isFinite(v.initial_price)||v.initial_price!==Number(t.priceARS))return {ok:false,reason:'price'}
  return {ok:false,reason:'stock'}
 }
+/** Catalogue publication only: recheck an already-approved tuple, not a
+ * replacement variant. A missing default variant is never stock evidence.
+ * A visible product may have its exact one-time plan hidden by Whop at zero;
+ * the plan is not buyable, and any other ineligible/unknown result is omitted. */
+export async function comprobarDisponibilidadEspejo(t:CheckoutTuple,env:Env=process.env,fetcher:typeof fetch=fetch):Promise<'disponible'|'agotado'|'sin_comprobar'|'no_elegible'>{
+ if(!readOk(env)||t.sellerId!==WHOP_EXPECTED_BUSINESS||!id(t.productId,'prod')||!id(t.variantId,'plan'))return 'sin_comprobar'
+ const [p,v]=await Promise.all([providerRequest('products/'+t.productId,'GET',env,fetcher),providerRequest('variants/'+t.variantId,'GET',env,fetcher)])
+ if(isCurrentBuyable(t,p,v,false))return 'disponible'
+ const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
+ if(!object(p)||!object(v))return 'sin_comprobar'
+ if(p.id!==t.productId||!object(p.account)||p.account.id!==t.sellerId||p.visibility!=='visible'||typeof p.route!=='string'||t.productUrl!=='https://whop.com/mujerblack/'+p.route)return 'no_elegible'
+ if(p.default_variant!==null&&(!object(p.default_variant)||p.default_variant.id!==t.variantId))return 'no_elegible'
+ if(v.id!==t.variantId||!object(v.account)||v.account.id!==t.sellerId||!object(v.product)||v.product.id!==t.productId||(v.visibility!=='visible'&&v.visibility!=='hidden')||v.billing_type!=='one_time'||v.release_method!=='buy_now'||v.currency!=='ars'||typeof v.initial_price!=='number'||!Number.isFinite(v.initial_price)||v.initial_price!==Number(t.priceARS))return 'no_elegible'
+ if(v.unlimited_stock===false&&v.stock===0)return 'agotado'
+ return v.unlimited_stock===false&&typeof v.stock==='number'&&Number.isSafeInteger(v.stock)&&v.stock>0||v.unlimited_stock===true?'no_elegible':'sin_comprobar'
+}
 export async function retrieveProviderCheckout(t:CheckoutTuple,b:BoundAffiliate,configId:string,env:Env=process.env,fetcher:typeof fetch=fetch):Promise<ProviderCheckout|null>{
  if(!ok(env)||!id(configId,'ch'))return null
  return verifiedCheckoutResponse(await providerRequest('checkout_configurations/'+configId,'GET',env,fetcher,undefined,undefined,'2026-11-30'),t,b)

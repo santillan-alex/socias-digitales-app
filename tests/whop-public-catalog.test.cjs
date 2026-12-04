@@ -34,7 +34,7 @@ function fakeDb(initial=null){
 }
 test('gate, complete provider read, atomic compare-and-set, independent public read, no provider on public page',async()=>{
  const f=fakeDb();let calls=0,state=inventory
- const server=load('src/lib/whop-public-catalog-server.ts',{'server-only':{},'./supabase/admin':{createAdminClient:()=>f.db},'./whop-inventory-server':{leerInventarioWhop:async()=>{calls++;return state}},'./whop-public-catalog':domain})
+ const server=load('src/lib/whop-public-catalog-server.ts',{'server-only':{},'./supabase/admin':{createAdminClient:()=>f.db},'./whop-inventory-server':{leerInventarioWhop:async()=>{calls++;return state}},'./whop-connection':account,'./whop-inventory-soldout':load('src/lib/whop-inventory-soldout.ts',{'./whop-connection':account}),'./whop-single-checkout-provider':{comprobarDisponibilidadEspejo:async()=>{throw Error('ordinary rows must not make native availability calls')}},'./whop-public-catalog':domain})
  const before=process.env.SOCIAS_WHOP_ESPEJO_HABILITADO
  try{delete process.env.SOCIAS_WHOP_ESPEJO_HABILITADO;assert.equal((await server.publicarEspejoWhop(sel)).status,404);assert.deepEqual(await server.leerEspejoWhopPublico(),domain.EMPTY_MIRROR);assert.equal(calls,0);assert.equal(f.counts().readCount,0)
  process.env.SOCIAS_WHOP_ESPEJO_HABILITADO='true'
