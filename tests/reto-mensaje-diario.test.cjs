@@ -67,3 +67,17 @@ test('saludo abierto actualiza al cambiar día/hora, sin avisos ni solicitudes r
  doc.hidden=true;date=new Date('2026-12-05T04:00:00Z');tick();assert.equal(count,1)
  doc.hidden=false;visible();visible();assert.equal(count,2);cleanup();assert.equal(cleared,2)
 })
+test('programación editorial usa selector de diciembre accesible y una vista previa fiel y legible',()=>{
+ const render=(fecha)=>{
+  const base=mod.respaldoMensajeReto(fecha),values=[{},'2026-12-04',fecha,'',base.mensaje,base.accion,0,false,false,'','',0,false];let n=0
+  const hooks={...React,useState:()=>[values[n++],()=>{}],useEffect:()=>{},useRef:x=>({current:x})}
+  const C=load('src/app/admin/reto-diciembre/RetoMensajeDiarioAdmin.tsx',{'@/lib/reto-mensaje-diario':mod,react:hooks}).default
+  return renderToStaticMarkup(React.createElement(C))
+ }
+ const hoy=render('2026-12-04'),mañana=render('2026-12-05')
+ assert.match(hoy,/<select[^>]*>/);assert.match(hoy,/<option value="2026-12-31">31 de diciembre<\/option>/)
+ assert.match(hoy,/style="color:#FFF7ED">Buenos días, Socia. Un nuevo día/)
+ assert.match(hoy,/Guardar saludo/);assert.match(mañana,/Programar saludo/)
+ assert.match(mañana,/Un mensaje, una conexión, una oportunidad/)
+ assert.match(mañana,/Vista previa · 5 de diciembre/)
+})
