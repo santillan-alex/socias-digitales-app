@@ -45,7 +45,7 @@ export default async function CatalogoPersonalPage({params}:{params:Promise<{ali
       {p.marca&&<p className="mt-1 break-words text-xs text-[#746A64]">{p.marca}</p>}
       {p.descripcion&&<p className="mt-2 whitespace-pre-wrap break-words text-sm leading-5 text-[#746A64]">{p.descripcion}</p>}
       {p.opciones&&<p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#655B56]">{p.opciones}</p>}
-      <div className="sd-catalog-envio-producto"><strong>ENVÍO NO INCLUIDO</strong><p>Confirmá el costo antes de comprar, aunque Whop muestre “Envío gratis”.</p></div>
+      <div className="sd-catalog-envio-producto"><strong>ENVÍO NO INCLUIDO</strong></div>
      </article>}))}
      espejoCards={espejo.productos.map(p=>({id:p.id,tarjeta:hayCheckout?<WhopMirrorCards productos={[p]} checkoutAlias={alias} checkoutProductIds={checkoutIds.includes(p.id)?[p.id]:[]}/>:hayEnlaces?<ManualNativeMirrorCards productos={[p]} enlaces={enlacesPersonales}/>:<WhopMirrorCards productos={[p]}/>}))}/>}
    </section>
