@@ -41,13 +41,13 @@ test('personal public catalogue exposes all six category filters and a real acce
  for(const label of ['Todos','Maquillaje','Carteras','Perfumes','Ropa interior','Otros productos'])assert.match(html,new RegExp('>'+label+'</button>'))
  assert.match(html,/aria-pressed="true"[^>]*>Todos<\/button>/)
 })
-test('personal filters preserve native purchase links only on selected cards and expose no general fallback links',async()=>{
- const url='https://whop.com/mujerblack/cartera-muestra?a=fixture'
- const other=await markup(publicPage({links:{[p1.id]:url},category:'otras'}))
+test('personal filters never expose legacy links even when stored, and keep denied product without checkout',async()=>{
+ const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',calls=[]
+ const other=await markup(publicPage({links:{[p1.id]:url},category:'otras',calls}))
  assert.match(other,/aria-pressed="true"[^>]*>Otros productos<\/button>/);assert.match(other,/1 producto en tu selección/);assert.match(other,/Producto sin enlace/)
  assert.doesNotMatch(other,/Cartera de muestra|Ficha manual|href="https:\/\/whop/)
- const bag=await markup(publicPage({links:{[p1.id]:url},search:'Cartera de muestra'}));assert.match(bag,/1 producto en tu selección/);assert.match(bag,/href="https:\/\/whop\.com\/mujerblack\/cartera-muestra\?a=fixture"/)
- assert.doesNotMatch(bag,/Producto sin enlace|Ficha manual/)
+ const bag=await markup(publicPage({links:{[p1.id]:url},search:'Cartera de muestra',calls}));assert.match(bag,/1 producto en tu selección/);assert.doesNotMatch(bag,/href="https:\/\/whop|data-checkout-id|Producto sin enlace|Ficha manual/)
+ assert.equal(calls.includes('links'),false)
 })
 test('personal filtering retains verified per-product checkout authorization and honest empty selection',async()=>{
  const selected=await markup(publicPage({checkoutIds:[p1.id],search:'Cartera de muestra'}));assert.match(selected,/data-checkout-id="prod_fixtureA"/);assert.doesNotMatch(selected,/prod_fixtureB|Producto sin enlace/)
@@ -63,28 +63,27 @@ test('personal slots follow ordered variant IDs and preserve each separate autho
  assert.deepEqual(titles,['M','L','XL']);assert.match(html,new RegExp('data-checkout-id="'+m.id+'"'));assert.match(html,new RegExp('data-checkout-id="'+xl.id+'"'));assert.doesNotMatch(html,new RegExp('data-checkout-id="'+l.id+'"'))
  assert.doesNotMatch(html,/Cartera de muestra|Producto sin enlace/)
 })
-test('ordering two different personal catalogues preserves the exact affiliate native href, verified checkout owner and product slots',async()=>{
+test('ordering two different personal catalogues preserves exact checkout owner/product slots and never falls back to a native URL',async()=>{
  const bag={...p1,nombre:'CARTERA MICHAEL KORS',precioARS:'155000',foto:'disponible'},perfume={...p2,nombre:'PERFUME LATTAFA',categoria:'perfumes',precioARS:'98000',foto:'disponible'}
- const idPair=[bag.id,perfume.id],source=mirror([perfume,bag]),nativeUsed=new Set()
+ const idPair=[bag.id,perfume.id],source=mirror([perfume,bag])
  const orderOf=html=>[...html.matchAll(/<h2>(CARTERA MICHAEL KORS|PERFUME LATTAFA)<\/h2>/g)].map(x=>x[1])
  for(const [alias,code]of [['tienda-primera','afiliada-uno'],['tienda-segunda','afiliada-dos']]){
   const result={catalogo:{alias,productos:[]},espejo:source}
   const links={[bag.id]:'https://whop.com/mujerblack/cartera-michael-kors?a='+code,[perfume.id]:'https://whop.com/mujerblack/perfume-lattafa?a='+code}
-  const before=await markup(publicPage({result,alias,links})),after=await markup(publicPage({result,alias,links,sort:'menor-precio'}))
-  assert.deepEqual(orderOf(before),[bag.nombre,perfume.nombre]);assert.deepEqual(orderOf(after),[perfume.nombre,bag.nombre])
-  const hrefs=html=>[...html.matchAll(/href="(https:\/\/whop\.com\/mujerblack\/[^"]+)"/g)].map(x=>x[1]).sort()
-  assert.deepEqual(hrefs(before),Object.values(links).sort());assert.deepEqual(hrefs(after),hrefs(before));hrefs(after).forEach(x=>nativeUsed.add(x))
+  const unavailable=await markup(publicPage({result,alias,links}));assert.doesNotMatch(unavailable,/href="https:\/\/whop|data-checkout-id/)
+  const expected={'recomendados':['CARTERA MICHAEL KORS','PERFUME LATTAFA'],'mayor-precio':['CARTERA MICHAEL KORS','PERFUME LATTAFA'],'menor-precio':['PERFUME LATTAFA','CARTERA MICHAEL KORS'],'az':['CARTERA MICHAEL KORS','PERFUME LATTAFA']}
   for(const sort of ['recomendados','mayor-precio','menor-precio','az']){
-   const html=await markup(publicPage({result,alias,checkoutIds:idPair,sort}))
-   assert.equal((html.match(/data-checkout-id=/g)||[]).length,2)
+   const html=await markup(publicPage({result,alias,links,checkoutIds:idPair,sort}))
+   assert.deepEqual(orderOf(html),expected[sort]);assert.equal((html.match(/data-checkout-id=/g)||[]).length,2)
    for(const id of idPair)assert.match(html,new RegExp('data-checkout-id="'+id+'" data-checkout-alias="'+alias+'"'))
-   assert.doesNotMatch(html,/href="https:\/\/whop/)
+   assert.doesNotMatch(html,/href="https:\/\/whop|afiliada-uno|afiliada-dos/)
   }
  }
- assert.equal(nativeUsed.size,4)
 })
-test('reviewed personal href is preserved exactly; missing and rejected links have no purchase action',async()=>{
- const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',links={[p1.id]:url,[p2.id]:'https://example.invalid/invalid'};const html=await markup(publicPage({links}));assert.match(html,new RegExp('href="'+url.replace('?','\\?')+'"'));assert.match(html,/rel="noopener noreferrer sponsored"/);assert.match(html,/aria-label="Comprar Cartera de muestra"/);assert.doesNotMatch(html,/example\.invalid|Comprar Producto sin enlace/);assert.match(html,/Sin enlace de compra/);assert.match(html,/ENVÍO NO INCLUIDO/);const footer=html.match(/<footer[\s\S]*?<\/footer>/)?.[0];assert.match(footer,/El precio final y la disponibilidad se confirman al finalizar la compra\. Confirmá el costo de envío antes de comprar\./);assert.match(footer,/enlaces de afiliación aportados por la titular; atribución no verificada\./);assert.doesNotMatch(footer,/Whop|comisión/)
+test('legacy approved native links no longer emit a purchase CTA; only current checkout eligibility enables buying',async()=>{
+ const url='https://whop.com/mujerblack/cartera-muestra?a=fixture',links={[p1.id]:url,[p2.id]:'https://example.invalid/invalid'}
+ const html=await markup(publicPage({links}));assert.doesNotMatch(html,/href="https:\/\/whop|example\.invalid|data-checkout-id|atribución no verificada/);assert.match(html,/Catálogo informativo, sin compra en línea/)
+ const approved=await markup(publicPage({links,checkoutIds:[p1.id]}));assert.match(approved,/data-checkout-id="prod_fixtureA"/);assert.doesNotMatch(approved,/href="https:\/\/whop|data-checkout-id="prod_fixtureB"/)
 })
 test('verified personal catalogue footer confirms final price, availability and possible shipping with one neutral affiliation disclosure',async()=>{
  const html=await markup(publicPage({checkoutIds:[p1.id]})),footer=html.match(/<footer[\s\S]*?<\/footer>/)?.[0]

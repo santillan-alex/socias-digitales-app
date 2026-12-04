@@ -1,6 +1,6 @@
 'use client'
 import {useRef,useState} from 'react'
-import {formatearARS,enlaceProductoWhop,fotoCatalogoPublica,WHOP_MIRROR_CATEGORY_LABELS,type MirrorItem} from '@/lib/whop-public-catalog'
+import {formatearARS,fotoCatalogoPublica,WHOP_MIRROR_CATEGORY_LABELS,type MirrorItem} from '@/lib/whop-public-catalog'
 // Display-only framing for these exact gallery originals, visually reviewed with all tags,
 // handles and straps intact. Conservative content bounds include surrounding margin and shadows.
 // Every other image (including unreviewed local squares and replaced native media) stays full contain.
@@ -93,28 +93,29 @@ function Foto({producto}:{producto:MirrorItem}){
  }
  return <div className="flex aspect-square min-w-0 items-center justify-center overflow-hidden rounded-[20px] bg-[#F5F1ED] p-0 text-center text-xs text-[#746A64]" style={encuadre?.frameColor&&fallo!==url?{backgroundColor:encuadre.frameColor}:undefined}>{url&&fallo!==url?<img src={url} srcSet={srcSet} sizes={srcSet?CATALOG_CARD_SIZES:undefined} alt={producto.nombre} loading="lazy" decoding="async" referrerPolicy="no-referrer" ref={imagen=>{if(imagen?.complete)medir(imagen)}} onLoad={e=>medir(e.currentTarget)} onError={()=>srcSet?setFalloOptimizado(url):setFallo(url)} className="h-full w-full object-contain" style={{transform:encuadre?`scale(${encuadre.scale})`:'none',transformOrigin:encuadre?.origin??'center'}}/>:'Foto pendiente'}</div>
 }
-export function checkoutURL(raw:unknown):string|null{
+export function checkoutURL(raw:unknown,general=false):string|null{
  if(typeof raw!=='string'||raw.length>300)return null
  const checkout=/^https:\/\/whop\.com\/checkout\/ch_[A-Za-z0-9]{1,80}\/?$/
- const native=/^https:\/\/whop\.com\/mujerblack\/[a-z0-9][a-z0-9-]{0,159}\/?\?a=[A-Za-z0-9-]{1,80}$/
- return checkout.test(raw)||native.test(raw)?raw:null
+ const plan=/^https:\/\/whop\.com\/(?:(?:mujerblack\/)?[a-z0-9][a-z0-9-]{0,159}\/)?checkout\/plan_[A-Za-z0-9]{1,80}\/?$/
+ return (general?plan:checkout).test(raw)?raw:null
 }
 function mensajeCompraNoDisponible(status:number,diagnostic:unknown){
  if(status===422){
   switch(diagnostic){
    case 'permission_application_required':case 'permission_global_disabled':case 'permission_global_rate':case 'permission_target_archived':return 'Este producto todavía no está habilitado para comprar desde este catálogo.'
+   case 'product_sold_out':return 'Sin stock.'
    case 'product_stock':return 'No pudimos confirmar stock disponible para este producto.'
    case 'product_price':return 'El precio del producto cambió. Actualizá el catálogo para comprobarlo.'
-   case 'product_product_visibility':case 'product_variant_availability':return 'Este producto no está disponible para comprar en este momento.'
+   case 'product_product_visibility':case 'product_variant_availability':case 'product_default_variant':return 'Este producto no está disponible para comprar en este momento.'
   }
  }
  return 'No pudimos comprobar el enlace. Actualizá para volver a intentarlo.'
 }
-function PersonalBuy({alias,id}:{alias:string;id:string}){
+function PersonalBuy({alias,id,general=false}:{alias?:string;id:string;general?:boolean}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');const [failed,setFailed]=useState(false),lock=useRef(false)
- async function go(){if(lock.current||busy||failed)return;lock.current=true;setBusy(true);setMessage('');try{const r=await fetch('/api/catalogo/'+encodeURIComponent(alias)+'/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:id}),cache:'no-store',signal:AbortSignal.timeout(60000)}),d=await r.json(),url=checkoutURL(d?.url);if(!r.ok){setFailed(true);setMessage(mensajeCompraNoDisponible(r.status,d?.diagnostic));return}if(!url)throw Error();window.location.assign(url)}catch{setFailed(true);setMessage(mensajeCompraNoDisponible(0,null))}finally{lock.current=false;setBusy(false)}}
- return <div className="mt-3" aria-busy={busy}><button type="button" disabled={busy||failed} onClick={()=>void go()} className="flex min-h-11 w-full items-center justify-center rounded-full bg-[#294A38] px-2 py-2 text-center text-xs font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">{busy?'Comprobando…':'Comprar'}</button>{message&&<p role="alert" className="mt-2 text-xs text-[#655B56]">{message}</p>}{failed&&<button type="button" onClick={()=>window.location.reload()} className="mt-2 min-h-11 text-sm font-medium text-[#294A38] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Actualizar y reintentar</button>}</div>
+ async function go(){if(lock.current||busy||failed||!general&&!alias)return;lock.current=true;setBusy(true);setMessage('');try{const endpoint=general?'/api/catalogo/publico/checkout-general':'/api/catalogo/'+encodeURIComponent(alias!)+'/checkout',r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:id}),cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(60000)}),d=await r.json(),url=checkoutURL(d?.url,general);if(!r.ok){setFailed(true);setMessage(mensajeCompraNoDisponible(r.status,d?.diagnostic));return}if(!url||!d||Object.keys(d).join(',')!=='url')throw Error();window.location.assign(url)}catch{setFailed(true);setMessage(mensajeCompraNoDisponible(0,null))}finally{lock.current=false;setBusy(false)}}
+ return <div className="mt-3" aria-busy={busy}><button type="button" disabled={busy||failed} onClick={()=>void go()} className="flex min-h-11 w-full items-center justify-center rounded-full bg-[#294A38] px-2 py-2 text-center text-xs font-medium text-white disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">{busy?'Comprobando…':general?'Comprar en Whop':'Comprar'}</button>{message&&<p role="alert" className="mt-2 text-xs text-[#655B56]">{message}</p>}{failed&&<button type="button" onClick={()=>window.location.reload()} className="mt-2 min-h-11 text-sm font-medium text-[#294A38] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]">Actualizar y reintentar</button>}</div>
 }
 export default function WhopMirrorCards({productos,comprasGenerales=false,checkoutAlias,checkoutProductIds=[]}:{productos:MirrorItem[];comprasGenerales?:boolean;checkoutAlias?:string;checkoutProductIds?:string[]}){
- return <>{productos.map(p=><article key={p.id} className="flex h-full min-w-0 flex-col border-b border-[#E7DDD5] pb-4"><Foto producto={p}/><p className="mt-3 text-xs font-medium tracking-wide text-[#294A38]">{WHOP_MIRROR_CATEGORY_LABELS[p.categoria]??'Otros productos'}</p><h2 className="mt-2 break-words text-base font-medium uppercase leading-tight sm:text-lg">{p.nombre}</h2><p className="mt-auto pt-3 text-base font-semibold tabular-nums text-[#294A38]">{formatearARS(p.precioARS)} <span className="text-xs font-normal">ARS</span></p><div className="sd-catalog-envio-producto"><strong>ENVÍO NO INCLUIDO</strong></div>{checkoutAlias&&checkoutProductIds.includes(p.id)&&<PersonalBuy alias={checkoutAlias} id={p.id}/>} {checkoutAlias&&!checkoutProductIds.includes(p.id)&&<p className='mt-3 text-xs text-[#746A64]'>Compra no disponible</p>}{!checkoutAlias&&comprasGenerales&&enlaceProductoWhop(p.productoUrl)&&<a href={p.productoUrl} target='_blank' rel='noopener noreferrer' className='mt-3 flex min-h-11 items-center justify-center rounded-full bg-[#294A38] px-2 py-2 text-center text-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#294A38]'>Comprar en Whop</a>}{!checkoutAlias&&comprasGenerales&&!enlaceProductoWhop(p.productoUrl)&&<p className='mt-3 flex min-h-11 items-center justify-center text-center text-xs text-[#746A64]'>Enlace pendiente</p>}</article>)}</>
+ return <>{productos.map(p=><article key={p.id} className="flex h-full min-w-0 flex-col border-b border-[#E7DDD5] pb-4"><Foto producto={p}/><p className="mt-3 text-xs font-medium tracking-wide text-[#294A38]">{WHOP_MIRROR_CATEGORY_LABELS[p.categoria]??'Otros productos'}</p><h2 className="mt-2 break-words text-base font-medium uppercase leading-tight sm:text-lg">{p.nombre}</h2><p className="mt-auto pt-3 text-base font-semibold tabular-nums text-[#294A38]">{formatearARS(p.precioARS)} <span className="text-xs font-normal">ARS</span></p><div className="sd-catalog-envio-producto"><strong>ENVÍO NO INCLUIDO</strong></div>{(checkoutAlias||comprasGenerales)&&(checkoutProductIds.includes(p.id)?<PersonalBuy alias={checkoutAlias} id={p.id} general={!checkoutAlias&&comprasGenerales}/>:<p className='mt-3 text-xs text-[#746A64]'>Compra no disponible</p>)}</article>)}</>
 }

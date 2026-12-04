@@ -100,7 +100,7 @@ test('general catalog may link exact provider product slug, personal catalog can
  assert.equal(mirror.productos[0].productoUrl,url);assert.ok(domain.esMirrorPublico(mirror))
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
  const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
- assert.ok(render(React.createElement(cards,{productos:mirror.productos,comprasGenerales:true})).includes('href="'+url+'"'))
+ const general=render(React.createElement(cards,{productos:mirror.productos,comprasGenerales:true,checkoutProductIds:[mirror.productos[0].id]}));assert.match(general,/>Comprar en Whop<\/button>/);assert.doesNotMatch(general,/href="https:\/\/whop/)
  assert.doesNotMatch(render(React.createElement(cards,{productos:mirror.productos})),/href=|<button\b|>Comprar(?: en Whop)?<|aria-label="Comprar/)
  const {leerMuestraConEspejo}=load('src/lib/catalogo-personal-espejo.ts',{'./whop-public-catalog':domain})
  const display={alias:'lucas-ventas',productos:[]}
@@ -135,7 +135,7 @@ test('Bebe source photo only for exact selected product variant, including with 
  const stale=domain.mirrorSnapshot({key:'mujerblack',revision:1,observed_at:'2020-01-01T00:00:00Z',items:[item]});assert.deepEqual(stale.publico.productos,[])
  const React=require('react'),render=require('react-dom/server').renderToStaticMarkup
  const cards=load('src/components/reto-catalogo/WhopMirrorCards.tsx',{'@/lib/whop-public-catalog':domain,'@/lib/whop-photo':photo}).default
- const html=render(React.createElement(cards,{productos:[publicItem],comprasGenerales:true}));assert.ok(html.includes('src="'+photoPath+'"'));assert.ok(html.includes('href="'+item.productoUrl+'"'))
+ const html=render(React.createElement(cards,{productos:[publicItem],comprasGenerales:true,checkoutProductIds:[publicItem.id]}));assert.ok(html.includes('src="'+photoPath+'"'));assert.match(html,/>Comprar en Whop<\/button>/);assert.doesNotMatch(html,/href="https:\/\/whop/)
  const asset=fs.readFileSync(path.join(__dirname,'../public',photoPath));assert.ok(asset.length<=250000);assert.equal(asset.toString('ascii',8,12),'WEBP');assert.equal(require('node:crypto').createHash('sha1').update(`blob ${asset.length}\0`).update(asset).digest('hex'),'3e9592acda0f73cd5aa521ebce5f8c62b95932b6')
 })
 

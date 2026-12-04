@@ -2,14 +2,15 @@ import 'server-only'
 import {createHash} from 'node:crypto'
 import {WHOP_EXPECTED_BUSINESS} from './whop-connection'
 import {leerAcotado} from './whop-connection-server'
-import {checkoutConfigKeyParts,isCurrentBuyable,verifiedCheckoutResponse,type CheckoutTuple,type ProviderCheckout} from './whop-single-checkout'
+import {checkoutConfigKeyParts,isCurrentBuyable,verifiedCheckoutResponse,generalDirectVariantURL,type CheckoutTuple,type ProviderCheckout} from './whop-single-checkout'
 import type {BoundAffiliate} from './whop-single-affiliate'
 type Env=Record<string,string|undefined>
 export const checkoutKey=(t:CheckoutTuple,b:BoundAffiliate)=>createHash('sha256').update(checkoutConfigKeyParts(t,b)).digest('hex')
 const ok=(env:Env)=>env.SOCIAS_WHOP_CHECKOUT_CONFIG_PROVIDER_ENABLED==='true'&&!!env.WHOP_API_KEY
+const readOk=(env:Env)=>ok(env)||env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_CATALOG_ENABLED==='true'&&!!env.WHOP_API_KEY
 const id=(x:string,prefix:string)=>new RegExp('^'+prefix+'_[A-Za-z0-9]{1,80}$').test(x)
 async function providerRequest(path:string,method:'GET'|'POST',env:Env,fetcher:typeof fetch,body?:unknown,key?:string,version='2026-12-01'):Promise<unknown>{
- if(!ok(env)&&!(method==='GET'&&env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_CATALOG_ENABLED==='true'&&!!env.WHOP_API_KEY))return null
+ if(!(method==='GET'?readOk(env):ok(env)))return null
  try{const r=await fetcher('https://api.whop.com/api/v1/'+path,{method,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+env.WHOP_API_KEY,Accept:'application/json','Api-Version-Date':version,...(method==='POST'?{'Content-Type':'application/json','Idempotency-Key':key!}:{})},...(method==='POST'?{body:JSON.stringify(body)}:{})});if(!r.ok){void r.body?.cancel().catch(()=>{});return null}return await leerAcotado(r)}catch{return null}
 }
 export async function verifyCurrentCheckoutProduct(t:CheckoutTuple,env:Env=process.env,fetcher:typeof fetch=fetch){
@@ -21,18 +22,24 @@ export async function verifyCurrentCheckoutProduct(t:CheckoutTuple,env:Env=proce
 export async function verifyCurrentNativeProduct(t:CheckoutTuple,env:Env=process.env,fetcher:typeof fetch=fetch){
  return (await diagnosticarProductoNativo(t,env,fetcher)).ok
 }
-/** Safe operational codes only; never returns raw merchant or credential data. */
-export async function diagnosticarProductoNativo(t:CheckoutTuple,env:Env=process.env,fetcher:typeof fetch=fetch):Promise<{ok:boolean;reason:string}>{
- if(env.SOCIAS_WHOP_SINGLE_CODE_NATIVE_CATALOG_ENABLED!=='true'||!env.WHOP_API_KEY||t.sellerId!==WHOP_EXPECTED_BUSINESS||!id(t.productId,'prod')||!id(t.variantId,'plan'))return {ok:false,reason:'disabled'}
+/** Safe diagnostic only, or the provider-returned un-attributed direct URL after full verification. */
+export async function diagnosticarProductoNativo(t:CheckoutTuple,env:Env=process.env,fetcher:typeof fetch=fetch,requireDirectURL=false):Promise<{ok:boolean;reason:string;url?:string}>{
+ if(!readOk(env)||t.sellerId!==WHOP_EXPECTED_BUSINESS||!id(t.productId,'prod')||!id(t.variantId,'plan'))return {ok:false,reason:'disabled'}
  const [p,v]=await Promise.all([providerRequest('products/'+t.productId,'GET',env,fetcher),providerRequest('variants/'+t.variantId,'GET',env,fetcher)])
- if(isCurrentBuyable(t,p,v,false))return {ok:true,reason:'ready'}
+ if(isCurrentBuyable(t,p,v,false)){
+  if(!requireDirectURL)return {ok:true,reason:'ready'}
+  const url=generalDirectVariantURL(t,v)
+  return url?{ok:true,reason:'ready',url}:{ok:false,reason:'purchase_url'}
+ }
  const object=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x)
  if(!object(p)||!object(v))return {ok:false,reason:'provider_read'}
  if(p.id!==t.productId||!object(p.account)||p.account.id!==t.sellerId)return {ok:false,reason:'product_identity'}
- if(p.visibility!=='visible')return {ok:false,reason:'product_visibility'}
- if(t.productUrl!=='https://whop.com/mujerblack/'+p.route)return {ok:false,reason:'product_route'}
- if(!object(p.default_variant)||p.default_variant.id!==t.variantId)return {ok:false,reason:'default_variant'}
+ if(typeof p.route!=='string'||t.productUrl!=='https://whop.com/mujerblack/'+p.route)return {ok:false,reason:'product_route'}
  if(v.id!==t.variantId||!object(v.account)||v.account.id!==t.sellerId||!object(v.product)||v.product.id!==t.productId)return {ok:false,reason:'variant_identity'}
+ // Whop may clear default_variant when exact stock reaches zero. Only exact, finite, confirmed zero means sold out.
+ if(v.unlimited_stock===false&&v.stock===0)return {ok:false,reason:'sold_out'}
+ if(p.visibility!=='visible')return {ok:false,reason:'product_visibility'}
+ if(!object(p.default_variant)||p.default_variant.id!==t.variantId)return {ok:false,reason:'default_variant'}
  if(v.visibility!=='visible'||v.release_method!=='buy_now'||v.billing_type!=='one_time')return {ok:false,reason:'variant_availability'}
  if(v.currency!=='ars'||typeof v.initial_price!=='number'||!Number.isFinite(v.initial_price)||v.initial_price!==Number(t.priceARS))return {ok:false,reason:'price'}
  return {ok:false,reason:'stock'}

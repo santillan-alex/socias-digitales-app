@@ -10,11 +10,16 @@ import {EMPTY_MIRROR,esMirrorPublico,type MirrorPublic} from '@/lib/whop-public-
 import { botonReto, DetalleProductoReto, TarjetaProductoReto } from '@/components/reto-catalogo/RetoCatalogoCompartido'
 import { esCatalogoPublicoReto, reconciliarDetalleReto, type CatalogoPublicoReto } from '@/lib/reto-catalogo'
 
-export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR }: { inicial: CatalogoPublicoReto; espejoInicial?:MirrorPublic }) {
+function idsCompra(raw:unknown,espejo:MirrorPublic):string[]{
+ const ids=new Set(espejo.productos.map(p=>p.id))
+ return Array.isArray(raw)&&raw.length<=ids.size&&raw.every(id=>typeof id==='string'&&ids.has(id))&&new Set(raw).size===raw.length?raw:[]
+}
+export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR,checkoutIdsInicial=[] }: { inicial: CatalogoPublicoReto; espejoInicial?:MirrorPublic; checkoutIdsInicial?:string[] }) {
   const [espejo,setEspejo]=useState(espejoInicial)
   const [catalogo,setCatalogo]=useState(inicial),[busqueda,setBusqueda]=useState(''),[categoria,setCategoria]=useState<CategoriaCatalogoPublico>('todas')
   const [detalleId,setDetalleId]=useState<string|null>(null),[cargando,setCargando]=useState(false),[mensaje,setMensaje]=useState(''),[recarga,setRecarga]=useState(0)
   const [orden,setOrden]=useState<OrdenCatalogoPublico>('recomendados')
+  const [checkoutIds,setCheckoutIds]=useState(()=>idsCompra(checkoutIdsInicial,espejoInicial))
   const seleccion=useRef<string|null>(null),leyendo=useRef(false),focoPendiente=useRef(false),botonActualizar=useRef<HTMLButtonElement>(null)
   const productos=catalogo.estado==='lista'?catalogo.productos:[]
   const {ordenados}=filtrarCatalogoPublico(productos,espejo.estado==='lista'?espejo.productos:[],busqueda,categoria,orden)
@@ -38,9 +43,9 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
     try{
       const response=await fetch('/api/catalogo/publico',{cache:'no-store',signal:controller.signal}),body:unknown=await response.json()
       if(!body||typeof body!=='object'||!('catalogo' in body)||!('espejo' in body)||!esCatalogoPublicoReto(body.catalogo)||!esMirrorPublico(body.espejo)||!response.ok&&(body.catalogo.estado!=='error'||body.espejo.estado!=='error'))throw Error()
-      setEspejo(body.espejo)
+      setEspejo(body.espejo);setCheckoutIds(idsCompra('checkoutIds' in body?body.checkoutIds:null,body.espejo))
       aplicarCatalogo(body.catalogo)
-    }catch{setEspejo({estado:'error',productos:[],consultadoEn:null});aplicarCatalogo({estado:'error',mensaje:'No pudimos cargar los productos. Volvé a intentar.'})}
+    }catch{setEspejo({estado:'error',productos:[],consultadoEn:null});setCheckoutIds([]);aplicarCatalogo({estado:'error',mensaje:'No pudimos cargar los productos. Volvé a intentar.'})}
     finally{clearTimeout(timer);leyendo.current=false;setCargando(false)}
   }
   return (
@@ -58,7 +63,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
       <div className="sd-catalog-width">
         <CatalogoNavidadHero titleId="navidad-catalogo" eyebrow="Navidad · Edición diciembre" description="Regalos que hacen la diferencia. Maquillaje, carteras, perfumes y lencería para sorprender o regalarte en estas fiestas." actionLabel="Encontrá tu regalo" collectionHref={catalogo.estado === 'lista' || espejo.productos.length > 0 ? '#productos-reto' : undefined} />
 
-        <aside aria-label="Información de envío" className="sd-catalog-envio-aviso"><span aria-hidden="true" className="sd-catalog-envio-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h12v12H3zM15 9h3l3 4v4h-6M7 19v.1M18 19v.1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span><div><strong>ENVÍO NO INCLUIDO</strong><p>El envío no está incluido en el precio. Whop puede mostrar “Envío gratis”, pero el costo de envío debe confirmarse antes de comprar.</p></div></aside>
+        <aside aria-label="Información de envío" className="sd-catalog-envio-aviso"><span aria-hidden="true" className="sd-catalog-envio-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h12v12H3zM15 9h3l3 4v4h-6M7 19v.1M18 19v.1"/><circle cx="7" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></span><div><strong>ENVÍO NO INCLUIDO</strong><p>El envío no está incluido en el precio. Whop puede mostrar “Envío gratis”, pero el costo de envío debe confirmarse antes de comprar.</p><p className="font-semibold">Cada compra es individual, de un producto por vez.</p></div></aside>
 
         {catalogo.estado === 'error' && !espejo.productos.length ? (
           <section className="sd-catalog-empty">
@@ -90,7 +95,7 @@ export default function RetoCatalogoPublico({ inicial,espejoInicial=EMPTY_MIRROR
               {mensaje && !detalle && <p role="status" className="sd-catalog-message">{mensaje}</p>}
 
               <section aria-label="Catálogo de diciembre" className="sd-catalog-grid">
-                {ordenados.map(f=>f.fuente==='manual'?<TarjetaProductoReto key={'manual:'+f.producto.id} producto={f.producto} admin={false} accion={() => seleccionar(f.producto.id)} recarga={recarga}/>:<WhopMirrorCards key={'espejo:'+f.producto.id} productos={[f.producto]} comprasGenerales/>)}
+                {ordenados.map(f=>f.fuente==='manual'?<TarjetaProductoReto key={'manual:'+f.producto.id} producto={f.producto} admin={false} accion={() => seleccionar(f.producto.id)} recarga={recarga}/>:<WhopMirrorCards key={'espejo:'+f.producto.id} productos={[f.producto]} comprasGenerales checkoutProductIds={!cargando?checkoutIds:[]}/>)}
                 {!totalVisibles && (
                   <article className="sd-catalog-empty">
                     <h2>{productos.length || espejo.productos.length ? 'Sin coincidencias' : 'Próximamente'}</h2>

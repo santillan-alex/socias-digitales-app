@@ -29,10 +29,12 @@ const record={ownerId:'owner-fixture',state:'pendiente',revision:3,reference:{re
 const bound={sellerId:'biz_Fixture',affiliateId:'aff_Fixture',userId:'user_Fixture',code:'fixture-A1'}
 const owner=(props={},env={})=>harness(ownerFile,{initial:null,enabled:true,eligible:true,...props},ownerDeps,env)
 
-test('checkout navigation accepts only exact official native or legacy checkout URLs',()=>{
+test('checkout navigation accepts only exact individual official checkout URLs, with separate Flor and personal shapes',()=>{
  const {checkoutURL}=load(cardsFile,cardDeps)
- for(const url of [native,native.replace('?a=','/?a='),'https://whop.com/checkout/ch_FixtureA1','https://whop.com/checkout/ch_FixtureA1/'])assert.equal(checkoutURL(url),url)
- for(const url of [null,1,' '+native,native+' ',native+'#x',native+'&utm_source=x',native+'&a=other',native.replace('fixture-A1',''),native.replace('https:','http:'),native.replace('whop.com','whop.com.evil.invalid'),native.replace('whop.com','evil.invalid@whop.com'),native.replace('whop.com','whop.com:443'),native.replace('mujerblack','other'),native.replace('producto-fixture','../producto-fixture'),native.replace('fixture-A1','fixture%2D1'),'https://whop.com/checkout/ch_fixture?x=1','https://whop.com/checkout/plan_fixture'])assert.equal(checkoutURL(url),null,String(url))
+ const personal=['https://whop.com/checkout/ch_FixtureA1','https://whop.com/checkout/ch_FixtureA1/'],general=['https://whop.com/mujerblack/producto-fixture/checkout/plan_Fixture1/','https://whop.com/producto-fixture/checkout/plan_Fixture1','https://whop.com/checkout/plan_Fixture1']
+ for(const url of personal){assert.equal(checkoutURL(url),url);assert.equal(checkoutURL(url,true),null)}
+ for(const url of general){assert.equal(checkoutURL(url,true),url);assert.equal(checkoutURL(url),null)}
+ for(const url of [null,1,native,native.replace('?a=','/?a='),' '+native,native+' ',native+'#x',native+'&utm_source=x',native+'&a=other',native.replace('fixture-A1',''),native.replace('https:','http:'),native.replace('whop.com','whop.com.evil.invalid'),native.replace('whop.com','evil.invalid@whop.com'),native.replace('whop.com','whop.com:443'),native.replace('mujerblack','other'),native.replace('producto-fixture','../producto-fixture'),native.replace('fixture-A1','fixture%2D1'),'https://whop.com/checkout/ch_fixture?x=1',general[0]+'?a=foo',general[0]+'#x',general[0].replace('https:','http:'),general[0].replace('mujerblack','other'),general[0].replace('producto-fixture','..'),general[0].replace('whop.com','whop.com.evil.invalid')]){assert.equal(checkoutURL(url),null,String(url));assert.equal(checkoutURL(url,true),null,String(url))}
 })
 test('personal catalog URLs stay on the current origin with a bounded alias',()=>{
  const {catalogoPersonalPath}=load(ownerFile,ownerDeps)
@@ -239,20 +241,29 @@ test('merchant intake accepts reviewed only with exact verification and revision
   else{assert.match(text(tree),/No pudimos confirmar tu solicitud/);assert.ok(control(tree,'Actualizar estado'));assert.doesNotMatch(text(tree),/Vinculación verificada|Ver mi catálogo|unknown-provider-text|Enviar solicitud a Flor/)}
  }
 })
-function buy(env){return harness(cardsFile,{alias:'maria',id:'prod_fixture'},cardDeps,env,'\nexports.__PersonalBuy=PersonalBuy;','__PersonalBuy')}
-test('buy uses one guarded request and navigates only to a validated official URL',async()=>{
- let finish,calls=0;const assigned=[]
- const ui=buy({fetch:()=>{calls++;return new Promise(resolve=>{finish=()=>resolve({ok:true,json:async()=>({mode:'native',url:native})})})},window:{location:{assign:url=>assigned.push(url)}}})
- const button=control(ui.render(),'Comprar');button.props.onClick();button.props.onClick()
- assert.equal(calls,1);assert.ok(control(ui.render(),'Comprobando…'));finish();await settle();assert.deepEqual(assigned,[native])
+function buy(env,props={}){return harness(cardsFile,{alias:'maria',id:'prod_fixture',...props},cardDeps,env,'\nexports.__PersonalBuy=PersonalBuy;','__PersonalBuy')}
+test('personal and Flor buy use exact one-product POST and navigate only to confirmed individual checkout',async()=>{
+ for(const [general,alias,path,url,label] of [[false,'maria','/api/catalogo/maria/checkout','https://whop.com/checkout/ch_Fixture1','Comprar'],[true,undefined,'/api/catalogo/publico/checkout-general','https://whop.com/mujerblack/producto-fixture/checkout/plan_Fixture1/','Comprar en Whop']]){
+  let finish;const requests=[],assigned=[]
+  const ui=buy({fetch:(u,opts)=>{requests.push([u,opts.method,JSON.parse(opts.body),opts.credentials,opts.cache]);return new Promise(resolve=>{finish=()=>resolve({ok:true,json:async()=>({url})})})},window:{location:{assign:url=>assigned.push(url)}}},{general,alias})
+  const button=control(ui.render(),label);button.props.onClick();button.props.onClick()
+  assert.deepEqual(requests,[[path,'POST',{productId:'prod_fixture'},'same-origin','no-store']]);assert.ok(control(ui.render(),'Comprobando…'));finish();await settle();assert.deepEqual(assigned,[url])
+ }
 })
 test('invalid or lost checkout responses never navigate or repeat a possibly ambiguous request',async()=>{
- for(const response of [{ok:true,json:async()=>({url:native+'&extra=1'})},{ok:false,json:async()=>({url:native})},null]){
+ for(const response of [{ok:true,json:async()=>({url:native})},{ok:true,json:async()=>({url:'https://whop.com/checkout/plan_fixture'})},{ok:true,json:async()=>({url:'https://whop.com/checkout/ch_fixture',mode:'native'})},{ok:false,json:async()=>({url:'https://whop.com/checkout/ch_fixture'})},null]){
   let calls=0,reloads=0;const assigned=[]
   const ui=buy({fetch:async()=>{calls++;if(!response)throw Error();return response},window:{location:{assign:url=>assigned.push(url),reload(){reloads++}}}})
   const button=control(ui.render(),'Comprar');button.props.onClick();await settle();control(ui.render(),'Comprar').props.onClick();await settle()
   assert.equal(calls,1);assert.deepEqual(assigned,[]);assert.equal(control(ui.render(),'Comprar').props.disabled,true);assert.match(text(ui.render()),/No pudimos comprobar el enlace/)
   control(ui.render(),'Actualizar y reintentar').props.onClick();assert.equal(reloads,1)
+ }
+})
+test('Flor never falls back to native detail or a personal checkout and sold out is explicit',async()=>{
+ for(const response of [{ok:true,json:async()=>({url:native})},{ok:true,json:async()=>({url:'https://whop.com/checkout/ch_fixture'})},{ok:false,status:422,json:async()=>({diagnostic:'product_sold_out'})}]){
+  const assigned=[];const ui=buy({fetch:async()=>response,window:{location:{assign:u=>assigned.push(u)}}},{general:true,alias:undefined})
+  control(ui.render(),'Comprar en Whop').props.onClick();await settle();assert.deepEqual(assigned,[]);assert.equal(control(ui.render(),'Comprar en Whop').props.disabled,true)
+  if(response.status===422)assert.match(text(ui.render()),/Sin stock\./)
  }
 })
 test('alias reservation refreshes the next stage only after the saved revision is confirmed',async()=>{

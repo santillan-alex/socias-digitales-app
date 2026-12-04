@@ -43,7 +43,7 @@ new Function('require', 'module', 'exports', ts.transpileModule(filtersSource, {
 const manual = { id: 'manual', nombre: 'Cartera artesanal', categoria: 'carteras' }
 const mirror = { id: 'mirror', nombre: 'Maquillaje de muestra', categoria: 'maquillaje', productoUrl: 'https://whop.com/mujerblack/maquillaje-de-muestra' }
 
-function render(inicial, espejoInicial = emptyMirror, { search, category, sort, loading = false } = {}) {
+function render(inicial, espejoInicial = emptyMirror, { search, category, sort, loading = false, checkoutIds=espejoInicial.productos.map(p=>p.id) } = {}) {
   // SSR initial-state injection exercises the existing empty/search/loading branches,
   // while the real hook handles keep the component's hook order intact.
   const initialStates = new Map([[2, search], [3, category], [5, loading], [8, sort]])
@@ -62,9 +62,9 @@ function render(inicial, espejoInicial = emptyMirror, { search, category, sort, 
     '@/components/reto-catalogo/CatalogoFiltrosPublicos': filtersModule.exports,
     'next/image': { default: ({ priority: _priority, ...props }) => React.createElement('img', props) },
     '@/components/reto-catalogo/WhopMirrorCards': {
-      default: ({ productos, comprasGenerales }) => productos.map(product => React.createElement('article', { key: product.id, 'data-public-product': product.id },
+      default: ({ productos, comprasGenerales, checkoutProductIds=[] }) => productos.map(product => React.createElement('article', { key: product.id, 'data-public-product': product.id },
         product.nombre,
-        comprasGenerales && React.createElement('a', { href: product.productoUrl }, 'Comprar en Whop'))),
+        comprasGenerales && checkoutProductIds.includes(product.id) && React.createElement('button', { 'data-checkout-id':product.id }, 'Comprar en Whop'))),
     },
     '@/lib/whop-public-catalog': { EMPTY_MIRROR: emptyMirror, esMirrorPublico: () => true, filtrarEspejoWhop: filter },
     '@/components/reto-catalogo/RetoCatalogoCompartido': {
@@ -78,7 +78,7 @@ function render(inicial, espejoInicial = emptyMirror, { search, category, sort, 
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
   }).outputText
   new Function('require', 'module', 'exports', js)(name => Object.hasOwn(modules, name) ? modules[name] : require(name), module, module.exports)
-  return renderToStaticMarkup(React.createElement(module.exports.default, { inicial, espejoInicial, urlCompartir: 'https://example.invalid' }))
+  return renderToStaticMarkup(React.createElement(module.exports.default, { inicial, espejoInicial, checkoutIdsInicial:checkoutIds, urlCompartir: 'https://example.invalid' }))
 }
 
 test('Christmas gift guide uses the new festive welcome and one editorial scene, with a working collection anchor', () => {
@@ -100,11 +100,19 @@ test('Christmas gift guide uses the new festive welcome and one editorial scene,
   assert.match(html, /id="productos-reto"/)
   assert.match(html, /Cartera artesanal/)
   assert.match(html, /Maquillaje de muestra/)
-  assert.match(html, /href="https:\/\/whop.com\/mujerblack\/maquillaje-de-muestra"/)
+  assert.match(html, />Comprar en Whop<\/button>/); assert.doesNotMatch(html, /href="https:\/\/whop/); assert.match(html,/Cada compra es individual, de un producto por vez/)
   assert.match(html, /2 productos para descubrir/)
   assert.doesNotMatch(html, /envío garantizado|stock asegurado|entrega antes/i)
 })
 
+test('general cards fail closed without exact server checkout IDs and never show native links',()=>{
+ const initial={estado:'lista',productos:[manual]},espejo={estado:'lista',productos:[mirror],consultadoEn:null}
+ for(const checkoutIds of [[],['prod_missing'],[mirror.id,mirror.id],null,'all']){
+  const html=render(initial,espejo,{checkoutIds});assert.match(html,/Maquillaje de muestra/);assert.doesNotMatch(html,/>Comprar en Whop<\/button>|href="https:\/\/whop/)
+ }
+ const ok=render(initial,espejo,{checkoutIds:[mirror.id]});assert.match(ok,/>Comprar en Whop<\/button>/);assert.match(ok,new RegExp('data-checkout-id="'+mirror.id+'"'));assert.doesNotMatch(ok,/href="https:\/\/whop/)
+ const loading=render(initial,espejo,{checkoutIds:[mirror.id],loading:true});assert.doesNotMatch(loading,/>Comprar en Whop<\/button>/)
+})
 test('unavailable catalogue shows retry and no dead collection anchor or misleading empty state', () => {
   const html = render({ estado: 'error', mensaje: 'No pudimos cargar los productos.' }, failedMirror)
   assert.match(html, /Catálogo no disponible/)

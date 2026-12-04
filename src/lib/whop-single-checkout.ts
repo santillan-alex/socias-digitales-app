@@ -34,8 +34,15 @@ export function personalNativeProductURL(tuple:CheckoutTuple,binding:BoundAffili
    !/^https:\/\/whop\.com\/mujerblack\/[a-z0-9][a-z0-9-]{0,159}$/.test(tuple.productUrl))return null
  const url=new URL(tuple.productUrl);url.searchParams.set('a',binding.code);return url.href
 }
+/** Accept only the direct URL returned on the verified live variant, not a constructed product/cart link. */
+export function generalDirectVariantURL(tuple:CheckoutTuple,variant:unknown):string|null{
+ if(tuple.sellerId!==WHOP_EXPECTED_BUSINESS||!PLAN.test(tuple.variantId)||!obj(variant)||variant.id!==tuple.variantId||!obj(variant.account)||variant.account.id!==tuple.sellerId||!obj(variant.product)||variant.product.id!==tuple.productId||typeof variant.purchase_url!=='string'||!/^https:\/\/whop\.com\/mujerblack\/[a-z0-9][a-z0-9-]{0,159}$/.test(tuple.productUrl))return null
+ const slug=tuple.productUrl.slice('https://whop.com/mujerblack/'.length),plan=tuple.variantId
+ const direct=['https://whop.com/'+slug+'/checkout/'+plan,tuple.productUrl+'/checkout/'+plan,'https://whop.com/checkout/'+plan]
+ return direct.some(u=>variant.purchase_url===u||variant.purchase_url===u+'/')?variant.purchase_url:null
+}
 export function verifiedCheckoutResponse(raw:unknown,tuple:CheckoutTuple,binding:BoundAffiliate):ProviderCheckout|null{
- if(tuple.sellerId!==WHOP_EXPECTED_BUSINESS||binding.sellerId!==tuple.sellerId||!PLAN.test(tuple.variantId)||!obj(raw)||raw.account_id!==tuple.sellerId||raw.affiliate_code!==binding.code||raw.mode!=='payment'||!obj(raw.variant)||raw.variant.id!==tuple.variantId||typeof raw.id!=='string'||!CID.test(raw.id)||typeof raw.purchase_url!=='string')return null
+ if(tuple.sellerId!==WHOP_EXPECTED_BUSINESS||binding.sellerId!==tuple.sellerId||!PLAN.test(tuple.variantId)||!obj(raw)||raw.account_id!==tuple.sellerId||raw.affiliate_code!==binding.code||raw.mode!=='payment'||!obj(raw.variant)||raw.variant.id!==tuple.variantId||raw.variant.visibility!=='visible'||raw.variant.billing_type!=='one_time'||raw.variant.release_method!=='buy_now'||raw.variant.currency!=='ars'||typeof raw.variant.initial_price!=='number'||!Number.isFinite(raw.variant.initial_price)||raw.variant.initial_price!==Number(tuple.priceARS)||typeof raw.id!=='string'||!CID.test(raw.id)||typeof raw.purchase_url!=='string')return null
  return raw.purchase_url==='https://whop.com/checkout/'+raw.id||raw.purchase_url==='https://whop.com/checkout/'+raw.id+'/'?{id:raw.id,url:raw.purchase_url}:null
 }
 export function checkoutConfigKeyParts(t:CheckoutTuple,b:BoundAffiliate){return JSON.stringify(['whop-single-checkout-v1',t.sellerId,t.productId,t.variantId,b.affiliateId,b.userId,b.code])}

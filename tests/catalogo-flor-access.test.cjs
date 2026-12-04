@@ -18,9 +18,9 @@ test('general SSR serves the same public projection without requiring a visitor,
  for(const identity of ['visitor','student','active-admin']){
   const calls=[]
   const dto={catalogo:{estado:'lista',productos:[]},espejo:{estado:'lista',productos:[],consultadoEn:null}}
-  const page=load('src/app/catalogo-flor/page.tsx',{'@/lib/catalogo-general-publico-server':{leerCatalogoGeneralPublico:async()=>{calls.push(identity);return dto}},'../catalogo/RetoCatalogoPublico':{default:()=>null}})
+  const page=load('src/app/catalogo-flor/page.tsx',{'@/lib/catalogo-general-publico-server':{leerCatalogoGeneralPublico:async()=>{calls.push(identity);return dto}},'../catalogo/RetoCatalogoPublico':{default:()=>null},'@/lib/whop-single-checkout-server':{checkoutGeneralPublicProducts:async ids=>{assert.deepEqual(ids,[]);return []}}})
   assert.equal(page.dynamic,'force-dynamic');assert.equal(page.metadata.robots.index,false)
-  const r=await page.default();assert.ok(React.isValidElement(r));assert.deepEqual(calls,[identity]);assert.deepEqual(r.props,{inicial:dto.catalogo,espejoInicial:dto.espejo})
+  const r=await page.default();assert.ok(React.isValidElement(r));assert.deepEqual(calls,[identity]);assert.deepEqual(r.props,{inicial:dto.catalogo,espejoInicial:dto.espejo,checkoutIdsInicial:[]})
  }
  assert.doesNotMatch(read('src/app/catalogo-flor/page.tsx'),/autorizar|catalogo-flor-auth|auth\.getUser/)
 })
@@ -82,9 +82,9 @@ test('the independent public reader projects only the authorized published field
 
 test('public refresh is read-only, rejects unrecognized queries, preserves partial errors and leaves legacy private feeds intact',async()=>{
  let reads=0;let current={catalogo:{estado:'lista',productos:[]},espejo:{estado:'lista',productos:[],consultadoEn:null}}
- const route=load('src/app/api/catalogo/publico/route.ts',{'@/lib/catalogo-general-publico-server':{leerCatalogoGeneralPublico:async()=>{reads++;return current}}})
+ const route=load('src/app/api/catalogo/publico/route.ts',{'@/lib/catalogo-general-publico-server':{leerCatalogoGeneralPublico:async()=>{reads++;return current}},'@/lib/whop-single-checkout-server':{checkoutGeneralPublicProducts:async ids=>{assert.deepEqual(ids,[]);return []}}})
  for(const visitor of ['', 'student-session', 'admin-session']){
-  const r=await route.GET(new Request('https://app.sociasdigitales.com/api/catalogo/publico',{headers:visitor?{cookie:'session='+visitor}:{}}));assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.deepEqual(await r.json(),current)
+  const r=await route.GET(new Request('https://app.sociasdigitales.com/api/catalogo/publico',{headers:visitor?{cookie:'session='+visitor}:{}}));assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');assert.deepEqual(await r.json(),{...current,checkoutIds:[]})
  }
  assert.equal((await route.GET(new Request('https://app.sociasdigitales.com/api/catalogo/publico?alias=otro'))).status,400)
  assert.equal(reads,3);assert.equal(route.POST,undefined)

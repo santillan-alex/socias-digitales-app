@@ -9,10 +9,10 @@ test('catalog cards label existing category and use the shared Otros productos f
  for(const label of ['Carteras','Maquillaje','Otros productos','Perfumes','Ropa interior'])assert.match(html,new RegExp('>'+label+'</p>'))
  assert.doesNotMatch(html,/>MujerBlack<|href=|Comprar en Whop/);assert.match(html,/<h2[^>]+class="[^"]*uppercase[^"]*">Ficha de muestra 0<\/h2>/);assert.equal((html.match(/Foto pendiente/g)||[]).length,5)
 })
-test('catalog card category change preserves existing general checkout gate and exact provider URL',()=>{
- const html=render(React.createElement(cards,{productos:items,comprasGenerales:true}))
- assert.match(html,/href="https:\/\/whop\.com\/mujerblack\/cartera-muestra"/);assert.equal((html.match(/>Comprar en Whop</g)||[]).length,1)
- assert.equal((html.match(/>Enlace pendiente</g)||[]).length,4);assert.match(html,/>Carteras</)
+test('catalog card category change preserves server-authorized one-product general checkout gate',()=>{
+ const html=render(React.createElement(cards,{productos:items,comprasGenerales:true,checkoutProductIds:[items[0].id]}))
+ assert.doesNotMatch(html,/href="https:\/\/whop/);assert.equal((html.match(/>Comprar en Whop</g)||[]).length,1)
+ assert.equal((html.match(/>Compra no disponible</g)||[]).length,4);assert.match(html,/>Carteras</)
 })
 test('manual public cards and personal cards uppercase visually without altering names or administrator form',()=>{
  const scr=p=>fs.readFileSync(path.resolve(__dirname,'..',p),'utf8')
